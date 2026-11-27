@@ -3,6 +3,8 @@
 Статус: принято (H2 2026-11-21, DIA-5). Журнал: T-31…T-33, T-37 в `00-index.md`.
 Карточка: `docs/work/DIA-5-architecture-pillars/card.md` (decision-03 B, 04 A; Д10, Д11).
 Правила — `ARCHITECTURE.md`, «Композиция»; T-02, T-16.
+Предложенные изменения DIA-50 — в §2 (строка «Несение» и «Модель совместного несения») и
+§6, помечены «предложено»; «принято» ставит владелец на H2. Система — `coop-carry.md`.
 
 ## 1. Правило: интерфейс = набор методов + контрактный тест
 
@@ -30,8 +32,8 @@
 | Контракт / компонент | Узел, тип | Логика | Конфиг | Контрактный тест | Статус |
 |---|---|---|---|---|---|
 | Препятствие (утиный) | корень сцены препятствия: `LaserBeam` (`Node3D`) | `Obstacle`, `LaserTouch` | `LaserConfig` | `test_obstacle_contract.gd` | есть (T-16) |
-| Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules`, `Stamina` | `CarryConfig` | — (одна реализация) | есть |
-| Модель совместного несения A/B | стратегия в `PlayerCarry`/`Diamond` | `RigidCarry`, `BalanceCarry` | свои | `test_coop_carry_contract.gd` | шаг 3 плана, не DIA-5 |
+| Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules` (пара носильщиков), `Stamina` | `CarryConfig` | `test_carry_rules.gd` | есть; пара — **предложено DIA-50** |
+| Модель совместного несения A/B | стратегия в `CoopCarry` (`Node`, ребёнок `Diamond`), узлы `Diamond`/`PlayerCarry` | `BalanceCarry` (DIA-50), `RigidCarry` (позже) | `CoopCarryConfig` (новый) | `test_coop_carry_contract.gd` | **предложено DIA-50**; A — отдельной фичей |
 | Поза поимки | `CaughtFeedback` (`Node`) у `Player` | — | `CaughtFeedbackConfig` (новый, № 7) | — | есть, конфиг — DIA-10 |
 | **Прочность** | `DurabilityComponent` (`Node`) | `Durability` (+ стадии) | `DurabilityConfig` (новый) | `test_durability_contract.gd` (алмаз, учебный ящик) | новый, DIA-13 |
 | **Движение по пути** | `PathMover` (`Node`) | `PathMotion` | `PathMoverConfig` (новый) | — (одна реализация); логика — `test_path_motion.gd`, узел на луче — `test_moving_laser.gd` | новый, DIA-14 |
@@ -164,4 +166,22 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 `CaughtFeedbackConfig` (`data/caught_feedback_config.tres`): `tilt_degrees: float = 28.0`,
 `blink_color: Color = Color(1, 0.9, 0.2)`, `blink_hz: float = 5.0` — значения как сейчас в
 константах `caught_feedback.gd`. Так же — `Hud.EVENT_SECONDS` и `LOW_STAMINA` при следующей
-правке HUD (`HudConfig`).
+правке HUD (`HudConfig`; задача DIA-46 — не DIA-50).
+
+## 6. Совместное несение (предложено DIA-50)
+
+Полное описание — `coop-carry.md`. Здесь — место в каталоге:
+
+- **Модель несения A/B** — сменная стратегия (`BalanceCarry` сейчас; `RigidCarry` позже)
+  с контрактом из семи методов (`reset`, `update`, `request_level`, `lean`, `magnitude`,
+  `is_fallen`, `fall_direction`) и общим контрактным тестом
+  `tests/integration/test_coop_carry_contract.gd`. Реализация добавляется в список
+  (фабрику `_models(config)`) в начале этого теста — как сцены препятствий в T-16.
+- **Узел-адаптер** `CoopCarry` (`Node`, ребёнок `Diamond` в `diamond.tscn`): собирает вход
+  модели из персонажей, на хосте шагает модель, на клиенте сглаживает реплицированный
+  крен, испускает сигналы; `Diamond` их переиспускает (как `DurabilityComponent`, §3).
+- **Пара носильщиков** — расширение существующего `CarryRules` (второй носильщик,
+  подхват/выход/положить), без нового класса состояния.
+- **Крен** — непрерывное поле `Diamond.net_balance` в синхронизаторе алмаза; дискретное —
+  событиями от хоста. HUD-шкала подписана на сигналы `Diamond`; конфиг —
+  `CoopCarryConfig`.
