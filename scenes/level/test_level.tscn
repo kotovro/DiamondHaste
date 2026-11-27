@@ -18,7 +18,6 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 background_mode = 2
 sky = SubResource("Sky_main")
 tonemap_mode = 2
-ssao_enabled = true
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 albedo_color = Color(0.42, 0.44, 0.48, 1)

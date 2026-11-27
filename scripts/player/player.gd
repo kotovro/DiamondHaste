@@ -110,9 +110,9 @@ func get_hold_transform() -> Transform3D:
 
 ## Куда кладётся алмаз: под точкой хвата, у ног.
 func get_drop_position() -> Vector3:
-	var position := hold_point.global_position
-	position.y = global_position.y + DROP_HEIGHT
-	return position
+	var drop := hold_point.global_position
+	drop.y = global_position.y + DROP_HEIGHT
+	return drop
 
 
 func facing_yaw() -> float:
