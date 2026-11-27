@@ -15,7 +15,7 @@ model: inherit
 2. `ARCHITECTURE.md`, раздел «Тесты».
 3. `card.md` и `plan.md` своей фичи.
 4. `tests/support/` (`SignalLog`, `TestWorld`) и 1–2 соседних теста как образец стиля.
-5. API GdUnit4 5.1.1 — в `addons/gdUnit4/src/`, не по памяти.
+5. API GdUnit4 6.2.3 — в `addons/gdUnit4/src/`, не по памяти.
 
 ## Что делаешь
 

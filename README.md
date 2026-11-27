@@ -2,7 +2,7 @@
 
 Кооперативная игра для двух игроков по сети: вынести алмаз из банка. Алмаз тяжёлый и
 хрупкий, его несут, передают и бросают друг другу, а по пути — препятствия.
-Godot 4.4.1, GDScript.
+Godot 4.5, GDScript.
 
 Замысел, механики и план разработки — [`DESIGN.md`](DESIGN.md).
 Что уже сделано — [`CHANGELOG.md`](CHANGELOG.md).
@@ -15,7 +15,7 @@ Godot 4.4.1, GDScript.
 ## Запуск
 
 Нужно:
-- [Godot 4.4.1](https://godotengine.org/download/archive/4.4.1-stable/);
+- [Godot 4.5](https://godotengine.org/download/archive/4.5-stable/);
 - [AWS CLI](https://aws.amazon.com/cli/) (`winget install Amazon.AWSCLI`) и профиль
   `yc-storage` с ключом доступа к хранилищу моделей:
   `aws configure --profile yc-storage` (регион `ru-central1`).
