@@ -45,6 +45,10 @@
 
 ### Изменено
 
+- Статическая типизация закреплена настройкой: `debug/gdscript/warnings/untyped_declaration = 2`
+  (объявление без типа — ошибка компиляции), включая переменные `for`. Нетипизированные
+  объявления в `scripts/` и `tests/` устранены, настройка проверяется контент-тестом (DIA-18, T-40).
+
 - Состояние переноса и тайминг тревоги для подписчиков теперь события:
   `PlayerCarry.status_changed(CarryStatus)` + `status()` и `SectionRoot.reset_scheduled(delay)`;
   HUD больше не читает потроха `Player`/`PlayerCarry`/`SectionConfig` (DIA-56).

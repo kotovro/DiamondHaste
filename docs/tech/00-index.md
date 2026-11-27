@@ -66,7 +66,7 @@
 | T-37 | Подбираемые числа обратной связи — в конфигах: `CaughtFeedbackConfig` (ревью F-001 № 7) | принято (H2 2026-11-21) | `components.md` §5 | DIA-5 |
 | T-38 | `LatencySimulator`: стратегии `NoLatency`/`ProxyLatency`/`PeerLatency` (`LagPeer extends MultiplayerPeerExtension`)/`SteamLatency`, выбор в `Network` аргументами, только отладочная сборка; пинг — RPC `Network._ping/_pong`; оверлей; автотест (ревью F-001 № 9) | принято (H2 2026-11-21) | `latency.md` | DIA-5 |
 | T-39 | Локализация: ключи и `tr()`, `locale/ru.po`, `project.godot`: `internationalization/locale/translations` и `fallback = "ru"`; контент-тест ключей | принято (H2 2026-11-21) (меняет `project.godot` → H2) | `plan.md` DIA-5, «DIA-10» | DIA-5, расхождение журнала |
-| T-40 | `debug/gdscript/warnings/untyped_declaration = 2` (ошибка), `exclude_addons` остаётся `true`; сначала типизация кода и тестов | принято (H2 2026-11-21) (меняет `project.godot` → H2) | `plan.md` DIA-5, «DIA-10» | DIA-5, расхождение журнала |
+| T-40 | `debug/gdscript/warnings/untyped_declaration = 2` (ошибка), `exclude_addons` остаётся `true`; сначала типизация кода и тестов | принято (H2 2026-11-21), сделано (DIA-18 2026-11-28) | `plan.md` DIA-5, «DIA-10» | DIA-5, расхождение журнала |
 | T-41 | Убрать `ssao_enabled` из `test_level.tscn` (в Compatibility не работает) | принято (H2 2026-11-21) | `plan.md` DIA-5, «DIA-10» | DIA-5, расхождение журнала |
 
 ## Расхождения, найденные при заведении журнала

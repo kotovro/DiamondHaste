@@ -132,6 +132,6 @@ func _text(message: HudMessage) -> String:
 	if message.args.is_empty():
 		return text
 	var translated: Array = []
-	for arg in message.args:
+	for arg: Variant in message.args:
 		translated.append(tr(arg) if arg is StringName else arg)
 	return text % translated

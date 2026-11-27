@@ -346,7 +346,7 @@ func _build(reset_delay: float = TEST_RESET_DELAY,
 	add_child(auto_free(TestWorld.make_floor(60.0)))
 	var spawns: Node3D = auto_free(Node3D.new())
 	spawns.name = "SpawnPoints"
-	for point in [HOST_SPAWN, CLIENT_SPAWN]:
+	for point: Vector3 in [HOST_SPAWN, CLIENT_SPAWN]:
 		var marker := Marker3D.new()
 		marker.position = point
 		marker.add_to_group("spawn_points")

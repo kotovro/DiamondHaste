@@ -24,3 +24,9 @@ func test_all_scenes_instantiate() -> void:
 func test_all_configs_load() -> void:
 	for path in TestWorld.list_files("res://data", ".tres"):
 		assert_object(load(path)).override_failure_message("ресурс не загружается: %s" % path).is_not_null()
+
+
+func test_untyped_declaration_is_error() -> void:
+	var level: int = int(ProjectSettings.get_setting("debug/gdscript/warnings/untyped_declaration"))
+	assert_int(level).override_failure_message(
+		"T-40: untyped_declaration должен быть ошибкой компиляции (2)").is_equal(2)
