@@ -8,9 +8,9 @@ extends RefCounted
 var _config: MovementConfig
 
 
-static func from_config(config: MovementConfig) -> MovementRules:
+static func from_config(source: MovementConfig) -> MovementRules:
 	var rules := MovementRules.new()
-	rules._config = config if config != null else MovementConfig.new()
+	rules._config = source if source != null else MovementConfig.new()
 	return rules
 
 
