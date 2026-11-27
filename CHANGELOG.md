@@ -45,6 +45,9 @@
 
 ### Изменено
 
+- Состояние переноса и тайминг тревоги для подписчиков теперь события:
+  `PlayerCarry.status_changed(CarryStatus)` + `status()` и `SectionRoot.reset_scheduled(delay)`;
+  HUD больше не читает потроха `Player`/`PlayerCarry`/`SectionConfig` (DIA-56).
 - HUD разделён на форматтер (`HudFormatter`/`HudMessage` — ключ и аргументы без
   `tr()`) и вид; числа и цвета перенесены в `HudConfig` (`data/hud_config.tres`);
   тесты подсказок больше не зависят от локали (DIA-52).

@@ -41,6 +41,7 @@
 | Имитация задержки | стратегии в `Network` | — | — | `test_latency_contract.gd` | новый, DIA-9 (`latency.md`) |
 | Звук объекта | `*Audio` (`Node`) | — | `*AudioConfig` | `test_*_audio.gd` | есть |
 | HUD | `Hud` (`Control`) | `HudFormatter`, `HudMessage` (правила текста) | `HudConfig` (новый) | — (вид); `test_hud_formatter.gd` | переделано в DIA-52 |
+| Статус переноса (событийный снимок) | владелец — `PlayerCarry` (`Node`); подписчики — `Hud`, звук | `CarryStatus` (снимок) | `CarryConfig` | `test_status_events.gd` | новый, DIA-56 |
 
 ## 3. Прочность — `DurabilityComponent` (T-32, decision-03 B, 04 A)
 
@@ -190,3 +191,15 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 Блокировка управления на время тревоги секции (T-20) живёт в `PlayerMovement`: движение и
 прыжок не реагируют на ввод, гравитация и камера работают; `SectionRoot` по-прежнему зовёт
 `Player.set_controls_locked()`.
+## 7. Событийный трекинг состояния (DIA-56)
+
+Состояние, нужное нескольким потребителям, отдаётся типизированным снимком, а не чтением
+полей чужой реализации. Контракт источника статуса (утиный, T-31): сигнал
+`status_changed(status: CarryStatus)` и метод `status() -> CarryStatus` для начального
+снимка; снимок содержит `carrying`, `stamina_current`, `stamina_max`, `stamina_ratio`,
+`stamina_min_ratio`. Сейчас источник — `PlayerCarry`; HUD подписывается через
+`Hud.bind_status_source(source: Node)` и берёт данные из payload; так же сюда смогут
+подписаться звук, подсказки и телеметрия, не зная про `PlayerCarry`. Секция сообщает тайминг
+презентации событием `SectionRoot.reset_scheduled(delay: float)`, а не через чтение
+`SectionConfig` подписчиком; визуальные числа затемнения — в `HudConfig.fade_seconds`.
+Контракт проверяет `tests/integration/test_status_events.gd`.

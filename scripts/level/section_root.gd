@@ -15,6 +15,8 @@ extends Node3D
 
 ## Началась тревога: cause — SectionReset.Cause, actor_id — peer id виновника или 0.
 signal alarm_started(cause: int, actor_id: int)
+## Хост запланировал сброс через delay секунд (DIA-56): тайминг презентации для подписчиков.
+signal reset_scheduled(delay: float)
 ## Сброс выполнен: свои персонажи на точках появления, препятствия взведены.
 signal section_reset(section_id: String)
 
@@ -84,6 +86,7 @@ func _apply_alarm_started(cause: int, actor_id: int) -> void:
 	_set_obstacles_armed(false)
 	for player in _local_players():
 		player.set_controls_locked(config.lock_controls_during_alarm)
+	reset_scheduled.emit(config.reset_delay)
 	alarm_started.emit(cause, actor_id)
 
 

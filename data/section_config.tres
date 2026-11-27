@@ -6,4 +6,3 @@
 script = ExtResource("1_cfg")
 reset_delay = 1.5
 lock_controls_during_alarm = true
-reset_fade_seconds = 0.4

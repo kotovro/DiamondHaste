@@ -63,7 +63,7 @@ func _on_player_ready(player: Player) -> void:
 	if section:
 		player.caught_feedback.bind_section(section)
 	if player.is_multiplayer_authority():
-		hud.bind_player(player)
+		hud.bind_status_source(player.carry)
 
 
 ## Аргументы командной строки применяются один раз за запуск, а не при каждой перезагрузке сцены

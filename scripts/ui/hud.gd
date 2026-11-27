@@ -2,10 +2,12 @@ class_name Hud
 extends Control
 ## HUD: прочность алмаза, выносливость локального игрока и лента событий.
 ##
-## Вид (DIA-52): подписка на сигналы, виджеты, затемнение на тревогу и перевод ключей (tr).
-## Что показать — ключ и аргументы — решает HudFormatter (чистая логика), числа и цвета —
-## HudConfig. Main подключает алмаз (bind_diamond), локального игрока (bind_player) и
-## секцию (bind_section).
+## Вид (DIA-52): подписки на события, виджеты, затемнение и перевод ключей (tr).
+## Состояние переноса приходит событием status_changed(CarryStatus) от владельца состояния
+## (DIA-56), тайминг затемнения — событием reset_scheduled(delay) секции. HUD не читает
+## потроха Player/PlayerCarry/SectionConfig: только сигналы и снимок status().
+## Что показать решает HudFormatter, числа и цвета — HudConfig. Main подключает алмаз
+## (bind_diamond), источник статуса (bind_status_source) и секцию (bind_section).
 
 @export var config: HudConfig
 
@@ -16,11 +18,11 @@ extends Control
 @onready var event_label: Label = %EventLabel
 @onready var reset_fade: ColorRect = %ResetFade
 
-var _player: Player
 var _event_tween: Tween
-var _section: SectionRoot
 var _fade_tween: Tween
 var _formatter: HudFormatter
+var _status_source: Node
+var _section_source: Node
 
 
 func _ready() -> void:
@@ -45,25 +47,32 @@ func bind_diamond(diamond: Diamond) -> void:
 	_on_durability_changed(diamond.durability_value, diamond.max_durability())
 
 
-func bind_player(player: Player) -> void:
-	_player = player
-	player.carry.stamina.changed.connect(_on_stamina_changed)
-	player.carry.carrying_changed.connect(_on_carrying_changed)
-	_refresh_stamina()
+## Подписка на источник статуса переноса (DIA-56, контракт T-31): сигнал
+## status_changed(status: CarryStatus) и метод status() -> CarryStatus для начального снимка.
+## Источник — компонент с этим контрактом (сейчас PlayerCarry), а не весь Player.
+func bind_status_source(source: Node) -> void:
+	if _status_source != null and _status_source.is_connected(&"status_changed", _on_status_changed):
+		_status_source.disconnect(&"status_changed", _on_status_changed)
+	_status_source = source
+	source.connect(&"status_changed", _on_status_changed)
+	_on_status_changed(source.call(&"status") as CarryStatus)
 
 
-func bind_section(section: SectionRoot) -> void:
-	_section = section
-	section.alarm_started.connect(_on_alarm_started)
-	section.section_reset.connect(_on_section_reset)
+## Подписка на события секции (DIA-56): reset_scheduled(delay) — тайминг презентации,
+## section_reset — конец сброса. Конфиг секции HUD не читает: числа затемнения — в HudConfig.
+func bind_section(source: Node) -> void:
+	if _section_source != null:
+		if _section_source.is_connected(&"reset_scheduled", _on_reset_scheduled):
+			_section_source.disconnect(&"reset_scheduled", _on_reset_scheduled)
+		if _section_source.is_connected(&"section_reset", _on_section_reset):
+			_section_source.disconnect(&"section_reset", _on_section_reset)
+	_section_source = source
+	source.connect(&"reset_scheduled", _on_reset_scheduled)
+	source.connect(&"section_reset", _on_section_reset)
 
 
 func _on_durability_changed(current: float, maximum: float) -> void:
 	durability_label.text = _text(_formatter.durability(current, maximum))
-
-
-func _on_passed(from_id: int, to_id: int) -> void:
-	_show_event(_formatter.passed(from_id, to_id))
 
 
 func _on_damaged(amount: float, current: float, maximum: float) -> void:
@@ -71,31 +80,24 @@ func _on_damaged(amount: float, current: float, maximum: float) -> void:
 		_show_event(_formatter.damaged(amount, maximum))
 
 
-func _on_stamina_changed(_current: float, _maximum: float) -> void:
-	_refresh_stamina()
+func _on_passed(from_id: int, to_id: int) -> void:
+	_show_event(_formatter.passed(from_id, to_id))
 
 
-func _on_carrying_changed(_carrying: bool) -> void:
-	_refresh_stamina()
+## Состояние переноса из снимка: никаких чтений stamina/config компонента.
+func _on_status_changed(status: CarryStatus) -> void:
+	stamina_panel.visible = status.carrying or status.stamina_ratio < 1.0
+	stamina_bar.value = status.stamina_ratio * 100.0
+	stamina_bar.modulate = config.low_color if status.stamina_ratio < config.low_stamina_ratio \
+		else config.normal_color
+	stamina_hint.text = _text(_formatter.stamina_hint(
+		status.carrying, status.stamina_ratio, status.stamina_min_ratio))
 
 
-func _refresh_stamina() -> void:
-	if _player == null:
-		return
-	var carry := _player.carry
-	var ratio := carry.stamina.ratio()
-	var carrying := carry.is_carrying()
-	stamina_panel.visible = carrying or ratio < 1.0
-	stamina_bar.value = ratio * 100.0
-	stamina_bar.modulate = config.low_color if ratio < config.low_stamina_ratio else config.normal_color
-	var min_ratio := carry.config.min_stamina_to_pick_up / carry.config.max_stamina
-	stamina_hint.text = _text(_formatter.stamina_hint(carrying, ratio, min_ratio))
-
-
-## Затемнение начинается так, чтобы закончиться к сбросу.
-func _on_alarm_started(_cause: int, _actor_id: int) -> void:
-	var fade_seconds := _section.config.reset_fade_seconds
-	var wait := maxf(0.0, _section.config.reset_delay - fade_seconds)
+## Хост запланировал сброс: затемнение начинается так, чтобы закончиться к сбросу.
+func _on_reset_scheduled(delay: float) -> void:
+	var fade_seconds := config.fade_seconds
+	var wait := maxf(0.0, delay - fade_seconds)
 	_start_fade()
 	reset_fade.show()
 	_fade_tween.tween_interval(wait)
@@ -104,7 +106,7 @@ func _on_alarm_started(_cause: int, _actor_id: int) -> void:
 
 func _on_section_reset(_section_id: String) -> void:
 	_start_fade()
-	_fade_tween.tween_property(reset_fade, "modulate:a", 0.0, _section.config.reset_fade_seconds)
+	_fade_tween.tween_property(reset_fade, "modulate:a", 0.0, config.fade_seconds)
 	_fade_tween.tween_callback(reset_fade.hide)
 
 

@@ -6,9 +6,15 @@ extends Node
 ## Diamond.carrier_changed и испускает своё carrying_changed. Действия (взять, положить,
 ## передать, бросить) уходят хосту запросами Diamond.request_*.
 ## Алмаз подключается извне через bind_diamond() (в игре — Main).
+##
+## Состояние переноса и выносливости — событийный снимок CarryStatus (DIA-56): сигнал
+## status_changed(status) и метод status() для начального снимка. Подписчики (HUD, звук,
+## подсказки) берут данные из payload и не читают stamina/config/components напрямую.
 
 ## Персонаж взял алмаз или перестал его нести.
 signal carrying_changed(carrying: bool)
+## Снимок состояния переноса и выносливости изменился (DIA-56, контракт источника статуса).
+signal status_changed(status: CarryStatus)
 
 @export var config: CarryConfig
 
@@ -27,6 +33,13 @@ func _ready() -> void:
 		config = CarryConfig.new()
 	stamina = Stamina.from_config(config)
 	stamina.depleted.connect(_on_stamina_depleted)
+	stamina.changed.connect(_on_stamina_changed)
+	_emit_status()
+
+
+## Снимок состояния переноса и выносливости для подписчиков (DIA-56).
+func status() -> CarryStatus:
+	return CarryStatus.of(_carrying, stamina.current, stamina.maximum, stamina.min_to_pick_up)
 
 
 func bind_diamond(diamond: Diamond) -> void:
@@ -38,6 +51,7 @@ func bind_diamond(diamond: Diamond) -> void:
 	if _diamond:
 		_diamond.carrier_changed.connect(_on_carrier_changed)
 		_on_carrier_changed(_diamond.carrier_id)
+	_emit_status()
 
 
 func is_carrying() -> bool:
@@ -106,9 +120,20 @@ func _on_carrier_changed(carrier_id: int) -> void:
 	if carrying != _carrying:
 		_carrying = carrying
 		carrying_changed.emit(carrying)
+	_emit_status()
+
+
+func _on_stamina_changed(_current: float, _maximum: float) -> void:
+	_emit_status()
 
 
 ## Выносливость кончилась — персонаж кладёт алмаз на пол.
 func _on_stamina_depleted() -> void:
 	if is_multiplayer_authority():
 		put_down()
+
+
+func _emit_status() -> void:
+	if stamina == null:
+		return
+	status_changed.emit(status())
