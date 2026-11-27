@@ -209,7 +209,7 @@ MAIN_MENU ◄─ back ────┤                      │ back             
 
 ## 5. Подключение, отключение, конец сессии (decision-05 A, 09 A)
 
-- **Вход** (T-27): `Network` ставит `SceneMultiplayer.auth_callback` (API 4.4.1:
+- **Вход** (T-27): `Network` ставит `SceneMultiplayer.auth_callback` (API 4.5:
   `auth_callback`, `send_auth`, `complete_auth`, `peer_authenticating`,
   `peer_authentication_failed`). Клиент шлёт JSON `{"protocol": Network.PROTOCOL_VERSION}`,
   хост отвечает `{"ok": bool, "refusal": int}` по логике `JoinRules.check(protocol: int,
@@ -223,7 +223,7 @@ MAIN_MENU ◄─ back ────┤                      │ back             
   `{"ok": false, "refusal": r}` → `last_end_reason = REFUSED_*` → `Network.close()` →
   `connect_failed(reason)`. Если клиент молчит (старая сборка, завис), хост отпускает пира по
   `SceneMultiplayer.auth_timeout` — ставим явно `AUTH_TIMEOUT = 3.0` с (значение по
-  умолчанию в 4.4.1); у хоста при этом `peer_authentication_failed(id)`, убирать нечего:
+  умолчанию в 4.5); у хоста при этом `peer_authentication_failed(id)`, убирать нечего:
   пир не стал подключённым. Клиент, не получивший ответа за свой `auth_timeout`, — тоже
   `peer_authentication_failed` → `connect_failed(CONNECT_FAILED)`. Проверка —
   `test_session_flow_net`: третий получает `REFUSED_FULL` (не `CONNECT_FAILED`), у двоих нет

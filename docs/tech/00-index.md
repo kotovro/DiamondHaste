@@ -37,7 +37,7 @@
 | T-08 | События — сигналы в прошедшем времени; подписчики (HUD, звук) не опрашивают состояние; связи настраивает `Main` через `bind_*` | принято | `scripts/main.gd`, `scripts/ui/hud.gd` | до журнала |
 | T-09 | Слои физики: 1 `world`, 2 `players`, 3 `diamond`; новые — через H2 | принято | `project.godot [layer_names]` | до журнала |
 | T-10 | Рендерер Compatibility (`gl_compatibility`) | принято | `project.godot [rendering]` | до журнала |
-| T-11 | Тесты: GdUnit4 5.1.1, `SignalLog`/`TestWorld`, `tools\run_tests.cmd`, CI `tests.yml` | принято | `ARCHITECTURE.md` «Тесты», `tests/` | до журнала |
+| T-11 | Тесты: GdUnit4 6.2.3, `SignalLog`/`TestWorld`, `tools\run_tests.cmd`, CI `tests.yml` | принято | `ARCHITECTURE.md` «Тесты», `tests/` | до журнала |
 | T-12 | Сброс при разрушении алмаза: `Main._on_diamond_destroyed` на хосте → `Diamond.reset_to_start()` + `Player.respawn.rpc()` каждому персонажу, без паузы | заменено T-17 (H2 2026-11-20) | `scripts/main.gd` | до журнала |
 | T-13 | Модели — в объектном хранилище, в git только `assets.lock.json` | принято | `tools/upload_assets.cmd`, `tools/fetch_assets.cmd` | до журнала |
 | T-14 | Секция = `SectionRoot` (стабильный ID) → `Checkpoint` + `Content`; сброс пересоздаёт `Content` из сцены | заявлено; в F-001 — временно без `Content`, см. T-18 | `ARCHITECTURE.md` «Секции и препятствия» | до журнала |

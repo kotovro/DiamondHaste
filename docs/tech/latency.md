@@ -35,9 +35,9 @@
 | `PeerLatency` | обёртка `LagPeer extends MultiplayerPeerExtension` вокруг настоящего peer | `LagPeer` | тот же | DIA-9: без Python, работает и с Steam-peer |
 | `SteamLatency` | имитация задержки Steam Networking (параметры fake lag в конфигурации сокетов Steam) | тот же peer, параметры заданы | тот же | шаг 7 (Steam); API сверить с версией GodotSteam при подключении |
 
-### `LagPeer` на GDScript — проверено по справочнику 4.4.1
+### `LagPeer` на GDScript — проверено по справочнику 4.5
 
-`MultiplayerPeerExtension` (наследник `MultiplayerPeer`) в 4.4.1 даёт виртуальные методы для
+`MultiplayerPeerExtension` (наследник `MultiplayerPeer`) в 4.5 даёт виртуальные методы для
 скриптов: `_get_packet_script() -> PackedByteArray`, `_put_packet_script(p_buffer:
 PackedByteArray) -> Error`, `_get_available_packet_count()`, `_get_packet_peer()`,
 `_get_packet_mode()`, `_get_packet_channel()`, `_get_max_packet_size()`, `_poll()`,

@@ -9,7 +9,7 @@ $ErrorActionPreference = "Continue"
 $godot = $env:GODOT_BIN
 if (-not $godot) { $godot = $env:GODOT }
 if (-not $godot) {
-    $godot = "C:\Repositories\Godot_v4.4.1-stable_mono_win64\Godot_v4.4.1-stable_mono_win64_console.exe"
+    $godot = "C:\GodotEngine\Godot_v4.5-stable_mono_win64\Godot_v4.5-stable_mono_win64\Godot_v4.5-stable_mono_win64_console.exe"
 }
 if (-not (Test-Path $godot)) {
     Write-Host "Godot not found: $godot (set the GODOT_BIN environment variable)" -ForegroundColor Red
