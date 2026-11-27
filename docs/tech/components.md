@@ -1,10 +1,10 @@
-# Компоненты и контракты — техзадание
+﻿# Компоненты и контракты — техзадание
 
 Статус: принято (H2 2026-11-21, DIA-5). Журнал: T-31…T-33, T-37 в `00-index.md`.
 Карточка: `docs/work/DIA-5-architecture-pillars/card.md` (decision-03 B, 04 A; Д10, Д11).
 Правила — `ARCHITECTURE.md`, «Композиция»; T-02, T-16.
 Предложенные изменения DIA-50 — в §2 (строка «Несение» и «Модель совместного несения») и
-§6, помечены «предложено»; «принято» ставит владелец на H2. Система — `coop-carry.md`.
+§6 — приняты на H2 2026-11-27. Система — `coop-carry.md`.
 
 ## 1. Правило: интерфейс = набор методов + контрактный тест
 
@@ -32,8 +32,8 @@
 | Контракт / компонент | Узел, тип | Логика | Конфиг | Контрактный тест | Статус |
 |---|---|---|---|---|---|
 | Препятствие (утиный) | корень сцены препятствия: `LaserBeam` (`Node3D`) | `Obstacle`, `LaserTouch` | `LaserConfig` | `test_obstacle_contract.gd` | есть (T-16) |
-| Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules` (пара носильщиков), `Stamina` | `CarryConfig` | `test_carry_rules.gd` | есть; пара — **предложено DIA-50** |
-| Модель совместного несения A/B | стратегия в `CoopCarry` (`Node`, ребёнок `Diamond`), узлы `Diamond`/`PlayerCarry` | `BalanceCarry` (DIA-50), `RigidCarry` (позже) | `CoopCarryConfig` (новый) | `test_coop_carry_contract.gd` | **предложено DIA-50**; A — отдельной фичей |
+| Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules` (пара носильщиков), `Stamina` | `CarryConfig` | `test_carry_rules.gd` | есть; пара — **принято (H2 2026-11-27)** |
+| Модель совместного несения A/B | стратегия в `CoopCarry` (`Node`, ребёнок `Diamond`), узлы `Diamond`/`PlayerCarry` | `BalanceCarry` (DIA-50), `RigidCarry` (позже) | `CoopCarryConfig` (новый) | `test_coop_carry_contract.gd` | **принято (H2 2026-11-27)**; A — отдельной фичей |
 | Поза поимки | `CaughtFeedback` (`Node`) у `Player` | — | `CaughtFeedbackConfig` (новый, № 7) | — | есть, конфиг — DIA-10 |
 | **Прочность** | `DurabilityComponent` (`Node`) | `Durability` (+ стадии) | `DurabilityConfig` (новый) | `test_durability_contract.gd` (алмаз, учебный ящик) | новый, DIA-13 |
 | **Движение по пути** | `PathMover` (`Node`) | `PathMotion` | `PathMoverConfig` (новый) | — (одна реализация); логика — `test_path_motion.gd`, узел на луче — `test_moving_laser.gd` | новый, DIA-14 |
@@ -168,7 +168,7 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 константах `caught_feedback.gd`. Так же — `Hud.EVENT_SECONDS` и `LOW_STAMINA` при следующей
 правке HUD (`HudConfig`; задача DIA-46 — не DIA-50).
 
-## 6. Совместное несение (предложено DIA-50)
+## 6. Совместное несение (принято, H2 2026-11-27)
 
 Полное описание — `coop-carry.md`. Здесь — место в каталоге:
 
