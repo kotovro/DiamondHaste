@@ -1,17 +1,15 @@
 class_name Player
 extends CharacterBody3D
-## Персонаж игрока — узел-адаптер и точка сборки.
+## Персонаж игрока — точка сборки своих компонентов, без собственной логики.
 ##
 ## Имя узла = peer id владельца. Владелец управляет персонажем локально,
 ## MultiplayerSynchronizer рассылает позицию и поворот модели остальным.
-## Движение — компонент Movement (PlayerMovement), перенос алмаза — компонент Carry
-## (PlayerCarry), «поимка» — CaughtFeedback. На время тревоги секции управление
-## блокируется (set_controls_locked): ввод движения и прыжок не действуют, гравитация
-## и камера работают.
+## Компоненты: Movement (PlayerMovement) — движение и блокировка управления,
+## Carry (PlayerCarry) — перенос алмаза, CaughtFeedback — поза поимки,
+## Camera (PlayerCamera) — вид от третьего лица и мышь (DIA-57). Player только
+## связывает их и отвечает на вопросы о себе: где точка хвата, куда класть алмаз,
+## куда смотрит персонаж. Новое поведение — новый компонент, а не ветка здесь.
 
-const PITCH_MIN := deg_to_rad(-70.0)
-const PITCH_MAX := deg_to_rad(25.0)
-const START_PITCH := deg_to_rad(-15.0)
 ## Высота центра положенного алмаза над ступнями, м.
 const DROP_HEIGHT := 0.25
 
@@ -26,12 +24,10 @@ const CLIENT_COLOR := Color(0.25, 0.55, 0.95)
 @onready var body_mesh: MeshInstance3D = $Body/Pose/Mesh
 @onready var hold_point: Marker3D = $Body/HoldPoint
 @onready var name_label: Label3D = $NameLabel
-@onready var camera_pivot: Node3D = $CameraPivot
-@onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
-@onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var carry: PlayerCarry = $Carry
 @onready var caught_feedback: CaughtFeedback = $CaughtFeedback
 @onready var motion: PlayerMovement = $Movement
+@onready var view: PlayerCamera = $Camera
 
 
 func _enter_tree() -> void:
@@ -53,27 +49,10 @@ func _ready() -> void:
 	body_mesh.material_override = mat
 
 	if is_multiplayer_authority():
-		spring_arm.rotation.x = START_PITCH
-		camera.make_current()
 		name_label.hide()
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		_move_to_spawn()
-	else:
-		camera.current = false
 
 	print("[Player] %s готов: владелец=%d, локальный id=%d" % [name, owner_id, multiplayer.get_unique_id()])
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority():
-		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		camera_pivot.rotate_y(-event.relative.x * movement.mouse_sensitivity)
-		spring_arm.rotation.x = clampf(spring_arm.rotation.x - event.relative.y * movement.mouse_sensitivity, PITCH_MIN, PITCH_MAX)
-	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## Где держится алмаз.
@@ -97,6 +76,11 @@ func facing_direction() -> Vector3:
 	var forward := -body.global_basis.z
 	forward.y = 0.0
 	return forward.normalized()
+
+
+## Базис вида для движения (компонент Camera); у чужого персонажа — просто его поворот.
+func view_basis() -> Basis:
+	return view.view_basis() if view != null else body.global_basis
 
 
 ## Блок управления на время тревоги секции (вызывает SectionRoot у своих персонажей).

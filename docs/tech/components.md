@@ -32,6 +32,7 @@
 | Препятствие (утиный) | корень сцены препятствия: `LaserBeam` (`Node3D`) | `Obstacle`, `LaserTouch` | `LaserConfig` | `test_obstacle_contract.gd` | есть (T-16) |
 | Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules`, `Stamina` | `CarryConfig` | — (одна реализация) | есть |
 | Движение персонажа | `PlayerMovement` (`Node`) у `Player` | `MovementRules` | `MovementConfig` | — (одна реализация); `test_movement_rules.gd`, `test_player_movement.gd` | есть (DIA-55) |
+| Вид от третьего лица | `PlayerCamera` (`Node`) у `Player` | `CameraRules` | `CameraConfig` | — (одна реализация); `test_camera_rules.gd`, `test_player_camera.gd` | есть (DIA-57) |
 | Модификатор движения (утиный) | компоненты `Player` в группе `movement_modifiers` (`PlayerCarry`; позже `CoopCarry`, эффекты) | `MovementModifiers` (композиция) | в конфиге модификатора | `test_movement_modifier_contract.gd` | есть (DIA-55) |
 | Модель совместного несения A/B | стратегия в `PlayerCarry`/`Diamond` | `RigidCarry`, `BalanceCarry` | свои | `test_coop_carry_contract.gd` | шаг 3 плана, не DIA-5 |
 | Поза поимки | `CaughtFeedback` (`Node`) у `Player` | — | `CaughtFeedbackConfig` (новый, № 7) | — | есть, конфиг — DIA-10 |
@@ -177,7 +178,8 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 Компонент читает ввод, считает гравитацию, прыжок, скорость и поворот, единственный пишет
 `velocity` и вызывает `move_and_slide()`. `_physics_process` включён только у владельца
 персонажа (T-04), у остальных физика движения не обрабатывается. `Player` — точка сборки:
-делегирует `set_controls_locked()`/`is_controls_locked()`, камера и ввод мыши остаются на нём.
+делегирует `set_controls_locked()`/`is_controls_locked()`; вид и мышь — компонент `Camera`
+(§8), `Player` отдаёт его базис вида методом `view_basis()`.
 
 Модификаторы движения — утиный контракт (T-31): компонент `Player` в группе
 `movement_modifiers` обязан иметь `speed_multiplier() -> float`, `can_jump() -> bool`,
@@ -203,3 +205,19 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 презентации событием `SectionRoot.reset_scheduled(delay: float)`, а не через чтение
 `SectionConfig` подписчиком; визуальные числа затемнения — в `HudConfig.fade_seconds`.
 Контракт проверяет `tests/integration/test_status_events.gd`.
+
+## 8. Вид от третьего лица (DIA-57)
+
+Вид — компонент `PlayerCamera` (`Node`, ребёнок `Player`, узел `Camera`), данные —
+`CameraConfig` (`data/camera_config.tres`), правила — `CameraRules` (`RefCounted`: пределы
+наклона, чувствительность, накопление и обёртка yaw). Компонент владеет поддеревом
+`Pivot → SpringArm3D → Camera3D` и мышью: при включении камера становится текущей и курсор
+захватывается, `_unhandled_input` читает `InputEventMouseMotion` и зовёт `look(relative)`.
+Публичный метод `look()` — граница для тестов и для эффектов: тряска, наклон, зум,
+смена плеча добавляются методами этого компонента и его конфигом, а не кодом в `player.gd`.
+
+`Player` про вид не знает: он не читает мышь, не хранит пределы наклона и не трогает
+`SpringArm3D`. Наружу он отдаёт только `view_basis()` для движения (компонент `Movement`
+считает направление относительно вида). Включается компонент сам по праву владения
+персонажем (T-04), у чужих персонажей вид выключен. Соглашения о наклоне и захвате курсора
+на время тревоги секции (T-20) не меняются: блокируется движение, а не вид.

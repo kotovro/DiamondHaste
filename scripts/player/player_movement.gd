@@ -59,11 +59,11 @@ func _physics_process(delta: float) -> void:
 			and MovementModifiers.can_jump(_modifiers):
 		player.velocity.y = rules.jump_velocity()
 
-	# Движение относительно камеры: CameraPivot вращается только по Y.
+	# Движение относительно вида: компонент Camera вращается только по Y (DIA-57).
 	var input := Vector2.ZERO
 	if not _controls_locked:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var direction := player.camera_pivot.global_basis * Vector3(input.x, 0.0, input.y)
+	var direction := player.view_basis() * Vector3(input.x, 0.0, input.y)
 	direction.y = 0.0
 	direction = direction.normalized()
 

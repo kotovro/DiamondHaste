@@ -6,6 +6,8 @@
 [ext_resource type="Resource" path="res://data/carry_config.tres" id="4_carry_config"]
 [ext_resource type="Script" path="res://scripts/player/caught_feedback.gd" id="5_caught"]
 [ext_resource type="Script" path="res://scripts/player/player_movement.gd" id="6_movement"]
+[ext_resource type="Script" path="res://scripts/player/player_camera.gd" id="7_camera"]
+[ext_resource type="Resource" path="res://data/camera_config.tres" id="8_camera_config"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -61,15 +63,19 @@ font_size = 48
 outline_size = 10
 text = "ui.role.player"
 
-[node name="CameraPivot" type="Node3D" parent="."]
+[node name="Camera" type="Node" parent="."]
+script = ExtResource("7_camera")
+config = ExtResource("8_camera_config")
+
+[node name="Pivot" type="Node3D" parent="Camera"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 
-[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot"]
+[node name="SpringArm3D" type="SpringArm3D" parent="Camera/Pivot"]
 collision_mask = 1
 shape = SubResource("SphereShape3D_camera")
 spring_length = 4.0
 
-[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
+[node name="Camera3D" type="Camera3D" parent="Camera/Pivot/SpringArm3D"]
 fov = 70.0
 
 [node name="Carry" type="Node" parent="."]

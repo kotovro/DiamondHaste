@@ -45,6 +45,10 @@
 
 ### Изменено
 
+- Вид от третьего лица вынесен из `player.gd` в компонент `PlayerCamera` (`CameraRules` +
+  `CameraConfig`, `data/camera_config.tres`): мышь, пределы наклона и захват курсора живут
+  в компоненте, `Player` только отдаёт `view_basis()` для движения; чувствительность мыши
+  переехала из `MovementConfig` в `CameraConfig` (DIA-57).
 - Справочники по Godot 4.x от `vl4dt/godot-skills` (MIT) лежат в `docs/vendor/godot-skills/`:
   индекс — `INDEX.md`, источник и коммит — `UPSTREAM.md` (правило — `AGENTS.md`).
 
