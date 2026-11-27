@@ -31,6 +31,8 @@
 |---|---|---|---|---|---|
 | Препятствие (утиный) | корень сцены препятствия: `LaserBeam` (`Node3D`) | `Obstacle`, `LaserTouch` | `LaserConfig` | `test_obstacle_contract.gd` | есть (T-16) |
 | Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules`, `Stamina` | `CarryConfig` | — (одна реализация) | есть |
+| Движение персонажа | `PlayerMovement` (`Node`) у `Player` | `MovementRules` | `MovementConfig` | — (одна реализация); `test_movement_rules.gd`, `test_player_movement.gd` | есть (DIA-55) |
+| Модификатор движения (утиный) | компоненты `Player` в группе `movement_modifiers` (`PlayerCarry`; позже `CoopCarry`, эффекты) | `MovementModifiers` (композиция) | в конфиге модификатора | `test_movement_modifier_contract.gd` | есть (DIA-55) |
 | Модель совместного несения A/B | стратегия в `PlayerCarry`/`Diamond` | `RigidCarry`, `BalanceCarry` | свои | `test_coop_carry_contract.gd` | шаг 3 плана, не DIA-5 |
 | Поза поимки | `CaughtFeedback` (`Node`) у `Player` | — | `CaughtFeedbackConfig` (новый, № 7) | — | есть, конфиг — DIA-10 |
 | **Прочность** | `DurabilityComponent` (`Node`) | `Durability` (+ стадии) | `DurabilityConfig` (новый) | `test_durability_contract.gd` (алмаз, учебный ящик) | новый, DIA-13 |
@@ -165,3 +167,25 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 `blink_color: Color = Color(1, 0.9, 0.2)`, `blink_hz: float = 5.0` — значения как сейчас в
 константах `caught_feedback.gd`. Так же — `Hud.EVENT_SECONDS` и `LOW_STAMINA` при следующей
 правке HUD (`HudConfig`).
+
+## 6. Движение персонажа (DIA-55)
+
+Движение — компонент `PlayerMovement` (`Node`, ребёнок `Player`), данные — `MovementConfig`
+(`data/movement_config.tres`), правила — `MovementRules` (`RefCounted`, без узлов/`Input`/физики).
+Компонент читает ввод, считает гравитацию, прыжок, скорость и поворот, единственный пишет
+`velocity` и вызывает `move_and_slide()`. `_physics_process` включён только у владельца
+персонажа (T-04), у остальных физика движения не обрабатывается. `Player` — точка сборки:
+делегирует `set_controls_locked()`/`is_controls_locked()`, камера и ввод мыши остаются на нём.
+
+Модификаторы движения — утиный контракт (T-31): компонент `Player` в группе
+`movement_modifiers` обязан иметь `speed_multiplier() -> float`, `can_jump() -> bool`,
+`can_interact() -> bool`; `MovementModifiers` перемножает множители и складывает запреты
+логическим И. Сейчас поставщик один — `PlayerCarry` (0.55 и запрет прыжка/взаимодействия с
+алмазом); совместное несение (DIA-50) добавит `CoopCarry`, эффекты — свои компоненты, без
+правок в `Player` и `PlayerMovement`. Соответствие контракту проверяет
+`tests/integration/test_movement_modifier_contract.gd`, новую реализацию добавляют в его
+список.
+
+Блокировка управления на время тревоги секции (T-20) живёт в `PlayerMovement`: движение и
+прыжок не реагируют на ввод, гравитация и камера работают; `SectionRoot` по-прежнему зовёт
+`Player.set_controls_locked()`.

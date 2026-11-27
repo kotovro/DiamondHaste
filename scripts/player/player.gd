@@ -1,12 +1,13 @@
 class_name Player
 extends CharacterBody3D
-## Персонаж игрока — узел-адаптер.
+## Персонаж игрока — узел-адаптер и точка сборки.
 ##
 ## Имя узла = peer id владельца. Владелец управляет персонажем локально,
 ## MultiplayerSynchronizer рассылает позицию и поворот модели остальным.
-## Перенос алмаза — компонент Carry (PlayerCarry), «поимка» — CaughtFeedback.
-## На время тревоги секции управление блокируется (set_controls_locked): ввод движения
-## и прыжок не действуют, гравитация и камера работают.
+## Движение — компонент Movement (PlayerMovement), перенос алмаза — компонент Carry
+## (PlayerCarry), «поимка» — CaughtFeedback. На время тревоги секции управление
+## блокируется (set_controls_locked): ввод движения и прыжок не действуют, гравитация
+## и камера работают.
 
 const PITCH_MIN := deg_to_rad(-70.0)
 const PITCH_MAX := deg_to_rad(25.0)
@@ -30,8 +31,7 @@ const CLIENT_COLOR := Color(0.25, 0.55, 0.95)
 @onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var carry: PlayerCarry = $Carry
 @onready var caught_feedback: CaughtFeedback = $CaughtFeedback
-
-var _controls_locked := false
+@onready var motion: PlayerMovement = $Movement
 
 
 func _enter_tree() -> void:
@@ -76,33 +76,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _physics_process(delta: float) -> void:
-	if not is_multiplayer_authority():
-		return
-
-	if not is_on_floor():
-		velocity += get_gravity() * delta
-	elif not _controls_locked and Input.is_action_just_pressed("jump") and carry.can_jump():
-		velocity.y = movement.jump_velocity
-
-	# Движение относительно камеры: CameraPivot вращается только по Y.
-	var input := Vector2.ZERO
-	if not _controls_locked:
-		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var direction := camera_pivot.global_basis * Vector3(input.x, 0.0, input.y)
-	direction.y = 0.0
-	direction = direction.normalized()
-
-	var target := direction * movement.walk_speed * carry.speed_multiplier()
-	velocity.x = move_toward(velocity.x, target.x, movement.acceleration * delta)
-	velocity.z = move_toward(velocity.z, target.z, movement.acceleration * delta)
-
-	if direction != Vector3.ZERO:
-		body.rotation.y = lerp_angle(body.rotation.y, atan2(-direction.x, -direction.z), movement.turn_speed * delta)
-
-	move_and_slide()
-
-
 ## Где держится алмаз.
 func get_hold_transform() -> Transform3D:
 	return hold_point.global_transform
@@ -127,12 +100,13 @@ func facing_direction() -> Vector3:
 
 
 ## Блок управления на время тревоги секции (вызывает SectionRoot у своих персонажей).
+## Само состояние живёт в компоненте Movement.
 func set_controls_locked(locked: bool) -> void:
-	_controls_locked = locked
+	motion.set_controls_locked(locked)
 
 
 func is_controls_locked() -> bool:
-	return _controls_locked
+	return motion.is_controls_locked()
 
 
 ## Вернуть персонажа на точку появления. Не RPC (T-19): каждая машина переносит своего

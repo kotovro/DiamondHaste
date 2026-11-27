@@ -21,6 +21,8 @@ var _carrying := false
 
 
 func _ready() -> void:
+	# Поставщик контракта модификаторов движения (MovementModifiers, DIA-55).
+	add_to_group("movement_modifiers")
 	if config == null:
 		config = CarryConfig.new()
 	stamina = Stamina.from_config(config)
