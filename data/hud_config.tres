@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="HudConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+event_seconds = 2.5
+low_stamina_ratio = 0.25
+normal_color = Color(1, 1, 1, 1)
+low_color = Color(1, 0.35, 0.3, 1)

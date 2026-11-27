@@ -40,6 +40,7 @@
 | **Часы секции** | `SectionRoot` | `SectionClock` | — | `test_section_clock.gd` | новый, DIA-14 |
 | Имитация задержки | стратегии в `Network` | — | — | `test_latency_contract.gd` | новый, DIA-9 (`latency.md`) |
 | Звук объекта | `*Audio` (`Node`) | — | `*AudioConfig` | `test_*_audio.gd` | есть |
+| HUD | `Hud` (`Control`) | `HudFormatter`, `HudMessage` (правила текста) | `HudConfig` (новый) | — (вид); `test_hud_formatter.gd` | переделано в DIA-52 |
 
 ## 3. Прочность — `DurabilityComponent` (T-32, decision-03 B, 04 A)
 
@@ -165,8 +166,8 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 Всё, что подбирают на плейтесте, — в `.tres` (`ARCHITECTURE.md`, «Почему не…»):
 `CaughtFeedbackConfig` (`data/caught_feedback_config.tres`): `tilt_degrees: float = 28.0`,
 `blink_color: Color = Color(1, 0.9, 0.2)`, `blink_hz: float = 5.0` — значения как сейчас в
-константах `caught_feedback.gd`. Так же — `Hud.EVENT_SECONDS` и `LOW_STAMINA` при следующей
-правке HUD (`HudConfig`).
+константах `caught_feedback.gd`. Так же — `HudConfig` (`data/hud_config.tres`, DIA-52): `event_seconds`, `low_stamina_ratio`,
+цвета полоски. Форматирование текста — `HudFormatter`/`HudMessage`, вид — `Hud`.
 
 ## 6. Движение персонажа (DIA-55)
 

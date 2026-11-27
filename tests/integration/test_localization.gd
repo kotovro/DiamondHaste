@@ -24,6 +24,10 @@ const SCENES_ROOT := "res://scenes"
 const TRANSLATIONS_SETTING := "internationalization/locale/translations"
 const FALLBACK_SETTING := "internationalization/locale/fallback"
 const EXPECTED_FALLBACK := "ru"
+## Вид HUD — единственное место, где ключ приходит из HudMessage (его ключи проверяет
+## tests/unit/test_hud_formatter.gd и тест StringName-ключей ниже).
+const HUD_VIEW_PATH := "res://scripts/ui/hud.gd"
+const HUD_VIEW_DYNAMIC_ARGS := ["message.key", "arg"]
 
 ## Свойства сцены, которые видит игрок. Имена узлов и служебные свойства не проверяются.
 const PLAYER_TEXT_PROPERTIES := ["text", "title", "placeholder_text", "tooltip_text"]
@@ -85,6 +89,29 @@ func test_all_tr_keys_are_translated() -> void:
 		.override_failure_message("у ключей tr() из scripts/ пустой msgstr в %s:\n%s" % [PO_PATH, _lines(empty)]) \
 		.is_empty()
 
+
+func test_stringname_keys_are_translated() -> void:
+	var translations := _read_po()
+	var regex := RegEx.new()
+	regex.compile("&\"((?:ui|hud)\\.[a-z0-9_.]+)\"")
+	var keys: Array = []
+	for path: String in _sorted(TestWorld.list_files(SCRIPTS_ROOT, ".gd")):
+		for found: RegExMatch in regex.search_all(FileAccess.get_file_as_string(path)):
+			keys.append(found.get_string(1))
+	var missing: Array = []
+	var empty: Array = []
+	for key: String in _unique_sorted(keys):
+		if not translations.has(key):
+			missing.append(key)
+			continue
+		if str(translations[key]).strip_edges().is_empty():
+			empty.append(key)
+	assert_array(missing) \
+		.override_failure_message("ключи StringName (&\"ui.*\"/&\"hud.*\") из scripts/ отсутствуют в %s:\n%s" % [PO_PATH, _lines(missing)]) \
+		.is_empty()
+	assert_array(empty) \
+		.override_failure_message("у ключей StringName пустой msgstr в %s:\n%s" % [PO_PATH, _lines(empty)]) \
+		.is_empty()
 
 func test_all_scene_text_keys_are_translated() -> void:
 	var translations := _read_po()
@@ -330,7 +357,10 @@ func _tr_calls(path: String, text: String) -> Dictionary:
 				if after < size and text[after] == "(":
 					var argument := _tr_argument(text, after + 1)
 					if bool(argument["dynamic"]):
-						dynamic.append("%s:%d" % [path, _line_of(text, start)])
+						var expression := _first_argument_text(text, after + 1)
+						var allowed := path == HUD_VIEW_PATH and HUD_VIEW_DYNAMIC_ARGS.has(expression)
+						if not allowed:
+							dynamic.append("%s:%d" % [path, _line_of(text, start)])
 					else:
 						keys.append(str(argument["key"]))
 					i = after + 1
@@ -381,6 +411,31 @@ func _tr_argument(text: String, start: int) -> Dictionary:
 	if i < size and text[i] != "," and text[i] != ")":
 		return {"key": key, "dynamic": true}
 	return {"key": key, "dynamic": false}
+## Текст первого аргумента вызова: до запятой или закрывающей скобки верхнего уровня.
+func _first_argument_text(text: String, start: int) -> String:
+	var size := text.length()
+	var depth := 0
+	var i := start
+	while i < size:
+		var c := text[i]
+		if c == "\"" or c == "'":
+			var literal := _literal_at(text, i)
+			i = int(literal["next_index"])
+			continue
+		if c == "(" or c == "[" or c == "{":
+			depth += 1
+			i += 1
+			continue
+		if c == ")" or c == "]" or c == "}":
+			if depth == 0:
+				return text.substr(start, i - start).strip_edges()
+			depth -= 1
+			i += 1
+			continue
+		if c == "," and depth == 0:
+			return text.substr(start, i - start).strip_edges()
+		i += 1
+	return text.substr(start).strip_edges()
 
 
 ## Строковые литералы скрипта: [{path, line, content, calls}]. Комментарии пропускаются,
