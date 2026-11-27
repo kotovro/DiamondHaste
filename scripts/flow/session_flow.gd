@@ -38,6 +38,9 @@ enum Event {
 
 var state: State = State.MAIN_MENU
 
+## Состояние, из которого пришли: для state_changed(state, previous).
+var previous_state: State = State.MAIN_MENU
+
 ## Данные последнего принятого события: start_id для SLOT_CHOSEN/SESSION_STARTED,
 ## текст отказа для HOST_FAILED/CONNECT_FAILED. Пусто, если событие без данных.
 var payload: String = ""
@@ -136,4 +139,5 @@ func _is(expected: State) -> bool:
 
 
 func _move(next: State) -> void:
+	previous_state = state
 	state = next

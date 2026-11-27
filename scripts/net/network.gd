@@ -133,6 +133,11 @@ func is_online() -> bool:
 		and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 
+## Где мы в сессии: хост или клиент. В тестах подменяется фейком с тем же методом.
+func is_server() -> bool:
+	return multiplayer.is_server()
+
+
 ## Причина конца сессии — читается и сбрасывается: меню показывает её один раз (game-flow.md §5).
 func take_end_reason() -> EndReason:
 	var reason := last_end_reason

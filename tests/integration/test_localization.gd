@@ -28,6 +28,10 @@ const EXPECTED_FALLBACK := "ru"
 ## tests/unit/test_hud_formatter.gd и тест StringName-ключей ниже).
 const HUD_VIEW_PATH := "res://scripts/ui/hud.gd"
 const HUD_VIEW_DYNAMIC_ARGS := ["message.key", "arg"]
+## Второй вид на границе перевода: Session отдаёт ключ и аргументы уведомления,
+## оверлей сессии переводит их в тексте меню (DIA-11).
+const OVERLAY_VIEW_PATH := "res://scripts/ui/session_overlay.gd"
+const OVERLAY_VIEW_DYNAMIC_ARGS := ["key"]
 
 ## Свойства сцены, которые видит игрок. Имена узлов и служебные свойства не проверяются.
 const PLAYER_TEXT_PROPERTIES := ["text", "title", "placeholder_text", "tooltip_text"]
@@ -358,7 +362,10 @@ func _tr_calls(path: String, text: String) -> Dictionary:
 					var argument := _tr_argument(text, after + 1)
 					if bool(argument["dynamic"]):
 						var expression := _first_argument_text(text, after + 1)
-						var allowed := path == HUD_VIEW_PATH and HUD_VIEW_DYNAMIC_ARGS.has(expression)
+						var allowed := (path == HUD_VIEW_PATH \
+								and HUD_VIEW_DYNAMIC_ARGS.has(expression)) \
+							or (path == OVERLAY_VIEW_PATH \
+								and OVERLAY_VIEW_DYNAMIC_ARGS.has(expression))
 						if not allowed:
 							dynamic.append("%s:%d" % [path, _line_of(text, start)])
 					else:

@@ -3,18 +3,22 @@ extends Control
 
 signal host_requested(port: int)
 signal join_requested(address: String, port: int)
+signal help_requested
 
 @onready var address_edit: LineEdit = %AddressEdit
 @onready var port_edit: LineEdit = %PortEdit
 @onready var host_button: Button = %HostButton
 @onready var join_button: Button = %JoinButton
+@onready var help_button: Button = %HelpButton
 @onready var status_label: Label = %StatusLabel
 
 
 func _ready() -> void:
+	add_to_group("main_menu")
 	port_edit.text = str(Network.DEFAULT_PORT)
 	host_button.pressed.connect(_on_host_pressed)
 	join_button.pressed.connect(_on_join_pressed)
+	help_button.pressed.connect(func() -> void: help_requested.emit())
 	host_button.grab_focus()
 
 

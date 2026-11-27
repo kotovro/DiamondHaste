@@ -1,13 +1,20 @@
-[gd_scene load_steps=5 format=3 uid="uid://d1omk3im5uc37"]
+[gd_scene load_steps=8 format=3 uid="uid://d1omk3im5uc37"]
 
 [ext_resource type="Script" uid="uid://buimifpps8la2" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/level/test_level.tscn" id="2_level"]
 [ext_resource type="PackedScene" path="res://scenes/ui/main_menu.tscn" id="3_menu"]
 [ext_resource type="Script" uid="uid://crxogwxkkn1al" path="res://scripts/ui/hud.gd" id="4_hud"]
 [ext_resource type="Resource" path="res://data/hud_config.tres" id="5_hud_config"]
+[ext_resource type="PackedScene" path="res://scenes/ui/session_overlay.tscn" id="6_overlay"]
+[ext_resource type="Script" path="res://scripts/flow/session.gd" id="7_session"]
+[ext_resource type="Resource" path="res://data/session_config.tres" id="8_session_config"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
+
+[node name="Session" type="Node" parent="."]
+script = ExtResource("7_session")
+config = ExtResource("8_session_config")
 
 [node name="Level" parent="." instance=ExtResource("2_level")]
 
@@ -25,6 +32,8 @@ fov = 60.0
 [node name="UI" type="CanvasLayer" parent="."]
 
 [node name="MainMenu" parent="UI" instance=ExtResource("3_menu")]
+
+[node name="SessionOverlay" parent="UI" instance=ExtResource("6_overlay")]
 
 [node name="HUD" type="Control" parent="UI"]
 layout_mode = 3

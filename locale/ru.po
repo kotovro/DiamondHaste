@@ -120,3 +120,42 @@ msgstr "Версия игры не совпадает с версией хост
 
 msgid "ui.join.refused_finished"
 msgstr "Хост уже закончил игру"
+
+msgid "ui.menu.help"
+msgstr "Справка"
+
+msgid "ui.help.title"
+msgstr "Как сохраняется прогресс"
+
+msgid "ui.help.back"
+msgstr "Назад"
+
+msgid "ui.help.saves.body"
+msgstr "Прогресс записывается на каждом чекпоинте. Игра продолжается с последнего чекпоинта; при сбросе секции прогресс не теряется. Полный текст справки появится вместе с сохранениями."
+
+msgid "ui.menu.quit_confirm"
+msgstr "Выйти в меню? Незаконченная секция начнётся заново."
+
+msgid "ui.menu.quit_yes"
+msgstr "Выйти в меню"
+
+msgid "ui.menu.quit_no"
+msgstr "Остаться в игре"
+
+msgid "ui.result.title"
+msgstr "Ограбление удалось"
+
+msgid "ui.result.body"
+msgstr "Алмаз вынесен из банка."
+
+msgid "ui.result.to_menu"
+msgstr "В меню"
+
+msgid "ui.session.partner_waiting"
+msgstr "Напарник не подключён. Адрес для подключения: %s"
+
+msgid "ui.menu.error.connection_lost"
+msgstr "Связь с хостом потеряна"
+
+msgid "ui.menu.error.host_left"
+msgstr "Хост вышел из игры"
