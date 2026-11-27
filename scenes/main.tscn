@@ -110,7 +110,7 @@ theme_override_constants/separation = 4
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
-text = "Выносливость"
+text = "hud.stamina.title"
 horizontal_alignment = 1
 
 [node name="StaminaBar" type="ProgressBar" parent="UI/HUD/StaminaPanel"]
@@ -143,4 +143,4 @@ offset_bottom = -12.0
 grow_vertical = 0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
-text = "WASD — ходьба · Пробел — прыжок · E — взять/положить · Q — передать · F — бросить · Esc — курсор"
+text = "hud.hint.controls"

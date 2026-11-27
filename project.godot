@@ -70,6 +70,11 @@ throw_diamond={
 ]
 }
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://locale/ru.po")
+locale/fallback="ru"
+
 [layer_names]
 
 3d_physics/layer_1="world"

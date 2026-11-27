@@ -46,7 +46,7 @@ func _ready() -> void:
 
 	var owner_id := get_multiplayer_authority()
 	var is_host_player := owner_id == 1
-	name_label.text = "Хост" if is_host_player else "Игрок 2"
+	name_label.text = tr("ui.role.host") if is_host_player else tr("ui.role.player_2")
 
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = HOST_COLOR if is_host_player else CLIENT_COLOR

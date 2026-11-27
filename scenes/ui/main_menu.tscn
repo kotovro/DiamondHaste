@@ -46,13 +46,13 @@ theme_override_constants/separation = 10
 [node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
-text = "Diamond Heist"
+text = "ui.menu.title"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.6)
-text = "Сетевой прототип (ENet)"
+text = "ui.menu.subtitle"
 horizontal_alignment = 1
 
 [node name="AddressRow" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
@@ -63,13 +63,13 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "127.0.0.1"
-placeholder_text = "Адрес хоста"
+placeholder_text = "ui.menu.address_placeholder"
 
 [node name="PortEdit" type="LineEdit" parent="Center/Panel/Margin/VBox/AddressRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(90, 0)
 layout_mode = 2
-placeholder_text = "Порт"
+placeholder_text = "ui.menu.port_placeholder"
 
 [node name="Buttons" type="HBoxContainer" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
@@ -79,13 +79,13 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Создать игру"
+text = "ui.menu.host"
 
 [node name="JoinButton" type="Button" parent="Center/Panel/Margin/VBox/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Подключиться"
+text = "ui.menu.join"
 
 [node name="StatusLabel" type="Label" parent="Center/Panel/Margin/VBox"]
 unique_name_in_owner = true

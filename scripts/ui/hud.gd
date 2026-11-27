@@ -33,13 +33,13 @@ func _ready() -> void:
 
 func bind_diamond(diamond: Diamond) -> void:
 	diamond.durability_changed.connect(_on_durability_changed)
-	diamond.picked_up.connect(func(id: int) -> void: _show_event("%s взял алмаз" % _who(id)))
-	diamond.put_down.connect(func(id: int) -> void: _show_event("%s положил алмаз" % _who(id)))
+	diamond.picked_up.connect(func(id: int) -> void: _show_event(tr("hud.event.picked_up") % _who(id)))
+	diamond.put_down.connect(func(id: int) -> void: _show_event(tr("hud.event.put_down") % _who(id)))
 	diamond.passed.connect(_on_passed)
-	diamond.thrown.connect(func(id: int) -> void: _show_event("%s бросил алмаз" % _who(id)))
-	diamond.caught.connect(func(id: int, _thrower: int) -> void: _show_event("%s поймал алмаз" % _who(id)))
+	diamond.thrown.connect(func(id: int) -> void: _show_event(tr("hud.event.thrown") % _who(id)))
+	diamond.caught.connect(func(id: int, _thrower: int) -> void: _show_event(tr("hud.event.caught") % _who(id)))
 	diamond.damaged.connect(_on_damaged)
-	diamond.destroyed.connect(func() -> void: _show_event("Алмаз разбит! Секция начинается заново"))
+	diamond.destroyed.connect(func() -> void: _show_event(tr("hud.event.destroyed")))
 	_on_durability_changed(diamond.durability_value, diamond.max_durability())
 
 
@@ -57,33 +57,34 @@ func bind_section(section: SectionRoot) -> void:
 
 
 ## Подсказка под полоской выносливости. Чистая функция — покрыта tests/unit/test_hud.gd.
+## Статическая функция не может звать tr(), поэтому ключи переводит TranslationServer.
 static func stamina_hint_text(carrying: bool, ratio: float, min_ratio_to_pick_up: float) -> String:
 	if carrying:
 		if ratio < LOW_STAMINA:
-			return "Силы на исходе — сейчас положишь алмаз! Передай его напарнику (Q)"
-		return "Алмаз тяжёлый: пока несёшь его один, тратится выносливость. Кончится — положишь алмаз"
+			return TranslationServer.translate("hud.stamina.low")
+		return TranslationServer.translate("hud.stamina.carrying")
 	if ratio < min_ratio_to_pick_up:
-		return "Отдышись: поднять алмаз можно, когда выносливость наберётся до %d%%" % roundi(min_ratio_to_pick_up * 100.0)
-	return "Выносливость восстанавливается"
+		return TranslationServer.translate("hud.stamina.below_threshold") % roundi(min_ratio_to_pick_up * 100.0)
+	return TranslationServer.translate("hud.stamina.resting")
 
 
 func _on_durability_changed(current: float, maximum: float) -> void:
-	durability_label.text = "Алмаз: %d%%" % roundi(current / maximum * 100.0)
+	durability_label.text = tr("hud.durability") % roundi(current / maximum * 100.0)
 
 
 func _on_damaged(amount: float, current: float, maximum: float) -> void:
 	if current > 0.0:
-		_show_event("Удар! Алмаз −%d%%" % maxi(1, roundi(amount / maximum * 100.0)))
+		_show_event(tr("hud.event.damaged") % maxi(1, roundi(amount / maximum * 100.0)))
 
 
 func _on_passed(from_id: int, to_id: int) -> void:
 	var me := multiplayer.get_unique_id()
 	if to_id == me:
-		_show_event("%s передал тебе алмаз" % _who(from_id))
+		_show_event(tr("hud.event.passed_to_me") % _who(from_id))
 	elif from_id == me:
-		_show_event("Ты передал алмаз напарнику")
+		_show_event(tr("hud.event.passed_by_me"))
 	else:
-		_show_event("%s передал алмаз: %s" % [_who(from_id), _who(to_id)])
+		_show_event(tr("hud.event.passed_other") % [_who(from_id), _who(to_id)])
 
 
 func _on_stamina_changed(_current: float, _maximum: float) -> void:
@@ -141,5 +142,5 @@ func _show_event(text: String) -> void:
 
 func _who(peer_id: int) -> String:
 	if peer_id == multiplayer.get_unique_id():
-		return "Ты"
-	return "Хост" if peer_id == 1 else "Игрок 2"
+		return tr("ui.role.you")
+	return tr("ui.role.host") if peer_id == 1 else tr("ui.role.player_2")

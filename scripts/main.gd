@@ -94,13 +94,13 @@ func _handle_command_line() -> void:
 func _on_host_requested(port: int) -> void:
 	var err := Network.host(port)
 	if err != OK:
-		menu.show_error("Не удалось создать игру: %s" % error_string(err))
+		menu.show_error(tr("ui.menu.error.host") % error_string(err))
 
 
 func _on_join_requested(address: String, port: int) -> void:
 	var err := Network.join(address, port)
 	if err != OK:
-		menu.show_error("Не удалось подключиться: %s" % error_string(err))
+		menu.show_error(tr("ui.menu.error.join") % error_string(err))
 
 
 func _on_hosted() -> void:
@@ -113,7 +113,7 @@ func _on_joined() -> void:
 
 
 func _on_connection_failed() -> void:
-	menu.show_error("Не удалось подключиться к хосту.")
+	menu.show_error(tr("ui.menu.error.connection_failed"))
 
 
 func _on_server_disconnected() -> void:
@@ -151,6 +151,6 @@ func _spawn_player(id: int) -> void:
 
 
 func _update_status() -> void:
-	var role := "Хост" if multiplayer.is_server() else "Клиент"
+	var role := tr("ui.role.host") if multiplayer.is_server() else tr("ui.role.client")
 	var count := multiplayer.get_peers().size() + 1
-	status_label.text = "%s · id %d · игроков: %d" % [role, multiplayer.get_unique_id(), count]
+	status_label.text = tr("ui.status") % [role, multiplayer.get_unique_id(), count]

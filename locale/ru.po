@@ -1,0 +1,113 @@
+# Русская локализация Diamond Heist (ARCHITECTURE.md, «Тексты»; T-39).
+# Исходный язык — ru; ключ для игрока — только msgid, текст — msgstr.
+# ui.* — меню и общие подписи; hud.* — HUD. Знак чекпоинта и справка — в своих задачах.
+msgid ""
+msgstr ""
+"Project-Id-Version: Diamond Heist\n"
+"POT-Creation-Date: 2026-11-27 12:00+0300\n"
+"PO-Revision-Date: 2026-11-27 12:00+0300\n"
+"Last-Translator: Diamond Heist team\n"
+"Language-Team: ru\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "ui.menu.title"
+msgstr "Diamond Heist"
+
+msgid "ui.menu.subtitle"
+msgstr "Сетевой прототип (ENet)"
+
+msgid "ui.menu.address_placeholder"
+msgstr "Адрес хоста"
+
+msgid "ui.menu.port_placeholder"
+msgstr "Порт"
+
+msgid "ui.menu.host"
+msgstr "Создать игру"
+
+msgid "ui.menu.join"
+msgstr "Подключиться"
+
+msgid "ui.menu.starting"
+msgstr "Запуск..."
+
+msgid "ui.menu.connecting"
+msgstr "Подключение к %s..."
+
+msgid "ui.menu.error.host"
+msgstr "Не удалось создать игру: %s"
+
+msgid "ui.menu.error.join"
+msgstr "Не удалось подключиться: %s"
+
+msgid "ui.menu.error.connection_failed"
+msgstr "Не удалось подключиться к хосту."
+
+msgid "ui.role.you"
+msgstr "Ты"
+
+msgid "ui.role.host"
+msgstr "Хост"
+
+msgid "ui.role.client"
+msgstr "Клиент"
+
+msgid "ui.role.player"
+msgstr "Игрок"
+
+msgid "ui.role.player_2"
+msgstr "Игрок 2"
+
+msgid "ui.status"
+msgstr "%s · id %d · игроков: %d"
+
+msgid "hud.stamina.title"
+msgstr "Выносливость"
+
+msgid "hud.stamina.low"
+msgstr "Силы на исходе — сейчас положишь алмаз! Передай его напарнику (Q)"
+
+msgid "hud.stamina.carrying"
+msgstr "Алмаз тяжёлый: пока несёшь его один, тратится выносливость. Кончится — положишь алмаз"
+
+msgid "hud.stamina.below_threshold"
+msgstr "Отдышись: поднять алмаз можно, когда выносливость наберётся до %d%%"
+
+msgid "hud.stamina.resting"
+msgstr "Выносливость восстанавливается"
+
+msgid "hud.durability"
+msgstr "Алмаз: %d%%"
+
+msgid "hud.hint.controls"
+msgstr "WASD — ходьба · Пробел — прыжок · E — взять/положить · Q — передать · F — бросить · Esc — курсор"
+
+msgid "hud.event.picked_up"
+msgstr "%s взял алмаз"
+
+msgid "hud.event.put_down"
+msgstr "%s положил алмаз"
+
+msgid "hud.event.thrown"
+msgstr "%s бросил алмаз"
+
+msgid "hud.event.caught"
+msgstr "%s поймал алмаз"
+
+msgid "hud.event.destroyed"
+msgstr "Алмаз разбит! Секция начинается заново"
+
+msgid "hud.event.damaged"
+msgstr "Удар! Алмаз −%d%%"
+
+msgid "hud.event.passed_to_me"
+msgstr "%s передал тебе алмаз"
+
+msgid "hud.event.passed_by_me"
+msgstr "Ты передал алмаз напарнику"
+
+msgid "hud.event.passed_other"
+msgstr "%s передал алмаз: %s"
