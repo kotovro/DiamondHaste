@@ -29,10 +29,22 @@ func _ready() -> void:
 	if config == null:
 		config = HudConfig.new()
 	_formatter = HudFormatter.from_config(config, multiplayer.get_unique_id())
+	# До подключения свой id у клиента равен 1 (офлайн) — обновляем, когда он станет известен.
+	multiplayer.connected_to_server.connect(_refresh_local_id)
+	multiplayer.peer_connected.connect(_on_peer_connected_local_id)
 	stamina_panel.hide()
 	event_label.text = ""
 	reset_fade.modulate.a = 0.0
 	reset_fade.hide()
+
+
+## Свой peer id для текстов ленты: у клиента он появляется только после подключения.
+func _refresh_local_id() -> void:
+	_formatter.set_local_id(multiplayer.get_unique_id())
+
+
+func _on_peer_connected_local_id(_peer_id: int) -> void:
+	_refresh_local_id()
 
 
 func bind_diamond(diamond: Diamond) -> void:

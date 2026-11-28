@@ -18,6 +18,15 @@ func test_who_returns_role_key() -> void:
 	assert_str(String(formatter.who(3))).is_equal("ui.role.player_2")
 
 
+func test_who_follows_local_id_change_after_connect() -> void:
+	# До подключения у клиента id равен 1 (офлайн), после — свой; тексты ленты должны
+	# перестать говорить «ты» о хосте.
+	assert_str(String(formatter.who(1))).is_equal("ui.role.host")
+	formatter.set_local_id(777)
+	assert_str(String(formatter.who(777))).is_equal("ui.role.you")
+	assert_str(String(formatter.who(1))).override_failure_message("хост больше не «ты»").is_equal("ui.role.host")
+
+
 func test_stamina_hint_keys_and_args() -> void:
 	assert_str(String(formatter.stamina_hint(true, LOW, MIN_PICK_UP).key)).is_equal("hud.stamina.low")
 	assert_str(String(formatter.stamina_hint(true, HIGH, MIN_PICK_UP).key)).is_equal("hud.stamina.carrying")
