@@ -34,6 +34,7 @@ var flow := LevelFlow.new()
 
 var _diamond: Diamond
 var _sections: Array[SectionRoot] = []
+var _checkpoints: Array[Checkpoint] = []
 var _reset_timer: Timer
 
 
@@ -41,6 +42,10 @@ func _ready() -> void:
 	add_to_group("levels")
 	if config == null:
 		config = SectionConfig.new()
+	_collect_sections(self)
+	_collect_checkpoints()
+	if not _checkpoints.is_empty():
+		finale_index = _checkpoints.size() - 1
 	flow = LevelFlow.new(finale_index)
 	# Пока выбор стартового чекпоинта не подключён (DIA-15), уровень играется с первого.
 	flow.start(0)
@@ -49,7 +54,6 @@ func _ready() -> void:
 	_reset_timer.one_shot = true
 	_reset_timer.timeout.connect(_on_reset_timer_timeout)
 	add_child(_reset_timer)
-	_collect_sections(self)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 
 
@@ -87,6 +91,42 @@ func report_caught(cause: SectionReset.Cause, actor_id: int) -> void:
 	_reset_timer.start(config.reset_delay)
 
 
+## Отчёт носильщика: своё тело вошло в зону чекпоинта (game-flow.md §3, T-24).
+@rpc("any_peer", "call_remote", "reliable")
+func request_report_checkpoint(index: int) -> void:
+	_host_report_checkpoint(multiplayer.get_remote_sender_id(), index)
+
+
+## Проверка отчёта на хосте: отправитель — носильщик, чекпоинт следующий, позиция в допуске.
+## true — чекпоинт засчитан и разослан.
+func _host_report_checkpoint(sender_id: int, index: int) -> bool:
+	if not multiplayer.is_server() or _diamond == null:
+		return false
+	if _diamond.carrier_id != sender_id:
+		return false
+	if not flow.can_reach(index):
+		return false
+	var checkpoint := checkpoint_at(index)
+	if checkpoint == null:
+		return false
+	var player := _player_by_id(sender_id)
+	if player != null and not checkpoint.is_within(player.global_position):
+		return false
+	_diamond.restore_full()
+	_apply_checkpoint_reached.rpc(index)
+	return true
+
+
+func checkpoint_at(index: int) -> Checkpoint:
+	if index >= 0 and index < _checkpoints.size():
+		return _checkpoints[index]
+	return null
+
+
+func checkpoints() -> Array[Checkpoint]:
+	return _checkpoints.duplicate()
+
+
 ## Начать уровень с чекпоинта: снимает тревогу одним переходом (К52).
 func start_level(index: int) -> bool:
 	if not flow.start(index):
@@ -112,6 +152,9 @@ func _apply_alarm_started(cause: int, actor_id: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_section_reset(index: int) -> void:
 	flow.finish_alarm()
+	var section := _section_at(index)
+	if section != null:
+		section.recreate_content()
 	for player: Player in _local_players():
 		player.respawn()
 		player.set_controls_locked(false)
@@ -186,6 +229,38 @@ func _collect_sections(node: Node) -> void:
 			_collect_sections(child)
 
 
+## Чекпоинты в порядке секций: индекс чекпоинта = порядок прохождения.
+func _collect_checkpoints() -> void:
+	for section: SectionRoot in _sections:
+		for node: Node in section.find_children("*", "", true, false):
+			if node is Checkpoint:
+				var checkpoint := node as Checkpoint
+				_checkpoints.append(checkpoint)
+				checkpoint.player_entered.connect(_on_checkpoint_entered.bind(checkpoint))
+
+
+## Своё тело вошло в зону. Отчёт шлёт только машина носильщика (T-15).
+func _on_checkpoint_entered(player: Player, checkpoint: Checkpoint) -> void:
+	if not player.is_multiplayer_authority():
+		return
+	var index := _checkpoints.find(checkpoint)
+	if index < 0:
+		return
+	if _diamond == null or _diamond.carrier_id != player.get_multiplayer_authority():
+		return
+	if multiplayer.is_server():
+		_host_report_checkpoint(player.get_multiplayer_authority(), index)
+	elif multiplayer.multiplayer_peer is not OfflineMultiplayerPeer:
+		request_report_checkpoint.rpc_id(1, index)
+
+
+func _player_by_id(peer_id: int) -> Player:
+	for node: Node in get_tree().get_nodes_in_group("players"):
+		if node is Player and (node as Player).get_multiplayer_authority() == peer_id:
+			return node as Player
+	return null
+
+
 func _set_sections_armed(armed: bool) -> void:
 	for section: SectionRoot in _sections:
 		if is_instance_valid(section):
@@ -193,9 +268,14 @@ func _set_sections_armed(armed: bool) -> void:
 
 
 func _checkpoint_id(index: int) -> String:
+	var section := _section_at(index)
+	return section.section_id if section != null else ""
+
+
+func _section_at(index: int) -> SectionRoot:
 	if index >= 0 and index < _sections.size():
-		return _sections[index].section_id
-	return ""
+		return _sections[index]
+	return null
 
 
 ## Персонажи, которыми управляет эта машина.

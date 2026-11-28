@@ -159,3 +159,6 @@ msgstr "Связь с хостом потеряна"
 
 msgid "ui.menu.error.host_left"
 msgstr "Хост вышел из игры"
+
+msgid "hud.event.checkpoint"
+msgstr "Чекпоинт %d"

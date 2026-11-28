@@ -1,0 +1,27 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/level/checkpoint.gd" id="1_checkpoint"]
+[ext_resource type="Resource" path="res://data/checkpoint_config.tres" id="2_config"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_zone"]
+radius = 1.5
+
+[node name="Checkpoint" type="Node3D"]
+script = ExtResource("1_checkpoint")
+config = ExtResource("2_config")
+
+[node name="Zone" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Shape" type="CollisionShape3D" parent="Zone"]
+shape = SubResource("SphereShape3D_zone")
+
+[node name="SpawnHost" type="Marker3D" parent="."]
+
+[node name="SpawnClient" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
+
+[node name="DiamondPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -1)

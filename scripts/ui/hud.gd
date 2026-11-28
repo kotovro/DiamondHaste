@@ -66,9 +66,12 @@ func bind_level(source: Node) -> void:
 			_level_source.disconnect(&"reset_scheduled", _on_reset_scheduled)
 		if _level_source.is_connected(&"section_reset", _on_section_reset):
 			_level_source.disconnect(&"section_reset", _on_section_reset)
+		if _level_source.is_connected(&"checkpoint_reached", _on_checkpoint_reached):
+			_level_source.disconnect(&"checkpoint_reached", _on_checkpoint_reached)
 	_level_source = source
 	source.connect(&"reset_scheduled", _on_reset_scheduled)
 	source.connect(&"section_reset", _on_section_reset)
+	source.connect(&"checkpoint_reached", _on_checkpoint_reached)
 
 
 func _on_durability_changed(current: float, maximum: float) -> void:
@@ -108,6 +111,11 @@ func _on_section_reset(_section_id: String) -> void:
 	_start_fade()
 	_fade_tween.tween_property(reset_fade, "modulate:a", 0.0, config.fade_seconds)
 	_fade_tween.tween_callback(reset_fade.hide)
+
+
+## Чекпоинт достигнут: знак в ленте событий (DIA-12, T-24).
+func _on_checkpoint_reached(index: int, _checkpoint_id: String) -> void:
+	_show_event(_formatter.checkpoint(index + 1))
 
 
 func _start_fade() -> void:

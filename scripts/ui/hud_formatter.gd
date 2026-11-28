@@ -77,6 +77,11 @@ func damaged(amount: float, maximum: float) -> HudMessage:
 	return HudMessage.of(&"hud.event.damaged", [maxi(1, _percent(amount, maximum))])
 
 
+## Чекпоинт достигнут (DIA-12): номер для игрока — с единицы.
+func checkpoint(number: int) -> HudMessage:
+	return HudMessage.of(&"hud.event.checkpoint", [number])
+
+
 func passed(from_id: int, to_id: int) -> HudMessage:
 	if to_id == _local_id:
 		return HudMessage.of(&"hud.event.passed_to_me", [who(from_id)])

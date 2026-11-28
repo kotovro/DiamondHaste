@@ -182,6 +182,14 @@ func reset_to_start() -> void:
 
 # --- События (хост → все пиры) -------------------------------------------------
 
+## Восстановить прочность до максимума, не трогая положение и носильщика (чекпоинт, T-24).
+## Только хост; событие прочности уходит тем же каналом, что и урон.
+func restore_full() -> void:
+	if not is_host():
+		return
+	durability.reset()
+	_broadcast_durability(0.0)
+
 func _broadcast(event: CarryEvent, actor: int = 0, other: int = 0) -> void:
 	_apply_carry_event.rpc(event, rules.carrier_id, actor, other)
 

@@ -16,6 +16,7 @@ extends Node3D
 
 var _level: LevelRoot
 var _obstacles: Array[Node] = []
+var _content: Node
 
 
 func _ready() -> void:
@@ -56,6 +57,29 @@ func _collect_obstacles() -> void:
 	for node: Node in find_children("*", "", true, false):
 		if node.is_in_group("obstacles"):
 			bind_obstacle(node)
+
+
+## Текущее содержимое секции (то, что меняется во время игры).
+func content() -> Node:
+	return _content
+
+
+## Сброс: удалить Content и создать его заново из той же сцены (T-25). Имя узла прежнее,
+## поэтому пути RPC совпадают у всех пиров. Без content_scene — откат на set_obstacles_armed.
+func recreate_content() -> bool:
+	if content_scene == null:
+		set_obstacles_armed(true)
+		return false
+	if is_instance_valid(_content):
+		remove_child(_content)
+		_content.queue_free()
+		_content = null
+	_content = content_scene.instantiate()
+	_content.name = "Content"
+	add_child(_content)
+	_collect_obstacles()
+	set_obstacles_armed(true)
+	return true
 
 
 func _on_obstacle_tripped(target: int, actor_id: int, _point: Vector3, obstacle: Node) -> void:
