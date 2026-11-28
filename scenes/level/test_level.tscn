@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/props/diamond.tscn" id="1_diamond"]
+[ext_resource type="Script" path="res://scripts/level/level_root.gd" id="9_level_root"]
 [ext_resource type="Script" path="res://scripts/level/section_root.gd" id="2_section_root"]
 [ext_resource type="Resource" path="res://data/section_config.tres" id="3_section_config"]
 [ext_resource type="PackedScene" path="res://scenes/props/laser_beam.tscn" id="4_laser_beam"]
@@ -29,6 +30,9 @@ albedo_color = Color(0.78, 0.74, 0.66, 1)
 albedo_color = Color(0.86, 0.66, 0.22, 1)
 
 [node name="TestLevel" type="Node3D"]
+script = ExtResource("9_level_root")
+config = ExtResource("3_section_config")
+finale_index = 0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -154,7 +158,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.1, 12)
 [node name="Section" type="Node3D" parent="."]
 script = ExtResource("2_section_root")
 section_id = "test_level"
-config = ExtResource("3_section_config")
 
 [node name="Obstacles" type="Node3D" parent="Section"]
 

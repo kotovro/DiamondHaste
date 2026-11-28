@@ -1,15 +1,15 @@
 class_name SectionAudio
 extends Node
-## Звуковой компонент секции (дочерний узел SectionRoot, вне Content; docs/audio/SOUND.md).
+## Звуковой компонент уровня (docs/audio/SOUND.md).
 ##
 ## Сирена — петля без позиции: её слышно обоим в любой точке (К17). Начинается по
-## alarm_started, обрывается по section_reset, и тогда же звучит сброс («перемотка»).
+## alarm_started уровня, обрывается по section_reset, и тогда же звучит сброс («перемотка»).
 ## Сигналы испускаются на каждом пире, поэтому каждая машина играет звук сама, без сети.
 ## Состояние игры компонент не меняет.
 
 @export var config: SectionAudioConfig
 
-var _section: SectionRoot
+var _level: Node
 
 @onready var _siren: AudioStreamPlayer = $Siren
 @onready var _reset: AudioStreamPlayer = $Reset
@@ -20,21 +20,21 @@ func _ready() -> void:
 		config = SectionAudioConfig.new()
 	_siren.volume_db = config.siren_volume_db
 	_reset.volume_db = config.reset_volume_db
-	var section := get_parent() as SectionRoot
-	if section:
-		bind_section(section)
 
 
-func bind_section(section: SectionRoot) -> void:
-	if _section == section:
+## Подписка на события уровня: тревога и сброс (DIA-12, перенос из секции).
+func bind_level(level: Node) -> void:
+	if _level == level:
 		return
-	if is_instance_valid(_section):
-		_section.alarm_started.disconnect(_on_alarm_started)
-		_section.section_reset.disconnect(_on_section_reset)
-	_section = section
-	if _section:
-		_section.alarm_started.connect(_on_alarm_started)
-		_section.section_reset.connect(_on_section_reset)
+	if is_instance_valid(_level):
+		if _level.is_connected(&"alarm_started", _on_alarm_started):
+			_level.disconnect(&"alarm_started", _on_alarm_started)
+		if _level.is_connected(&"section_reset", _on_section_reset):
+			_level.disconnect(&"section_reset", _on_section_reset)
+	_level = level
+	if _level:
+		_level.connect(&"alarm_started", _on_alarm_started)
+		_level.connect(&"section_reset", _on_section_reset)
 
 
 func is_siren_playing() -> bool:

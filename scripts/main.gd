@@ -14,25 +14,21 @@ const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 @onready var hud: Hud = $UI/HUD
 @onready var status_label: Label = $UI/HUD/Status
 @onready var session: Session = $Session
-@onready var level: Node3D = $Level
+@onready var level: LevelRoot = $Level
 
 var diamond: Diamond
-var section: SectionRoot
 
 
 func _ready() -> void:
 	overview_camera.look_at(Vector3(0.0, 0.0, -2.0))
 	hud.hide()
 
-	# Алмаз и секция: связи по группам, а не по путям в чужие сцены.
+	# Алмаз — в группе; тревогу и сброс ведёт уровень, HUD и поза поимки слушают его.
 	diamond = get_tree().get_first_node_in_group("diamond") as Diamond
 	if diamond:
 		hud.bind_diamond(diamond)
-	section = get_tree().get_first_node_in_group("sections") as SectionRoot
-	if section:
-		if diamond:
-			section.bind_diamond(diamond)
-		hud.bind_section(section)
+		level.bind_diamond(diamond)
+	hud.bind_level(level)
 	players.child_entered_tree.connect(_on_player_entered)
 
 	# Точка сборки: сюда и только сюда приходят зависимости сессии.
@@ -70,8 +66,7 @@ func _on_player_entered(node: Node) -> void:
 func _on_player_ready(player: Player) -> void:
 	if diamond:
 		player.carry.bind_diamond(diamond)
-	if section:
-		player.caught_feedback.bind_section(section)
+	player.caught_feedback.bind_level(level)
 	if player.is_multiplayer_authority():
 		hud.bind_status_source(player.carry)
 

@@ -61,13 +61,13 @@ func test_status_emitted_when_stamina_changes() -> void:
 
 
 func test_section_emits_reset_scheduled_with_delay() -> void:
-	var section := auto_free(SectionRoot.new()) as SectionRoot
-	section.name = "Section"
-	section.config = SectionConfig.new()
-	add_child(section)
-	var logs := SignalLog.watch(section)
-	section.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
+	var level := auto_free(LevelRoot.new()) as LevelRoot
+	level.name = "Level"
+	level.config = SectionConfig.new()
+	add_child(level)
+	var logs := SignalLog.watch(level)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
 	assert_int(logs.count("reset_scheduled")) \
 		.override_failure_message("reset_scheduled испускается при тревоге").is_equal(1)
 	assert_float(float(logs.args("reset_scheduled")[0])) \
-		.is_equal_approx(section.config.reset_delay, 0.0001)
+		.is_equal_approx(level.config.reset_delay, 0.0001)

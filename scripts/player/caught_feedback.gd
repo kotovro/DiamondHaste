@@ -1,8 +1,8 @@
 class_name CaughtFeedback
 extends Node
 ## Компонент персонажа: «поимка» — задевший луч персонаж замирает в нелепой позе и мигает,
-## чтобы оба игрока видели, кто виноват (К9). Работает на каждом пире по сигналам секции.
-## Секцию подключает точка сборки (Main) через bind_section().
+## чтобы оба игрока видели, кто виноват (К9). Работает на каждом пире по сигналам уровня.
+## Уровень подключает точка сборки (Main) через bind_level().
 ##
 ## Числа — заглушки-константы: визуальный стиль не выбран (DESIGN.md, вопрос 7).
 
@@ -14,7 +14,7 @@ const BLINK_COLOR := Color(1.0, 0.9, 0.2)
 ## Частота мигания, Гц.
 const BLINK_HZ := 5.0
 
-var _section: SectionRoot
+var _level: Node
 var _showing := false
 var _blink: Tween
 var _pose_rotation_z := 0.0
@@ -23,18 +23,18 @@ var _color := Color.WHITE
 @onready var player: Player = get_parent()
 
 
-func bind_section(section: SectionRoot) -> void:
-	if _section == section:
+func bind_level(level: Node) -> void:
+	if _level == level:
 		return
-	if is_instance_valid(_section):
-		if _section.alarm_started.is_connected(_on_alarm_started):
-			_section.alarm_started.disconnect(_on_alarm_started)
-		if _section.section_reset.is_connected(_on_section_reset):
-			_section.section_reset.disconnect(_on_section_reset)
-	_section = section
-	if _section:
-		_section.alarm_started.connect(_on_alarm_started)
-		_section.section_reset.connect(_on_section_reset)
+	if is_instance_valid(_level):
+		if _level.is_connected(&"alarm_started", _on_alarm_started):
+			_level.disconnect(&"alarm_started", _on_alarm_started)
+		if _level.is_connected(&"section_reset", _on_section_reset):
+			_level.disconnect(&"section_reset", _on_section_reset)
+	_level = level
+	if _level:
+		_level.connect(&"alarm_started", _on_alarm_started)
+		_level.connect(&"section_reset", _on_section_reset)
 
 
 func is_showing() -> bool:

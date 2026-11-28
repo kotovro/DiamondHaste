@@ -22,7 +22,7 @@ var _event_tween: Tween
 var _fade_tween: Tween
 var _formatter: HudFormatter
 var _status_source: Node
-var _section_source: Node
+var _level_source: Node
 
 
 func _ready() -> void:
@@ -58,15 +58,15 @@ func bind_status_source(source: Node) -> void:
 	_on_status_changed(source.call(&"status") as CarryStatus)
 
 
-## Подписка на события секции (DIA-56): reset_scheduled(delay) — тайминг презентации,
-## section_reset — конец сброса. Конфиг секции HUD не читает: числа затемнения — в HudConfig.
-func bind_section(source: Node) -> void:
-	if _section_source != null:
-		if _section_source.is_connected(&"reset_scheduled", _on_reset_scheduled):
-			_section_source.disconnect(&"reset_scheduled", _on_reset_scheduled)
-		if _section_source.is_connected(&"section_reset", _on_section_reset):
-			_section_source.disconnect(&"section_reset", _on_section_reset)
-	_section_source = source
+## Подписка на события уровня (DIA-12): reset_scheduled(delay) — тайминг презентации,
+## section_reset — конец сброса. Числа затемнения — в HudConfig, не в конфиге уровня.
+func bind_level(source: Node) -> void:
+	if _level_source != null:
+		if _level_source.is_connected(&"reset_scheduled", _on_reset_scheduled):
+			_level_source.disconnect(&"reset_scheduled", _on_reset_scheduled)
+		if _level_source.is_connected(&"section_reset", _on_section_reset):
+			_level_source.disconnect(&"section_reset", _on_section_reset)
+	_level_source = source
 	source.connect(&"reset_scheduled", _on_reset_scheduled)
 	source.connect(&"section_reset", _on_section_reset)
 
