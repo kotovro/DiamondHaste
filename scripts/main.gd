@@ -49,19 +49,20 @@ func _ready() -> void:
 func _on_session_state_changed(state: int, previous: int) -> void:
 	var in_level := state == SessionFlow.State.IN_GAME or state == SessionFlow.State.START_WAIT
 	hud.visible = in_level
-	overview_camera.current = not in_level
-	if in_level:
-		_activate_local_view()
+	# Обзорная камера остаётся, пока у машины нет своего персонажа (клиент до спавна):
+	# иначе на этот промежуток во вьюпорте не остаётся ни одной камеры.
+	overview_camera.current = not (in_level and _activate_local_view())
 	_update_status()
 
 
 ## Камерой владеет компонент Camera своего персонажа: точка сборки только просит включить
-## вид, иначе после смены состояния остаётся активной обзорная камера.
-func _activate_local_view() -> void:
+## вид. true — свой персонаж найден и вид включён.
+func _activate_local_view() -> bool:
 	for node: Node in get_tree().get_nodes_in_group("players"):
 		if node is Player and (node as Player).is_multiplayer_authority():
 			(node as Player).view.set_active(true)
-			return
+			return true
+	return false
 
 func _on_partner_changed(state: int) -> void:
 	overlay.apply_state(session.state(), state)
