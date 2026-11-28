@@ -26,13 +26,25 @@ func _ready() -> void:
 
 
 ## Показать то, что соответствует состоянию сессии и подсостоянию напарника.
-func apply_state(state: int, partner: int) -> void:
+## Знак «напарник не подключён» — только у хоста: он приглашает, ему и адрес.
+func apply_state(state: int, partner: int, is_host: bool = false) -> void:
 	help_panel.visible = state == SessionFlow.State.HELP
 	result_panel.visible = state == SessionFlow.State.RESULT
 	var in_level := state == SessionFlow.State.IN_GAME or state == SessionFlow.State.START_WAIT
-	partner_label.visible = in_level and partner == Session.PartnerState.NONE
+	var show_partner := in_level and is_host and partner == Session.PartnerState.NONE
+	partner_label.visible = show_partner
+	if show_partner:
+		partner_label.text = tr("ui.session.partner_waiting") % local_address()
 	if not in_level:
 		confirm_panel.visible = false
+
+
+## Адрес для подключения: первый локальный IPv4, иначе петля (Д23).
+func local_address() -> String:
+	for address in IP.get_local_addresses():
+		if address.count(".") == 3 and not address.begins_with("127."):
+			return address
+	return "127.0.0.1"
 
 
 func show_quit_confirm() -> void:

@@ -260,7 +260,7 @@ func _apply_screens() -> void:
 		if flow.state == SessionFlow.State.MAIN_MENU and menu.has_method("set_busy"):
 			menu.set_busy(false)
 	if overlay != null:
-		overlay.apply_state(flow.state, partner)
+		overlay.apply_state(flow.state, partner, is_host())
 
 
 ## Уровень выключен вне игры: пока игрок в меню, мир не идёт (game-flow.md §1).
