@@ -30,11 +30,11 @@
 | Контракт / компонент | Узел, тип | Логика | Конфиг | Контрактный тест | Статус |
 |---|---|---|---|---|---|
 | Препятствие (утиный) | корень сцены препятствия: `LaserBeam` (`Node3D`) | `Obstacle`, `LaserTouch` | `LaserConfig` | `test_obstacle_contract.gd` | есть (T-16) |
-| Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules`, `Stamina` | `CarryConfig` | — (одна реализация) | есть |
+| Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules` (пара носильщиков), `Stamina` | `CarryConfig` | `test_carry_rules.gd` | есть; пара — **принято (H2 2026-11-27)** |
 | Движение персонажа | `PlayerMovement` (`Node`) у `Player` | `MovementRules` | `MovementConfig` | — (одна реализация); `test_movement_rules.gd`, `test_player_movement.gd` | есть (DIA-55) |
 | Вид от третьего лица | `PlayerCamera` (`Node`) у `Player` | `CameraRules` | `CameraConfig` | — (одна реализация); `test_camera_rules.gd`, `test_player_camera.gd` | есть (DIA-57) |
 | Модификатор движения (утиный) | компоненты `Player` в группе `movement_modifiers` (`PlayerCarry`; позже `CoopCarry`, эффекты) | `MovementModifiers` (композиция) | в конфиге модификатора | `test_movement_modifier_contract.gd` | есть (DIA-55) |
-| Модель совместного несения A/B | стратегия в `PlayerCarry`/`Diamond` | `RigidCarry`, `BalanceCarry` | свои | `test_coop_carry_contract.gd` | шаг 3 плана, не DIA-5 |
+| Модель совместного несения A/B | стратегия в `CoopCarry` (`Node`, ребёнок `Diamond`), узлы `Diamond`/`PlayerCarry` | `BalanceCarry` (DIA-50), `RigidCarry` (позже) | `CoopCarryConfig` (новый) | `test_coop_carry_contract.gd` | **принято (H2 2026-11-27)**; A — отдельной фичей |
 | Поза поимки | `CaughtFeedback` (`Node`) у `Player` | — | `CaughtFeedbackConfig` (новый, № 7) | — | есть, конфиг — DIA-10 |
 | **Прочность** | `DurabilityComponent` (`Node`) | `Durability` (+ стадии) | `DurabilityConfig` (новый) | `test_durability_contract.gd` (алмаз, учебный ящик) | новый, DIA-13 |
 | **Движение по пути** | `PathMover` (`Node`) | `PathMotion` | `PathMoverConfig` (новый) | — (одна реализация); логика — `test_path_motion.gd`, узел на луче — `test_moving_laser.gd` | новый, DIA-14 |
@@ -252,3 +252,22 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 Настоящая анимация и звук добавляются подписчиками, без правок машины. Машина не знает про
 алмаз: идентификаторы действий и правила приходят из конфига, а «что значит действие» —
 в `PlayerCarry`; перевод всех действий на машину — DIA-59, прицел броска — DIA-60.
+
+## 11. Совместное несение (принято, H2 2026-11-27)
+
+Полное описание — `coop-carry.md`. Здесь — место в каталоге (в плане DIA-50 этот раздел
+шёл как §6, до разделов DIA-55…DIA-58):
+
+- **Модель несения A/B** — сменная стратегия (`BalanceCarry` сейчас; `RigidCarry` позже)
+  с контрактом из семи методов (`reset`, `update`, `request_level`, `lean`, `magnitude`,
+  `is_fallen`, `fall_direction`) и общим контрактным тестом
+  `tests/integration/test_coop_carry_contract.gd`. Реализация добавляется в список
+  (фабрику `_models(config)`) в начале этого теста — как сцены препятствий в T-16.
+- **Узел-адаптер** `CoopCarry` (`Node`, ребёнок `Diamond` в `diamond.tscn`): собирает вход
+  модели из персонажей, на хосте шагает модель, на клиенте сглаживает реплицированный
+  крен, испускает сигналы; `Diamond` их переиспускает (как `DurabilityComponent`, §3).
+- **Пара носильщиков** — расширение существующего `CarryRules` (второй носильщик,
+  подхват/выход/положить), без нового класса состояния.
+- **Крен** — непрерывное поле `Diamond.net_balance` в синхронизаторе алмаза; дискретное —
+  событиями от хоста. HUD-шкала подписана на сигналы `Diamond`; конфиг —
+  `CoopCarryConfig`.
