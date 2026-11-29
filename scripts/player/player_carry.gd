@@ -79,6 +79,17 @@ func pick_up() -> void:
 
 
 ## Взяться за алмаз вдвоём (DIA-50): напарник несёт, я рядом и с выносливостью.
+## Отпустить алмаз в паре: второй продолжает нести один (DIA-50).
+func leave_carry() -> void:
+	if _coop():
+		_diamond.request_leave_coop.rpc_id(1)
+
+
+## Несем вдвоём: второй носильщик есть и это я (DIA-50).
+func _coop() -> bool:
+	return _diamond != null and _carrying and _diamond.second_carrier_id != 0
+
+
 func join_carry() -> void:
 	if _diamond == null or _carrying or not stamina.can_pick_up():
 		return
@@ -107,7 +118,8 @@ func throw_diamond() -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
-		stamina.tick(delta, _carrying)
+		# Вдвоём выносливость не тратится (DESIGN.md, coop-carry.md §5): остаётся только одиночное несение.
+		stamina.tick(delta, _carrying and not _coop())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,6 +128,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		if _carrying:
 			put_down()
+		elif _coop():
+			leave_carry()
 		elif _diamond != null and _diamond.carrier_id != 0:
 			join_carry()
 		else:

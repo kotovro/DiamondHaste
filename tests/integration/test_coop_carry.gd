@@ -43,3 +43,12 @@ func test_full_state_brings_second_carrier() -> void:
 	assert_int(diamond.second_carrier_id).override_failure_message("подключившийся видит пару").is_equal(1)
 	assert_bool(diamond.is_carried_by(1)).is_true()
 	assert_bool(diamond.is_carried_by(2)).is_true()
+
+func test_second_carrier_leaves_and_first_keeps_carrying() -> void:
+	diamond.request_join_carry()
+	var events := SignalLog.watch(diamond)
+	diamond.request_leave_coop()
+	assert_int(diamond.second_carrier_id).override_failure_message("пара снята").is_equal(0)
+	assert_int(diamond.carrier_id).override_failure_message("первый продолжает нести один").is_equal(2)
+	assert_array(events.args("coop_left")).contains([1])
+	assert_bool(player.carry.is_carrying()).override_failure_message("локальный игрок больше не несёт").is_false()

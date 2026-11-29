@@ -30,8 +30,10 @@ signal destroyed
 signal restored
 ## Второй игрок взялся за алмаз вдвоём (DIA-50).
 signal coop_joined(peer_id: int)
+## Один из пары отпустил: второй продолжает нести один (DIA-50).
+signal coop_left(peer_id: int)
 
-enum CarryEvent { PICKED_UP, PUT_DOWN, PASSED, THROWN, CAUGHT, SETTLED, RESTORED, COOP_JOINED }
+enum CarryEvent { PICKED_UP, PUT_DOWN, PASSED, THROWN, CAUGHT, SETTLED, RESTORED, COOP_JOINED, COOP_LEFT }
 
 const LAYER_DIAMOND := 4
 const MASK_WORLD := 1
@@ -154,6 +156,15 @@ func request_join_carry() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
+func request_leave_coop() -> void:
+	if not is_host():
+		return
+	var peer := _sender_id()
+	if rules.leave_coop(peer):
+		_broadcast(CarryEvent.COOP_LEFT, peer)
+
+
+@rpc("any_peer", "call_local", "reliable")
 func request_put_down() -> void:
 	if not is_host():
 		return
@@ -258,6 +269,9 @@ func _apply_carry_event(event: int, new_carrier: int, actor: int, other: int, se
 			restored.emit()
 		CarryEvent.COOP_JOINED:
 			coop_joined.emit(actor)
+			carrier_changed.emit(carrier_id)
+		CarryEvent.COOP_LEFT:
+			coop_left.emit(actor)
 			carrier_changed.emit(carrier_id)
 
 
