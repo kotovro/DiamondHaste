@@ -1,7 +1,17 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/level/checkpoint.gd" id="1_checkpoint"]
 [ext_resource type="Resource" path="res://data/checkpoint_config.tres" id="2_config"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pad"]
+top_radius = 1.5
+bottom_radius = 1.5
+height = 0.04
+
+[sub_resource type="StandardMaterial3D" id="Mat_pad"]
+transparency = 1
+albedo_color = Color(0.3, 0.9, 0.6, 0.35)
+shading_mode = 0
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_zone"]
 radius = 1.5
@@ -17,6 +27,11 @@ monitorable = false
 
 [node name="Shape" type="CollisionShape3D" parent="Zone"]
 shape = SubResource("SphereShape3D_zone")
+
+[node name="Pad" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("CylinderMesh_pad")
+material_override = SubResource("Mat_pad")
 
 [node name="SpawnHost" type="Marker3D" parent="."]
 
