@@ -73,7 +73,7 @@ func _ready() -> void:
 	if config == null:
 		config = DiamondConfig.new()
 	rules = CarryRules.from_config(config)
-	durability = Durability.from_config(config)
+	durability = Durability.from_diamond_config(config)
 	durability_value = durability.current
 	_start_transform = global_transform
 	net_transform = global_transform
