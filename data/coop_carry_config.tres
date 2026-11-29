@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CoopCarryConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/diamond/coop_carry_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+lean_gain = 1.0
+lean_decay = 0.6
+fall_threshold = 1.0
+critical_ratio = 0.6
+level_impulse = 0.45
+level_cooldown = 0.8
+fall_speed = 2.5
