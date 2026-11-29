@@ -48,20 +48,25 @@ var carrier_id := 0:
 			_apply_physics_mode()
 		carrier_changed.emit(value)
 
-## Текущая прочность. Меняется только событием от хоста.
-var durability_value := 100.0:
+## Текущая прочность. Меняется только событием от хоста; источник — компонент Durability.
+var durability_value: float:
+	get:
+		return durability_component.current() if durability_component != null else 0.0
 	set(value):
-		if is_equal_approx(durability_value, value):
-			return
-		durability_value = value
-		durability_changed.emit(value, max_durability())
+		if durability_component != null:
+			durability_component.rules.current = value
 
 ## Реплицируется синхронизатором: положение свободного алмаза у хоста.
 var net_transform := Transform3D.IDENTITY
 
-## Только на хосте: правила и прочность.
+## Только на хосте: правила переноса. Прочность — у компонента Durability (DIA-13).
 var rules: CarryRules
-var durability: Durability
+
+var durability: Durability:
+	get:
+		return durability_component.rules
+
+@onready var durability_component: DurabilityComponent = $Durability
 
 var _start_transform: Transform3D
 var _prev_velocity := Vector3.ZERO
@@ -73,10 +78,14 @@ func _ready() -> void:
 	if config == null:
 		config = DiamondConfig.new()
 	rules = CarryRules.from_config(config)
-	durability = Durability.from_diamond_config(config)
-	durability_value = durability.current
 	_start_transform = global_transform
 	net_transform = global_transform
+	# Прочность — компонент: Diamond только переизлучает её события своим подписчикам.
+	durability_component.damaged.connect(func(amount: float, current: float, maximum: float) -> void:
+		damaged.emit(amount, current, maximum))
+	durability_component.changed.connect(func(current: float, maximum: float) -> void:
+		durability_changed.emit(current, maximum))
+	durability_component.destroyed.connect(func() -> void: destroyed.emit())
 	process_physics_priority = 10  # после персонажей: следуем за уже сдвинутой точкой хвата
 	_use_model_collision()
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -93,7 +102,7 @@ func is_host() -> bool:
 
 
 func max_durability() -> float:
-	return config.max_durability if config else 100.0
+	return durability_component.maximum() if durability_component != null else 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -174,9 +183,8 @@ func reset_to_start() -> void:
 	rules.reset()
 	global_transform = _start_transform
 	net_transform = _start_transform
-	durability.reset()
+	durability_component.restore()
 	_broadcast(CarryEvent.RESTORED)
-	_broadcast_durability(0.0)
 	_set_velocity(Vector3.ZERO)
 
 
@@ -187,8 +195,7 @@ func reset_to_start() -> void:
 func restore_full() -> void:
 	if not is_host():
 		return
-	durability.reset()
-	_broadcast_durability(0.0)
+	durability_component.restore()
 
 
 ## Положить алмаз в точку чекпоинта и восстановить прочность (T-24). Только хост:
@@ -199,9 +206,8 @@ func place_at(point: Transform3D) -> void:
 	rules.reset()
 	global_transform = point
 	net_transform = point
-	durability.reset()
+	durability_component.restore()
 	_broadcast(CarryEvent.RESTORED)
-	_broadcast_durability(0.0)
 	_set_velocity(Vector3.ZERO)
 
 func _broadcast(event: CarryEvent, actor: int = 0, other: int = 0) -> void:
@@ -228,25 +234,11 @@ func _apply_carry_event(event: int, new_carrier: int, actor: int, other: int) ->
 			restored.emit()
 
 
-func _broadcast_durability(damage: float) -> void:
-	_apply_durability.rpc(durability.current, damage)
-
-
-@rpc("authority", "call_local", "reliable")
-func _apply_durability(current: float, damage: float) -> void:
-	var was_intact := durability_value > 0.0
-	durability_value = current
-	if damage > 0.0:
-		damaged.emit(damage, current, max_durability())
-		if was_intact and current <= 0.0:
-			destroyed.emit()
-
-
 ## Подключившийся пир получает текущее состояние разом.
 @rpc("authority", "call_remote", "reliable")
 func _apply_full_state(new_carrier: int, current_durability: float) -> void:
 	carrier_id = new_carrier
-	durability_value = current_durability
+	durability_component.apply_full_state(current_durability)
 
 
 # --- Внутреннее ----------------------------------------------------------------
@@ -255,14 +247,10 @@ func _simulate_on_host(delta: float) -> void:
 	# Удар = резкая смена скорости за кадр; гравитация за кадр даёт ~0.16 м/с и порог не проходит.
 	var impact := (linear_velocity - _prev_velocity).length()
 	_prev_velocity = linear_velocity
-	var damage := durability.apply_impact(impact)
-	if damage > 0.0:
-		_broadcast_durability(damage)
+	durability_component.apply_impact(impact)
 
 	if global_position.y < config.kill_height and not durability.is_broken():
-		var remaining := durability.current
-		durability.destroy()
-		_broadcast_durability(remaining)
+		durability_component.destroy()
 
 	if rules.state == CarryRules.State.THROWN:
 		if _try_catch():

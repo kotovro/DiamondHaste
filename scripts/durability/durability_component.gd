@@ -54,25 +54,71 @@ func is_broken() -> bool:
 
 
 ## Хост: удар со сменой скорости impact_speed. Возвращает фактически нанесённый урон.
-## Урон за удар считается логикой; здесь только вызов и сигнал.
+## Урон считает логика, рассылку делает событие: значение прочности везде одинаково.
 func apply_impact(impact_speed: float) -> float:
-	var damage := rules.apply_impact(impact_speed)
-	if damage > 0.0:
-		damaged.emit(damage, rules.current, rules.maximum)
+	if not _is_host():
+		return 0.0
+	var damage := minf(rules.damage_for_impact(impact_speed), rules.current)
+	if damage <= 0.0:
+		return 0.0
+	_apply_durability.rpc(rules.current - damage, damage)
 	return damage
 
 
-## Хост: мгновенное разрушение (алмаз упал за пределы уровня, ящик сгорел).
+## Хост: мгновенное разрушение (алмаз упал за пределы уровня, ящик разбит).
 func destroy() -> void:
-	rules.destroy()
+	if not _is_host():
+		return
+	_apply_destroy.rpc()
 
 
 ## Хост: восстановить прочность до максимума (чекпоинт, T-24).
 func restore() -> void:
+	if not _is_host():
+		return
+	_apply_restore.rpc()
+
+
+## Значение прочности пришло из полного состояния (подключение).
+func apply_full_state(current: float) -> void:
+	set_current_remote(current)
+
+
+func _is_host() -> bool:
+	return multiplayer.is_server()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_durability(new_current: float, damage: float) -> void:
+	var before := rules.stage()
+	var was_broken := rules.is_broken()
+	rules.current = new_current
+	rules.changed.emit(rules.current, rules.maximum)
+	if rules.stage() != before:
+		rules.stage_changed.emit(rules.stage())
+	if damage > 0.0:
+		damaged.emit(damage, rules.current, rules.maximum)
+	if not was_broken and rules.is_broken():
+		rules.broken.emit()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_destroy() -> void:
+	rules.destroy()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_restore() -> void:
 	var was_broken := rules.is_broken()
 	rules.reset()
 	if was_broken:
 		restored.emit()
+
+
+## Тихо выставить прочность (полное состояние): без сигнала «удар», только шкала.
+func set_current_remote(value: float) -> void:
+	rules.current = clampf(value, 0.0, rules.maximum)
+	changed.emit(rules.current, rules.maximum)
 
 
 func _on_rules_changed(current: float, maximum: float) -> void:
