@@ -32,7 +32,7 @@ jobs:
 
       - uses: godot-gdunit-labs/gdUnit4-action@v1
         with:
-          godot-version: "4.5.0"
+          godot-version: "4.7.2"
           version: installed      # use addons/gdUnit4 from the repository (v6.2.3)
           paths: res://tests
           arguments: "-c"         # do not stop at the first failure

@@ -116,7 +116,7 @@
 
 ## Тесты
 
-- Фреймворк — **GdUnit4** (`addons/gdUnit4`, версия 6.2.3: ветка 6.x для Godot 4.5+). Тест — `extends GdUnitTestSuite`, хуки `before`/`before_test`/`after_test`/`after`, проверки `assert_int/float/bool/str/array/vector(...)`, узлы — `add_child(auto_free(node))`.
+- Фреймворк — **GdUnit4** (`addons/gdUnit4`, версия 6.2.3: ветка 6.x для Godot 4.5+; проект на 4.7). Тест — `extends GdUnitTestSuite`, хуки `before`/`before_test`/`after_test`/`after`, проверки `assert_int/float/bool/str/array/vector(...)`, узлы — `add_child(auto_free(node))`.
 - Сигналы проверяются через `SignalLog` (`tests/support/`): сколько раз испущен и с какими аргументами, без ожидания кадров. Общие заготовки (пол, ожидание кадров физики) — `TestWorld`.
 - Каждый класс логики — тест `tests/unit/test_<имя>.gd`.
 - Поведение со сценой и физикой — `tests/integration/`.

@@ -5,7 +5,7 @@ rem   ping_ms  optional round-trip latency, e.g. 150: the client then connects t
 rem            tools\lag_proxy.py (port 24681), which delays packets by ping_ms/2 each way.
 rem Godot path: GODOT_BIN environment variable, otherwise the default below.
 set GODOT=%GODOT_BIN%
-if "%GODOT%"=="" set GODOT=C:\GodotEngine\Godot_v4.5-stable_mono_win64\Godot_v4.5-stable_mono_win64\Godot_v4.5-stable_mono_win64.exe
+if "%GODOT%"=="" set GODOT=D:\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe
 set PING=%~1
 set CLIENT_PORT=24680
 set /a DELAY=0
