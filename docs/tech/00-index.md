@@ -68,6 +68,10 @@
 | T-39 | Локализация: ключи и `tr()`, `locale/ru.po`, `project.godot`: `internationalization/locale/translations` и `fallback = "ru"`; контент-тест ключей | принято (H2 2026-11-21) (меняет `project.godot` → H2) | `plan.md` DIA-5, «DIA-10» | DIA-5, расхождение журнала |
 | T-40 | `debug/gdscript/warnings/untyped_declaration = 2` (ошибка), `exclude_addons` остаётся `true`; сначала типизация кода и тестов | принято (H2 2026-11-21), сделано (DIA-18 2026-11-28) | `plan.md` DIA-5, «DIA-10» | DIA-5, расхождение журнала |
 | T-41 | Убрать `ssao_enabled` из `test_level.tscn` (в Compatibility не работает) | принято (H2 2026-11-21) | `plan.md` DIA-5, «DIA-10» | DIA-5, расхождение журнала |
+| T-47 | Действия персонажа — локальная машина `ActionState` (`RefCounted`) + компонент `PlayerActions`; тайминг и отмена локальные, эффект применяют существующие `request_pick_up`/`request_put_down`; новых RPC нет | предложено (H2 DIA-58 2026-11-29) | `plan.md` DIA-58; `components.md` §10 | DIA-58 |
+| T-48 | Презентация действием не управляет: `PlayerAnimator` (поза) и `Hud` (подсказка) читают снимок `ActionSnapshot` по контракту T-31 | предложено (H2 DIA-58 2026-11-29) | `components.md` §10 | DIA-58 |
+| T-49 | `ActionConfig` + `data/action_config.tres`: длительности, правила отмены, множитель скорости; числа подбираются без правок кода | предложено (H2 DIA-58 2026-11-29) | `components.md` §10; `plan.md` DIA-58 | DIA-58 |
+| T-50 | «Взять» 0 с, «положить» 0,45 с; отмена движением, прыжком, тревогой и потерей алмаза — без уведомления хоста (H1 01 = C, 02 = B) | предложено (H2 DIA-58 2026-11-29) | `card.md`, `decision-01/02`, `plan.md` DIA-58 | DIA-58 |
 
 ## Расхождения, найденные при заведении журнала
 

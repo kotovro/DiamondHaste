@@ -43,6 +43,7 @@
 | Звук объекта | `*Audio` (`Node`) | — | `*AudioConfig` | `test_*_audio.gd` | есть |
 | HUD | `Hud` (`Control`) | `HudFormatter`, `HudMessage` (правила текста) | `HudConfig` (новый) | — (вид); `test_hud_formatter.gd` | переделано в DIA-52 |
 | Статус переноса (событийный снимок) | владелец — `PlayerCarry` (`Node`); подписчики — `Hud`, звук | `CarryStatus` (снимок) | `CarryConfig` | `test_status_events.gd` | новый, DIA-56 |
+| **Действия персонажа** | `PlayerActions` (`Node`) у `Player` | `ActionState` (машина), `ActionSnapshot` (снимок) | `ActionConfig` (новый) | — (одна реализация); `test_action_state.gd`, `test_player_actions.gd` | новый, DIA-58 |
 
 ## 3. Прочность — `DurabilityComponent` (T-32, decision-03 B, 04 A)
 
@@ -234,3 +235,20 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 `section_reset(section_id)` от уровня, а не от секции; подключившийся получает тревогу
 событием, а не только состоянием (T-34). Пересоздание `Content` (T-25) и чекпоинты (T-24) —
 следующие шаги DIA-12.
+
+## 10. Действия персонажа (DIA-58)
+
+Действие персонажа — локальная машина `ActionState` (`RefCounted`: какое действие идёт,
+сколько осталось, почему сорвалось) и компонент `PlayerActions` (`Node` у `Player`),
+который переводит ввод и состояние мира в её вызовы. Тайминг и отмена локальные: хост об
+отмене не узнаёт, а эффект по-прежнему применяют существующие `request_pick_up` /
+`request_put_down`, поэтому новых RPC нет (`docs/work/DIA-58-player-actions/plan.md`).
+Числа — `ActionConfig` (`data/action_config.tres`): сейчас «взять» 0 с, «положить» 0,45 с,
+отмена движением, прыжком, тревогой и потерей алмаза.
+
+Презентация действием не управляет: `PlayerAnimator` (поза-заглушка на `Body/Pose`) и
+`Hud` (подсказка «кладёшь…») читают один снимок `ActionSnapshot` по контракту T-31
+(сигнал `action_changed(snapshot)` и метод `snapshot()`), как `CarryStatus` в DIA-56.
+Настоящая анимация и звук добавляются подписчиками, без правок машины. Машина не знает про
+алмаз: идентификаторы действий и правила приходят из конфига, а «что значит действие» —
+в `PlayerCarry`; перевод всех действий на машину — DIA-59, прицел броска — DIA-60.
