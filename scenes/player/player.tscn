@@ -63,7 +63,7 @@ font_size = 48
 outline_size = 10
 text = "ui.role.player"
 
-[node name="Camera" type="Node" parent="."]
+[node name="Camera" type="Node3D" parent="."]
 script = ExtResource("7_camera")
 config = ExtResource("8_camera_config")
 

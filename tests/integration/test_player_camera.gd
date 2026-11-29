@@ -49,6 +49,21 @@ func test_view_basis_follows_yaw() -> void:
 		.override_failure_message("поворот мыши должен менять базис вида").is_false()
 
 
+func test_camera_follows_player_position() -> void:
+	# Регресс: Pivot под родителем не-Node3D становится top-level, и камера «активна»,
+	# но стоит в начале координат. Камера обязана ехать за персонажем.
+	var player := _spawn_player(1)
+	player.global_position = Vector3(5.0, 0.0, -3.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var camera_position := player.view.camera.global_position
+	assert_bool(camera_position.distance_to(player.global_position) < 6.0) \
+		.override_failure_message("камера должна быть рядом с персонажем, а не в начале координат") \
+		.is_true()
+	assert_float(camera_position.z).override_failure_message("камера стоит за спиной") \
+		.is_greater(player.global_position.z)
+
+
 func _spawn_player(id: int) -> Player:
 	var player := auto_free(PLAYER_SCENE.instantiate()) as Player
 	player.name = str(id)

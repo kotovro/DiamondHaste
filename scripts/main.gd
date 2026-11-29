@@ -44,44 +44,7 @@ func _ready() -> void:
 
 	_on_session_state_changed(session.state(), session.state())
 	session.apply_command_line()
-	_start_camera_debug()
 
-
-## ВРЕМЕННО: пишем состояние камеры в файл, чтобы разобрать проблему по факту, а не на глаз.
-func _start_camera_debug() -> void:
-	print("[CamDbg] log=", ProjectSettings.globalize_path("user://cam_debug.log"))
-	var timer := Timer.new()
-	timer.wait_time = 1.0
-	timer.timeout.connect(_dump_camera_debug)
-	add_child(timer)
-	timer.start()
-
-
-func _dump_camera_debug() -> void:
-	var cam := get_viewport().get_camera_3d()
-	var lines: Array[String] = ["state=%d local=%d viewport_cam=%s godot=%s scene=%s" % [
-		session.state(), multiplayer.get_unique_id(),
-		cam.name if cam != null else "none",
-		Engine.get_version_info().string,
-		get_tree().current_scene.scene_file_path if get_tree().current_scene != null else "none"]]
-	for node: Node in get_tree().get_nodes_in_group("players"):
-		var p := node as Player
-		if p == null or p.view == null:
-			continue
-		lines.append("player=%s auth=%d cam_current=%s active=%s pos=%s" % [
-			p.name, p.get_multiplayer_authority(), p.view.camera.current,
-			p.view.is_active(), str(p.global_position)])
-	var file: FileAccess
-	if FileAccess.file_exists("user://cam_debug.log"):
-		file = FileAccess.open("user://cam_debug.log", FileAccess.READ_WRITE)
-		if file != null:
-			file.seek_end()
-	else:
-		file = FileAccess.open("user://cam_debug.log", FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_line(" | ".join(lines))
-	file.close()
 
 
 func _on_session_state_changed(state: int, previous: int) -> void:

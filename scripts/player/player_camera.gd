@@ -1,5 +1,5 @@
 class_name PlayerCamera
-extends Node
+extends Node3D
 ## Компонент персонажа: вид от третьего лица (DIA-57).
 ##
 ## Владеет поддеревом Pivot -> SpringArm3D -> Camera3D и мышью: читает движение мыши,
