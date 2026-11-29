@@ -63,11 +63,18 @@ func _ready() -> void:
 func bind_diamond(diamond: Diamond) -> void:
 	if _diamond == diamond:
 		return
-	if is_instance_valid(_diamond) and _diamond.destroyed.is_connected(_on_diamond_destroyed):
-		_diamond.destroyed.disconnect(_on_diamond_destroyed)
+	if is_instance_valid(_diamond):
+		if _diamond.destroyed.is_connected(_on_diamond_destroyed):
+			_diamond.destroyed.disconnect(_on_diamond_destroyed)
+		if _diamond.coop_joined.is_connected(_on_carriers_changed):
+			_diamond.coop_joined.disconnect(_on_carriers_changed)
+		if _diamond.coop_left.is_connected(_on_carriers_changed):
+			_diamond.coop_left.disconnect(_on_carriers_changed)
 	_diamond = diamond
 	if _diamond:
 		_diamond.destroyed.connect(_on_diamond_destroyed)
+		_diamond.coop_joined.connect(_on_carriers_changed)
+		_diamond.coop_left.connect(_on_carriers_changed)
 
 
 func sections() -> Array[SectionRoot]:
@@ -105,7 +112,7 @@ func request_report_checkpoint(index: int) -> void:
 func _host_report_checkpoint(sender_id: int, index: int) -> bool:
 	if not multiplayer.is_server() or _diamond == null:
 		return false
-	if _diamond.carrier_id != sender_id:
+	if not _diamond.is_carried_by(sender_id):
 		return false
 	if not flow.can_reach(index):
 		return false
@@ -270,17 +277,37 @@ func _collect_checkpoints() -> void:
 				checkpoint.player_entered.connect(_on_checkpoint_entered.bind(checkpoint))
 
 
-## Своё тело вошло в зону. Отчёт шлёт только машина носильщика (T-15).
+## Своё тело вошло в зону. Отчёт шлёт только машина носильщика (T-15; при паре — любого из
+## двоих, T-45).
 func _on_checkpoint_entered(player: Player, checkpoint: Checkpoint) -> void:
 	if not player.is_multiplayer_authority():
 		return
 	var index := _checkpoints.find(checkpoint)
 	if index < 0:
 		return
-	if _diamond == null or _diamond.carrier_id != player.get_multiplayer_authority():
+	if _diamond == null or not _diamond.is_carried_by(player.get_multiplayer_authority()):
 		return
+	_do_report(player.get_multiplayer_authority(), index)
+
+
+## Смена состава пары (подхват/выход), когда тело уже в зоне: чекпоинт засчитывается без
+## повторного входа в зону (DIA-50, T-45).
+func _on_carriers_changed(_peer_id: int) -> void:
+	if _diamond == null:
+		return
+	for player: Player in _local_players():
+		var peer := player.get_multiplayer_authority()
+		if not _diamond.is_carried_by(peer):
+			continue
+		for checkpoint: Checkpoint in _checkpoints:
+			if checkpoint.is_within(player.global_position):
+				_do_report(peer, _checkpoints.find(checkpoint))
+
+
+## Отправить отчёт хосту (клиент) или проверить сразу (хост).
+func _do_report(peer_id: int, index: int) -> void:
 	if multiplayer.is_server():
-		_host_report_checkpoint(player.get_multiplayer_authority(), index)
+		_host_report_checkpoint(peer_id, index)
 	elif multiplayer.multiplayer_peer is not OfflineMultiplayerPeer:
 		request_report_checkpoint.rpc_id(1, index)
 

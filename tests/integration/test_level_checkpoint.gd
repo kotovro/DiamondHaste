@@ -58,6 +58,30 @@ func test_non_carrier_report_is_rejected() -> void:
 	assert_int(level.flow.current).is_equal(0)
 
 
+func test_second_carrier_report_is_accepted() -> void:
+	diamond.carrier_id = 2
+	diamond.second_carrier_id = 1
+	assert_bool(level._host_report_checkpoint(1, 1)) \
+		.override_failure_message("второй носильщик — тоже носильщик (T-45)").is_true()
+	assert_int(level.flow.current).is_equal(1)
+
+
+func test_non_carrier_report_rejected_in_pair() -> void:
+	diamond.carrier_id = 1
+	diamond.second_carrier_id = 2
+	assert_bool(level._host_report_checkpoint(3, 1)).override_failure_message("третий в паре — не носильщик").is_false()
+	assert_int(level.flow.current).is_equal(0)
+
+
+func test_join_in_zone_counts_checkpoint() -> void:
+	var player := _spawn_player(1)
+	player.global_position = level.checkpoint_at(1).center()
+	diamond.carrier_id = 2
+	diamond.second_carrier_id = 1
+	diamond.coop_joined.emit(1)
+	assert_int(level.flow.current).override_failure_message("подхват в зоне засчитывает чекпоинт (T-45)").is_equal(1)
+
+
 func test_skipped_checkpoint_is_rejected() -> void:
 	diamond.carrier_id = 1
 	assert_bool(level._host_report_checkpoint(1, 2)).override_failure_message("пропустить нельзя (К14)").is_false()
