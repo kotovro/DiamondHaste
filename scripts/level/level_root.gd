@@ -44,6 +44,9 @@ func _ready() -> void:
 		config = SectionConfig.new()
 	_collect_sections(self)
 	_collect_checkpoints()
+	for child: Node in get_children():
+		if child is LevelAudio:
+			(child as LevelAudio).bind_level(self)
 	if not _checkpoints.is_empty():
 		finale_index = _checkpoints.size() - 1
 	flow = LevelFlow.new(finale_index)

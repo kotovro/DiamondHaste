@@ -1,8 +1,13 @@
-[gd_scene format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/props/diamond.tscn" id="1_diamond"]
 [ext_resource type="Script" path="res://scripts/level/level_root.gd" id="9_level_root"]
 [ext_resource type="PackedScene" path="res://scenes/level/checkpoint.tscn" id="10_checkpoint"]
+[ext_resource type="Script" path="res://scripts/level/level_audio.gd" id="11_level_audio"]
+[ext_resource type="Resource" path="res://data/level_audio_config.tres" id="12_level_audio_config"]
+[ext_resource type="AudioStreamWAV" path="res://audio/sfx/level/level_start.wav" id="13_start"]
+[ext_resource type="AudioStreamWAV" path="res://audio/sfx/level/checkpoint.wav" id="14_checkpoint"]
+[ext_resource type="AudioStreamWAV" path="res://audio/sfx/level/finale.wav" id="15_finale"]
 [ext_resource type="Script" path="res://scripts/level/section_root.gd" id="2_section_root"]
 [ext_resource type="Resource" path="res://data/section_config.tres" id="3_section_config"]
 [ext_resource type="PackedScene" path="res://scenes/props/laser_beam.tscn" id="4_laser_beam"]
@@ -193,3 +198,18 @@ section_id = "vault"
 [node name="Checkpoint" parent="Section3" instance=ExtResource("10_checkpoint")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -9)
 is_finale = true
+[node name="LevelAudio" type="Node" parent="."]
+script = ExtResource("11_level_audio")
+config = ExtResource("12_level_audio_config")
+
+[node name="Start" type="AudioStreamPlayer" parent="LevelAudio"]
+stream = ExtResource("13_start")
+bus = &"SFX"
+
+[node name="Checkpoint" type="AudioStreamPlayer" parent="LevelAudio"]
+stream = ExtResource("14_checkpoint")
+bus = &"SFX"
+
+[node name="Finale" type="AudioStreamPlayer" parent="LevelAudio"]
+stream = ExtResource("15_finale")
+bus = &"SFX"
