@@ -28,8 +28,10 @@ signal durability_changed(current: float, maximum: float)
 signal destroyed
 ## Алмаз возвращён на старт целым.
 signal restored
+## Второй игрок взялся за алмаз вдвоём (DIA-50).
+signal coop_joined(peer_id: int)
 
-enum CarryEvent { PICKED_UP, PUT_DOWN, PASSED, THROWN, CAUGHT, SETTLED, RESTORED }
+enum CarryEvent { PICKED_UP, PUT_DOWN, PASSED, THROWN, CAUGHT, SETTLED, RESTORED, COOP_JOINED }
 
 const LAYER_DIAMOND := 4
 const MASK_WORLD := 1
@@ -55,6 +57,9 @@ var durability_value: float:
 	set(value):
 		if durability_component != null:
 			durability_component.rules.current = value
+
+## Второй носильщик при совместном несении (DIA-50); приходит событием от хоста.
+var second_carrier_id := 0
 
 ## Реплицируется синхронизатором: положение свободного алмаза у хоста.
 var net_transform := Transform3D.IDENTITY
@@ -97,6 +102,11 @@ func is_carried() -> bool:
 	return carrier_id != 0
 
 
+## Держит ли этот игрок алмаз — один или в паре (DIA-50).
+func is_carried_by(peer_id: int) -> bool:
+	return carrier_id != 0 and (carrier_id == peer_id or second_carrier_id == peer_id)
+
+
 func is_host() -> bool:
 	return multiplayer.is_server()
 
@@ -128,6 +138,19 @@ func request_pick_up() -> void:
 	var distance := player.get_hold_transform().origin.distance_to(global_position)
 	if rules.pick_up(peer, distance - DISTANCE_TOLERANCE):
 		_broadcast(CarryEvent.PICKED_UP, peer)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_join_carry() -> void:
+	if not is_host():
+		return
+	var peer := _sender_id()
+	var player := _find_player(peer)
+	if player == null:
+		return
+	var distance := player.get_hold_transform().origin.distance_to(global_position)
+	if rules.join_carry(peer, distance - DISTANCE_TOLERANCE):
+		_broadcast(CarryEvent.COOP_JOINED, peer)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -211,11 +234,12 @@ func place_at(point: Transform3D) -> void:
 	_set_velocity(Vector3.ZERO)
 
 func _broadcast(event: CarryEvent, actor: int = 0, other: int = 0) -> void:
-	_apply_carry_event.rpc(event, rules.carrier_id, actor, other)
+	_apply_carry_event.rpc(event, rules.carrier_id, actor, other, rules.second_carrier_id)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_carry_event(event: int, new_carrier: int, actor: int, other: int) -> void:
+func _apply_carry_event(event: int, new_carrier: int, actor: int, other: int, second: int) -> void:
+	second_carrier_id = second
 	carrier_id = new_carrier
 	match event:
 		CarryEvent.PICKED_UP:
@@ -232,11 +256,15 @@ func _apply_carry_event(event: int, new_carrier: int, actor: int, other: int) ->
 			settled.emit()
 		CarryEvent.RESTORED:
 			restored.emit()
+		CarryEvent.COOP_JOINED:
+			coop_joined.emit(actor)
+			carrier_changed.emit(carrier_id)
 
 
 ## Подключившийся пир получает текущее состояние разом.
 @rpc("authority", "call_remote", "reliable")
-func _apply_full_state(new_carrier: int, current_durability: float) -> void:
+func _apply_full_state(new_carrier: int, current_durability: float, second: int = 0) -> void:
+	second_carrier_id = second
 	carrier_id = new_carrier
 	durability_component.apply_full_state(current_durability)
 
@@ -316,7 +344,7 @@ func _set_velocity(velocity: Vector3) -> void:
 
 func _on_peer_connected(peer_id: int) -> void:
 	if is_host():
-		_apply_full_state.rpc_id(peer_id, carrier_id, durability_value)
+		_apply_full_state.rpc_id(peer_id, carrier_id, durability_value, second_carrier_id)
 
 
 func _on_peer_disconnected(peer_id: int) -> void:

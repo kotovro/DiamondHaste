@@ -78,6 +78,15 @@ func pick_up() -> void:
 		_diamond.request_pick_up.rpc_id(1)
 
 
+## Взяться за алмаз вдвоём (DIA-50): напарник несёт, я рядом и с выносливостью.
+func join_carry() -> void:
+	if _diamond == null or _carrying or not stamina.can_pick_up():
+		return
+	if _diamond.carrier_id == 0 or _diamond.second_carrier_id != 0:
+		return
+	_diamond.request_join_carry.rpc_id(1)
+
+
 func put_down() -> void:
 	if _carrying:
 		_diamond.request_put_down.rpc_id(1)
@@ -107,6 +116,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		if _carrying:
 			put_down()
+		elif _diamond != null and _diamond.carrier_id != 0:
+			join_carry()
 		else:
 			pick_up()
 	elif event.is_action_pressed("pass_diamond"):
@@ -116,7 +127,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_carrier_changed(carrier_id: int) -> void:
-	var carrying := carrier_id != 0 and carrier_id == player.get_multiplayer_authority()
+	var carrying := _diamond != null and _diamond.is_carried_by(player.get_multiplayer_authority())
 	if carrying != _carrying:
 		_carrying = carrying
 		carrying_changed.emit(carrying)
