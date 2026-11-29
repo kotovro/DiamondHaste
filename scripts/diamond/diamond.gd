@@ -190,6 +190,20 @@ func restore_full() -> void:
 	durability.reset()
 	_broadcast_durability(0.0)
 
+
+## Положить алмаз в точку чекпоинта и восстановить прочность (T-24). Только хост:
+## сброс возвращает секцию к исходному состоянию, а не к началу уровня.
+func place_at(point: Transform3D) -> void:
+	if not is_host():
+		return
+	rules.reset()
+	global_transform = point
+	net_transform = point
+	durability.reset()
+	_broadcast(CarryEvent.RESTORED)
+	_broadcast_durability(0.0)
+	_set_velocity(Vector3.ZERO)
+
 func _broadcast(event: CarryEvent, actor: int = 0, other: int = 0) -> void:
 	_apply_carry_event.rpc(event, rules.carrier_id, actor, other)
 

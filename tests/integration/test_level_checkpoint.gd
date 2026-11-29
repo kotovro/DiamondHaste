@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 
 const CHECKPOINT_SCENE := preload("res://scenes/level/checkpoint.tscn")
 const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 
 var level: LevelRoot
 var diamond: Diamond
@@ -84,3 +85,35 @@ func test_zone_tolerance_is_taken_from_config() -> void:
 	assert_bool(checkpoint.is_within(checkpoint.center())).is_true()
 	assert_bool(checkpoint.is_within(checkpoint.center() + Vector3(0.0, 0.0, 100.0))) \
 		.override_failure_message("далеко за допуском — не верим (T-36)").is_false()
+
+
+func test_reset_places_player_and_diamond_at_current_checkpoint() -> void:
+	var player := _spawn_player(1)
+	var checkpoint := level.checkpoint_at(0)
+	# Алмаз «потерян» далеко от чекпоинта: неважно, несли его или положили.
+	diamond.global_position = Vector3(50.0, 0.0, -50.0)
+	level._apply_section_reset(0)
+	assert_bool(level.is_alarm()).is_false()
+	assert_vector(player.global_position).override_failure_message("игрок — на точке чекпоинта") \
+		.is_equal_approx(checkpoint.spawn_host.global_position, Vector3.ONE * 0.05)
+	assert_vector(diamond.global_position).override_failure_message("алмаз — в DiamondPoint чекпоинта") \
+		.is_equal_approx(checkpoint.diamond_point.global_position, Vector3.ONE * 0.05)
+
+
+func test_start_level_puts_everyone_on_chosen_checkpoint() -> void:
+	var player := _spawn_player(1)
+	var second := level.checkpoint_at(1)
+	assert_bool(level.start_level(1)).override_failure_message("старт с чекпоинта разрешён").is_true()
+	await get_tree().physics_frame
+	assert_int(level.flow.current).is_equal(1)
+	assert_vector(player.global_position).override_failure_message("игрок — на втором чекпоинте") \
+		.is_equal_approx(second.spawn_host.global_position, Vector3.ONE * 0.05)
+	assert_vector(diamond.global_position).override_failure_message("алмаз — на втором чекпоинте") \
+		.is_equal_approx(second.diamond_point.global_position, Vector3.ONE * 0.05)
+
+
+func _spawn_player(id: int) -> Player:
+	var player := auto_free(PLAYER_SCENE.instantiate()) as Player
+	player.name = str(id)
+	add_child(player)
+	return player

@@ -127,16 +127,33 @@ func checkpoints() -> Array[Checkpoint]:
 	return _checkpoints.duplicate()
 
 
-## Начать уровень с чекпоинта: снимает тревогу одним переходом (К52).
+## Начать уровень с чекпоинта: снимает тревогу одним переходом (К52) и рассылает событие,
+## по которому каждая машина пересоздаёт секции и ставит всех на точки чекпоинта.
 func start_level(index: int) -> bool:
 	if not flow.start(index):
 		return false
-	_set_sections_armed(true)
-	level_started.emit(_checkpoint_id(index))
+	if multiplayer.is_server():
+		_apply_level_started.rpc(index)
 	return true
 
 
 # --- События (хост → все пиры) -------------------------------------------------
+
+@rpc("authority", "call_local", "reliable")
+func _apply_level_started(index: int) -> void:
+	if not flow.start(index):
+		return
+	for section: SectionRoot in _sections:
+		section.recreate_content()
+	var checkpoint := checkpoint_at(index)
+	if checkpoint != null:
+		for player: Player in _local_players():
+			player.respawn_at(checkpoint.spawn_point(player.get_multiplayer_authority()))
+		if multiplayer.is_server() and is_instance_valid(_diamond):
+			_diamond.place_at(checkpoint.diamond_point.global_transform)
+	else:
+		_set_sections_armed(true)
+	level_started.emit(_checkpoint_id(index))
 
 @rpc("authority", "call_local", "reliable")
 func _apply_alarm_started(cause: int, actor_id: int) -> void:
@@ -152,11 +169,23 @@ func _apply_alarm_started(cause: int, actor_id: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_section_reset(index: int) -> void:
 	flow.finish_alarm()
+	var checkpoint := checkpoint_at(index)
+	# Алмаз возвращается к текущему чекпоинту, а не к началу уровня (T-24): неважно,
+	# несли его, положили на пол или бросили — секция начинается с чекпоинта.
+	if multiplayer.is_server() and is_instance_valid(_diamond):
+		if checkpoint != null:
+			_diamond.place_at(checkpoint.diamond_point.global_transform)
+		else:
+			_diamond.reset_to_start()
 	var section := _section_at(index)
 	if section != null:
 		section.recreate_content()
 	for player: Player in _local_players():
-		player.respawn()
+		var peer_id := player.get_multiplayer_authority()
+		if checkpoint != null:
+			player.respawn_at(checkpoint.spawn_point(peer_id))
+		else:
+			player.respawn()
 		player.set_controls_locked(false)
 	_set_sections_armed(true)
 	section_reset.emit(_checkpoint_id(index))
@@ -198,8 +227,7 @@ func _on_diamond_destroyed() -> void:
 func _on_reset_timer_timeout() -> void:
 	if not multiplayer.is_server():
 		return
-	if is_instance_valid(_diamond):
-		_diamond.reset_to_start()
+	# Возврат к чекпоинту делает _apply_section_reset (алмаз, игроки, Content) — здесь только запуск.
 	_apply_section_reset.rpc(flow.current)
 
 

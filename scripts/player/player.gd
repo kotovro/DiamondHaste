@@ -102,6 +102,15 @@ func respawn() -> void:
 	_move_to_spawn()
 
 
+## Поставить персонажа на точку чекпоинта (T-24): точку даёт уровень, а не глобальная
+## группа spawn_points. Не RPC — каждая машина ставит только своего персонажа.
+func respawn_at(point: Transform3D) -> void:
+	if not is_multiplayer_authority():
+		return
+	velocity = Vector3.ZERO
+	global_transform = point
+
+
 func _move_to_spawn() -> void:
 	var index := 0 if get_multiplayer_authority() == 1 else 1
 	var points := get_tree().get_nodes_in_group("spawn_points")
