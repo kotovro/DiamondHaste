@@ -4,6 +4,9 @@ extends Resource
 
 ## Множитель скорости ходьбы с алмазом.
 @export var speed_multiplier := 0.55
+## Множитель скорости ходьбы при несении вдвоём (DIA-50): медленнее, чем без груза,
+## но быстрее одиночного носильщика.
+@export var coop_speed_multiplier := 0.75
 @export var max_stamina := 100.0
 ## Расход выносливости с алмазом, ед/с (100 / 12 ≈ 8 с непрерывного переноса).
 @export var drain_per_second := 12.0

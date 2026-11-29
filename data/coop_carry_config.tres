@@ -11,3 +11,5 @@ critical_ratio = 0.6
 level_impulse = 0.45
 level_cooldown = 0.8
 fall_speed = 2.5
+balance_smoothing = 12.0
+max_tilt_degrees = 25.0

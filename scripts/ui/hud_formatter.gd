@@ -39,7 +39,9 @@ func who(peer_id: int) -> StringName:
 
 # --- Подсказка выносливости ----------------------------------------------------
 
-func stamina_hint(carrying: bool, ratio: float, min_ratio_to_pick_up: float) -> HudMessage:
+func stamina_hint(carrying: bool, ratio: float, min_ratio_to_pick_up: float, coop: bool = false) -> HudMessage:
+	if coop:
+		return HudMessage.of(&"hud.stamina.coop", [], HudMessage.Channel.HINT)
 	if carrying:
 		if ratio < _config.low_stamina_ratio:
 			return HudMessage.of(&"hud.stamina.low", [], HudMessage.Channel.HINT)

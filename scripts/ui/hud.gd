@@ -17,12 +17,16 @@ extends Control
 @onready var stamina_hint: Label = %StaminaHint
 @onready var event_label: Label = %EventLabel
 @onready var reset_fade: ColorRect = %ResetFade
+@onready var balance_panel: Control = %BalancePanel
+@onready var balance_bar: ProgressBar = %BalanceBar
 
 var _event_tween: Tween
 var _fade_tween: Tween
 var _formatter: HudFormatter
 var _status_source: Node
 var _level_source: Node
+var _last_status: CarryStatus
+var _coop := false
 
 
 func _ready() -> void:
@@ -33,6 +37,7 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_refresh_local_id)
 	multiplayer.peer_connected.connect(_on_peer_connected_local_id)
 	stamina_panel.hide()
+	balance_panel.hide()
 	event_label.text = ""
 	reset_fade.modulate.a = 0.0
 	reset_fade.hide()
@@ -56,6 +61,12 @@ func bind_diamond(diamond: Diamond) -> void:
 	diamond.caught.connect(func(id: int, _thrower: int) -> void: _show_event(_formatter.caught(id)))
 	diamond.damaged.connect(_on_damaged)
 	diamond.destroyed.connect(func() -> void: _show_event(_formatter.destroyed()))
+	# Равновесие при несении вдвоём (DIA-50): шкала и её цвет/видимость.
+	diamond.coop_joined.connect(func(_peer_id: int) -> void: _on_coop_joined())
+	diamond.coop_left.connect(func(_peer_id: int) -> void: _on_coop_left())
+	diamond.balance_changed.connect(_on_balance_changed)
+	diamond.balance_stage_changed.connect(_on_balance_stage_changed)
+	diamond.balance_lost.connect(func(_lean: Vector2) -> void: _on_coop_left())
 	_on_durability_changed(diamond.durability_value, diamond.max_durability())
 
 
@@ -101,12 +112,41 @@ func _on_passed(from_id: int, to_id: int) -> void:
 
 ## Состояние переноса из снимка: никаких чтений stamina/config компонента.
 func _on_status_changed(status: CarryStatus) -> void:
+	_last_status = status
 	stamina_panel.visible = status.carrying or status.stamina_ratio < 1.0
 	stamina_bar.value = status.stamina_ratio * 100.0
 	stamina_bar.modulate = config.low_color if status.stamina_ratio < config.low_stamina_ratio \
 		else config.normal_color
+	_refresh_stamina_hint()
+
+
+## Подсказка выносливости зависит от того, несём ли вдвоём (DIA-50).
+func _refresh_stamina_hint() -> void:
+	if _last_status == null:
+		return
 	stamina_hint.text = _text(_formatter.stamina_hint(
-		status.carrying, status.stamina_ratio, status.stamina_min_ratio))
+		_last_status.carrying, _last_status.stamina_ratio, _last_status.stamina_min_ratio, _coop))
+
+
+func _on_coop_joined() -> void:
+	_coop = true
+	balance_panel.show()
+	_refresh_stamina_hint()
+
+
+func _on_coop_left() -> void:
+	_coop = false
+	balance_panel.hide()
+	_refresh_stamina_hint()
+
+
+func _on_balance_changed(_lean: Vector2, ratio: float, _stage: int) -> void:
+	balance_bar.value = ratio * 100.0
+
+
+func _on_balance_stage_changed(stage: int, _previous: int) -> void:
+	balance_bar.modulate = config.balance_critical_color if stage == CoopCarry.Stage.CRITICAL \
+		else config.normal_color
 
 
 ## Хост запланировал сброс: затемнение начинается так, чтобы закончиться к сбросу.

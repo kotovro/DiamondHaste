@@ -238,7 +238,7 @@ is_fallen = magnitude() >= fall_threshold
   свободного алмаза. `Diamond` не трогает `DurabilityComponent`, только снимает носильщиков.
 - **Сброс (T-17).** Причин не добавляется; сброс чистит пару и крен.
 - **HUD (T-08, T-37).** Постоянная шкала равновесия у обоих: `Hud` подписан на
-  `coop_joined`/`coop_left` (показать/скрыть), `balance_changed` (значение),
+  `coop_joined`/`coop_left` (показать/скрыть), `balance_changed` (доля порога),
   `balance_stage_changed` (цвет/мигание), `balance_lost` (скрыть). Числа, подбираемые на
   плейтесте, — пороги в `CoopCarryConfig`; цвета и частота мигания — константы-заглушки в
   `hud.gd` (стиль не выбран, вопрос 7), переезд в `HudConfig` — задача DIA-46, не DIA-50.
@@ -274,8 +274,8 @@ is_fallen = magnitude() >= fall_threshold
   и событиями пары;
 - `coop_joined(peer_id: int)` — второй взялся за алмаз вдвоём;
 - `coop_left(peer_id: int)` — один из пары отпустил, второй продолжает нести один;
-- `balance_changed(lean: Vector2, magnitude: float, stage: int)` — непрерывно (HUD, наклон,
-  скрип);
+- `balance_changed(lean: Vector2, ratio: float, stage: int)` — непрерывно (HUD, наклон,
+  скрип); `ratio` — доля порога падения 0…1;
 - `balance_stage_changed(stage: int, previous: int)` — переход `CALM`↔`CRITICAL` (звук);
 - `balance_lost(lean: Vector2)` — алмаз выпал;
 - `leveled(peer_id: int)` — игрок применил выравнивание.

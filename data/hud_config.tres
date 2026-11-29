@@ -8,4 +8,5 @@ event_seconds = 2.5
 low_stamina_ratio = 0.25
 normal_color = Color(1, 1, 1, 1)
 low_color = Color(1, 0.35, 0.3, 1)
+balance_critical_color = Color(1, 0.3, 0.2, 1)
 fade_seconds = 0.4

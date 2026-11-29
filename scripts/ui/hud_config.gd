@@ -11,5 +11,7 @@ extends Resource
 ## Цвет полоски выносливости в норме и ниже порога.
 @export var normal_color := Color(1, 1, 1)
 @export var low_color := Color(1, 0.35, 0.3)
+## Цвет шкалы равновесия при критическом крене (DIA-50); в норме — normal_color.
+@export var balance_critical_color := Color(1, 0.3, 0.2)
 ## Длительность затемнения в конце тревоги и проявления после сброса, с.
 @export var fade_seconds := 0.4

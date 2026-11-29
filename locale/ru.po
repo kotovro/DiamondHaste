@@ -79,11 +79,17 @@ msgstr "Отдышись: поднять алмаз можно, когда вы�
 msgid "hud.stamina.resting"
 msgstr "Выносливость восстанавливается"
 
+msgid "hud.stamina.coop"
+msgstr "Вдвоём выносливость не тратится · R — выровнять алмаз"
+
+msgid "hud.balance.title"
+msgstr "Равновесие"
+
 msgid "hud.durability"
 msgstr "Алмаз: %d%%"
 
 msgid "hud.hint.controls"
-msgstr "WASD — ходьба · Пробел — прыжок · E — взять/положить · Q — передать · F — бросить · Esc — курсор"
+msgstr "WASD — ходьба · Пробел — прыжок · E — взять/положить · Q — передать · F — бросить · R — выровнять · Esc — курсор"
 
 msgid "hud.event.picked_up"
 msgstr "%s взял алмаз"

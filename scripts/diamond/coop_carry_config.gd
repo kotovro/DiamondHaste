@@ -16,3 +16,7 @@ extends Resource
 @export var level_cooldown := 0.8
 ## Горизонтальная скорость вылета при падении, м/с.
 @export var fall_speed := 2.5
+## Сглаживание реплики крена на клиенте, 1/с (часть 5).
+@export var balance_smoothing := 12.0
+## Наклон модели алмаза на пороге падения, градусы (часть 5).
+@export var max_tilt_degrees := 25.0

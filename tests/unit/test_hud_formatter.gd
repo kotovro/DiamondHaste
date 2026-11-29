@@ -36,6 +36,11 @@ func test_stamina_hint_keys_and_args() -> void:
 	assert_str(String(formatter.stamina_hint(false, HIGH, MIN_PICK_UP).key)).is_equal("hud.stamina.resting")
 
 
+func test_stamina_hint_coop_overrides_carrying() -> void:
+	assert_str(String(formatter.stamina_hint(true, HIGH, MIN_PICK_UP, true).key)).is_equal("hud.stamina.coop")
+	assert_str(String(formatter.stamina_hint(false, LOW, MIN_PICK_UP, true).key)).is_equal("hud.stamina.coop")
+
+
 func test_durability_message_has_percent() -> void:
 	var message := formatter.durability(50.0, 100.0)
 	assert_str(String(message.key)).is_equal("hud.durability")
@@ -66,9 +71,10 @@ func test_passed_messages_depend_on_local_player() -> void:
 func test_every_key_used_by_formatter_has_translation() -> void:
 	var keys: Array[StringName] = [&"ui.role.you", &"ui.role.host", &"ui.role.player_2",
 		&"hud.stamina.low", &"hud.stamina.carrying", &"hud.stamina.below_threshold",
-		&"hud.stamina.resting", &"hud.durability", &"hud.event.picked_up", &"hud.event.put_down",
-		&"hud.event.thrown", &"hud.event.caught", &"hud.event.destroyed", &"hud.event.damaged",
-		&"hud.event.passed_to_me", &"hud.event.passed_by_me", &"hud.event.passed_other"]
+		&"hud.stamina.resting", &"hud.stamina.coop", &"hud.durability", &"hud.event.picked_up",
+		&"hud.event.put_down", &"hud.event.thrown", &"hud.event.caught", &"hud.event.destroyed",
+		&"hud.event.damaged", &"hud.event.passed_to_me", &"hud.event.passed_by_me",
+		&"hud.event.passed_other"]
 	for key in keys:
 		assert_str(TranslationServer.translate(String(key))) \
 			.override_failure_message("ключа %s нет в locale/ru.po" % key).is_not_equal(String(key))
