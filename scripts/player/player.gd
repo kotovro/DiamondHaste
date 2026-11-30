@@ -21,7 +21,6 @@ const CLIENT_COLOR := Color(0.25, 0.55, 0.95)
 @onready var body: Node3D = $Body
 ## Визуальная поза модели: локальна на каждом пире, синхронизатор её не трогает.
 @onready var pose: Node3D = $Body/Pose
-@onready var body_mesh: MeshInstance3D = $Body/Pose/Mesh
 @onready var hold_point: Marker3D = $Body/HoldPoint
 @onready var name_label: Label3D = $NameLabel
 @onready var carry: PlayerCarry = $Carry
@@ -44,9 +43,8 @@ func _ready() -> void:
 	var is_host_player := owner_id == 1
 	name_label.text = tr("ui.role.host") if is_host_player else tr("ui.role.player_2")
 
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = HOST_COLOR if is_host_player else CLIENT_COLOR
-	body_mesh.material_override = mat
+	# TODO (палитра): перекрасить туловище персонажа в цвет слота игрока
+	# (HOST_COLOR/CLIENT_COLOR) — общая текстура-палитра, а не капсула.
 
 	if is_multiplayer_authority():
 		name_label.hide()

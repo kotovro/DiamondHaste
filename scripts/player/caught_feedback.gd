@@ -11,6 +11,8 @@ extends Node
 const TILT := deg_to_rad(28.0)
 ## Цвет мигания задевшего персонажа.
 const BLINK_COLOR := Color(1.0, 0.9, 0.2)
+## Второй оттенок мигания (тусклее), чтобы видно было мерцание.
+const BLINK_LOW := Color(1.0, 0.6, 0.2)
 ## Частота мигания, Гц.
 const BLINK_HZ := 5.0
 
@@ -18,9 +20,9 @@ var _level: Node
 var _showing := false
 var _blink: Tween
 var _pose_rotation_z := 0.0
-var _color := Color.WHITE
+var _blink_material: StandardMaterial3D
 
-@onready var player: Player = get_parent()
+@onready var player: Player = get_parent() as Player
 
 
 func bind_level(level: Node) -> void:
@@ -49,13 +51,15 @@ func _on_alarm_started(cause: int, actor_id: int) -> void:
 	_showing = true
 	_pose_rotation_z = player.pose.rotation.z
 	player.pose.rotation.z = _pose_rotation_z + TILT
-	var material := player.body_mesh.material_override as StandardMaterial3D
-	if material:
-		_color = material.albedo_color
-		var half_period := 0.5 / BLINK_HZ
-		_blink = create_tween().set_loops()
-		_blink.tween_property(material, "albedo_color", BLINK_COLOR, half_period)
-		_blink.tween_property(material, "albedo_color", _color, half_period)
+	# Мигание: весь персонаж (все его меши) перекрывается общим мигающим материалом.
+	_blink_material = StandardMaterial3D.new()
+	_blink_material.albedo_color = BLINK_COLOR
+	for mesh: MeshInstance3D in _meshes():
+		mesh.material_override = _blink_material
+	var half_period := 0.5 / BLINK_HZ
+	_blink = create_tween().set_loops()
+	_blink.tween_property(_blink_material, "albedo_color", BLINK_LOW, half_period)
+	_blink.tween_property(_blink_material, "albedo_color", BLINK_COLOR, half_period)
 
 
 func _on_section_reset(_section_id: String) -> void:
@@ -66,6 +70,13 @@ func _on_section_reset(_section_id: String) -> void:
 		_blink.kill()
 		_blink = null
 	player.pose.rotation.z = _pose_rotation_z
-	var material := player.body_mesh.material_override as StandardMaterial3D
-	if material:
-		material.albedo_color = _color
+	for mesh: MeshInstance3D in _meshes():
+		if mesh.material_override == _blink_material:
+			mesh.material_override = null
+
+
+func _meshes() -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	for c in player.pose.find_children("*", "MeshInstance3D", true, false):
+		result.append(c as MeshInstance3D)
+	return result
