@@ -210,6 +210,35 @@ def finale_reached() -> list[float]:
     return normalize(fade(out, 0.0, 0.12), 0.7)
 
 
+def durability_damaged() -> list[float]:
+    """Треск ящика/алмаза ~0,25 с (DIA-13, DIA-34): короткий шумовой удар."""
+    rng = random.Random(3001)
+    n = int(0.25 * RATE)
+    out: list[float] = []
+    for i in range(n):
+        t = i / RATE
+        env = math.exp(-t * 18.0)
+        noise = rng.uniform(-1.0, 1.0)
+        thunk = math.sin(TAU * 220.0 * t) * math.exp(-t * 40.0)
+        crackle = rng.uniform(-1.0, 1.0) if rng.random() < 0.1 else 0.0
+        out.append(env * (0.7 * noise + 0.5 * thunk) + 0.4 * crackle * env)
+    return normalize(fade(out, 0.002, 0.04), 0.8)
+
+
+def durability_destroyed() -> list[float]:
+    """Разрушение ~0,5 с (DIA-13, DIA-34): глухой удар с рассыпанием."""
+    rng = random.Random(3002)
+    n = int(0.5 * RATE)
+    out: list[float] = []
+    for i in range(n):
+        t = i / RATE
+        env = math.exp(-t * 8.0)
+        low = math.sin(TAU * 90.0 * t) * math.exp(-t * 12.0)
+        noise = rng.uniform(-1.0, 1.0)
+        out.append(env * (0.6 * low + 0.5 * noise))
+    return normalize(fade(out, 0.002, 0.06), 0.85)
+
+
 def main() -> None:
     hum, hum_end = laser_hum()
     write_wav("audio/sfx/laser/laser_hum_loop.wav", hum, hum_end)
@@ -220,6 +249,8 @@ def main() -> None:
     write_wav("audio/sfx/level/level_start.wav", level_start())
     write_wav("audio/sfx/level/checkpoint.wav", checkpoint_reached())
     write_wav("audio/sfx/level/finale.wav", finale_reached())
+    write_wav("audio/sfx/durability/durability_damaged_01.wav", durability_damaged())
+    write_wav("audio/sfx/durability/durability_destroyed_01.wav", durability_destroyed())
 
 
 if __name__ == "__main__":
