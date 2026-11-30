@@ -25,6 +25,7 @@ const CLIENT_COLOR := Color(0.25, 0.55, 0.95)
 @onready var name_label: Label3D = $NameLabel
 @onready var carry: PlayerCarry = $Carry
 @onready var caught_feedback: CaughtFeedback = $CaughtFeedback
+@onready var ragdoll: PlayerRagdoll = $Ragdoll
 @onready var motion: PlayerMovement = $Movement
 @onready var view: PlayerCamera = $Camera
 

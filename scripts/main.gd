@@ -79,6 +79,7 @@ func _on_player_ready(player: Player) -> void:
 	if diamond:
 		player.carry.bind_diamond(diamond)
 	player.caught_feedback.bind_level(level)
+	player.ragdoll.bind_level(level)
 	if player.is_multiplayer_authority():
 		player.view.set_active(true)
 		hud.bind_status_source(player.carry)

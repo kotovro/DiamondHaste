@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://data/camera_config.tres" id="8_camera_config"]
 [ext_resource type="PackedScene" path="res://assets/models/character_prototype.glb" id="9_character"]
 [ext_resource type="Script" path="res://scripts/player/player_animator.gd" id="10_animator"]
+[ext_resource type="Script" path="res://scripts/player/player_ragdoll.gd" id="11_ragdoll"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -44,6 +45,7 @@ shape = SubResource("CapsuleShape3D_body")
 [node name="Pose" type="Node3D" parent="Body"]
 
 [node name="Character" parent="Body/Pose" instance=ExtResource("9_character")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
 [node name="HoldPoint" type="Marker3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, -0.35)
@@ -85,6 +87,9 @@ script = ExtResource("10_animator")
 
 [node name="CaughtFeedback" type="Node" parent="."]
 script = ExtResource("5_caught")
+
+[node name="Ragdoll" type="Node" parent="."]
+script = ExtResource("11_ragdoll")
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_player")
