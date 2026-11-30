@@ -38,10 +38,29 @@ theme_override_font_sizes/font_size = 26
 text = "ui.help.title"
 horizontal_alignment = 1
 
-[node name="Body" type="Label" parent="HelpPanel/VBox"]
+[node name="Body" type="VBoxContainer" parent="HelpPanel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-text = "ui.help.saves.body"
+theme_override_constants/separation = 8
+
+[node name="Checkpoint" type="Label" parent="HelpPanel/VBox/Body"]
+layout_mode = 2
+text = "ui.help.saves.checkpoint"
+autowrap_mode = 3
+
+[node name="Keep" type="Label" parent="HelpPanel/VBox/Body"]
+layout_mode = 2
+text = "ui.help.saves.keep"
+autowrap_mode = 3
+
+[node name="Start" type="Label" parent="HelpPanel/VBox/Body"]
+layout_mode = 2
+text = "ui.help.saves.start"
+autowrap_mode = 3
+
+[node name="Restart" type="Label" parent="HelpPanel/VBox/Body"]
+layout_mode = 2
+text = "ui.help.saves.restart"
 autowrap_mode = 3
 
 [node name="HelpBack" type="Button" parent="HelpPanel/VBox"]
@@ -126,6 +145,43 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 text = "ui.result.to_menu"
+
+[node name="StartChoice" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -200.0
+offset_right = 300.0
+offset_bottom = 200.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="StartChoice"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="StartChoice/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "ui.start.title"
+horizontal_alignment = 1
+
+[node name="Options" type="VBoxContainer" parent="StartChoice/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="Confirm" type="Button" parent="StartChoice/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ui.start.confirm"
 
 [node name="PartnerSign" type="Label" parent="."]
 unique_name_in_owner = true

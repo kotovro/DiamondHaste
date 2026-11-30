@@ -45,6 +45,14 @@ func save() -> void:
 		_file.write_atomic(path, SaveFormat.to_text(record))
 
 
+## Засчитать старт сессии с чекпоинта (7.3 A): сразу при старте, до первого чекпоинта.
+func record_start(id: String) -> void:
+	if record == null or route == null or id.is_empty():
+		return
+	if ProgressRules.record_reached(record, id, route):
+		save()
+
+
 func _load() -> void:
 	var main_text := _file.read_text(path)
 	var tmp_text := _file.read_text(path + ".tmp")

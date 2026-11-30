@@ -31,7 +31,8 @@ func _ready() -> void:
 		level.bind_diamond(diamond)
 	hud.bind_level(level)
 	# Прогресс (DIA-7): маршрут из секций уровня, путь с учётом --profile; знак — по записи.
-	progress.setup(_progress_path(), CheckpointRoute.new(_section_ids()), level)
+	var route := CheckpointRoute.new(_section_ids())
+	progress.setup(_progress_path(), route, level)
 	hud.bind_progress(progress)
 	players.child_entered_tree.connect(_on_player_entered)
 
@@ -39,6 +40,13 @@ func _ready() -> void:
 	session.bind_network(Network)
 	session.bind_level(level)
 	session.bind_ui(menu, overlay)
+	session.bind_progress(progress)
+	session.bind_route(route)
+	session.start_options_changed.connect(_on_start_options_changed)
+	session.start_choice_closed.connect(func() -> void: overlay.hide_start_choice())
+	session.session_started.connect(_on_session_started)
+	overlay.start_selected.connect(func(id: String) -> void: session.choose_start(id))
+	overlay.start_confirmed.connect(func() -> void: session.confirm_start())
 	session.notice_requested.connect(overlay.show_notice)
 	session.player_spawn_requested.connect(_spawn_player)
 	session.player_remove_requested.connect(_remove_player)
@@ -71,6 +79,18 @@ func _activate_local_view() -> bool:
 
 func _on_partner_changed(state: int) -> void:
 	overlay.apply_state(session.state(), state)
+
+
+## Хост показал выбор старта (DIA-15) — оверлей у обоих; указатель у хоста.
+func _on_start_options_changed(options: PackedStringArray, selected: String,
+		host_farthest: String, partner_farthest: String, current: String) -> void:
+	overlay.show_start_choice(options, selected, host_farthest, partner_farthest, current,
+		session.is_host())
+
+
+## Старт сессии: запись прогресса сразу (7.3 A), у любого, кто стартовал дальше рекорда.
+func _on_session_started(start_id: String) -> void:
+	progress.record_start(start_id)
 
 
 ## Персонаж появился (у хоста — сразу, у клиента — через спавнер); связываем после его _ready.

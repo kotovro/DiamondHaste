@@ -17,6 +17,11 @@ signal player_remove_requested(id: int)
 signal notice_requested(key: StringName, args: Array)
 ## Сессия закончилась: Main перезагружает Main (ARCHITECTURE.md, «Связи»).
 signal return_to_menu_requested
+## Хост показал экран выбора стартового чекпоинта (DIA-15, saves.md §5): оверлей у обоих.
+signal start_options_changed(options: PackedStringArray, selected: String,
+		host_farthest: String, partner_farthest: String, current: String)
+## Экран выбора закрыт: сессия стартовала.
+signal start_choice_closed
 
 ## Подсостояние напарника у хоста (game-flow.md §2).
 enum PartnerState { NONE, CHOOSING, PRESENT }
@@ -31,6 +36,24 @@ var network: Node
 var level: Node
 var menu: Control
 var overlay: Control
+## Прогресс (DIA-7) и маршрут чекпоинтов — для экрана выбора старта (DIA-15).
+var progress: Node
+var route: CheckpointRoute
+
+## Второй игрок ждёт выбора: его дальний чекпоинт, финал и peer id.
+var _partner_farthest := ""
+var _partner_finished := false
+var _joining_peer := 0
+var _options := PackedStringArray()
+var _selected := ""
+
+
+func bind_progress(store: Node) -> void:
+	progress = store
+
+
+func bind_route(checkpoint_route: CheckpointRoute) -> void:
+	route = checkpoint_route
 
 
 ## Точка сборки передаёт сюда автозагрузку Network (или свой экземпляр в тестах).
@@ -173,10 +196,10 @@ func _on_joined() -> void:
 	if not flow.handle(SessionFlow.Event.JOINED):
 		return
 	_after_transition()
-	# Спросить хоста о входе. Полноценный экран выбора чекпоинта — DIA-15 (game-flow.md §2).
-	# Без живого клиента (офлайн-тесты) unique_id равен 1 — RPC не шлём.
+	# Просим вход, передав свой прогресс (DIA-15, 7.2 B). Без живого клиента
+	# (офлайн-тесты) unique_id равен 1 — RPC не шлём.
 	if network != null and network.is_online() and multiplayer.get_unique_id() != 1:
-		request_join.rpc_id(1, "", false)
+		request_join.rpc_id(1, _my_farthest(), _my_finished())
 
 
 func _on_connection_failed() -> void:
@@ -211,16 +234,88 @@ func _on_peer_left(id: int) -> void:
 	_apply_screens()
 
 
-## Второй игрок просит вход: пока сразу пускаем в игру со стартом с текущего чекпоинта
-## (выбор чекпоинта — DIA-15). Хост помечает напарника и спавнит его персонажа (T-27).
+## Второй игрок просит вход и присылает свой прогресс. Хост показывает экран выбора старта
+## (DIA-15, 7.2 B): диапазон — от хранилища до дальнего из двух.
 @rpc("any_peer", "call_remote", "reliable")
 func request_join(farthest_id: String, finished: bool) -> void:
 	if not is_host() or partner != PartnerState.CHOOSING:
 		return
-	var peer := multiplayer.get_remote_sender_id()
-	_apply_session_started.rpc("")
-	# Спавн второго игрока — после выбора (T-27); выбор придёт в DIA-15, пока старт сразу.
-	player_spawn_requested.emit(peer)
+	_joining_peer = multiplayer.get_remote_sender_id()
+	_partner_farthest = farthest_id
+	_partner_finished = finished
+	_apply_start_options.rpc(_start_options(), _current_id())
+
+
+## Хост двигает выбор (DIA-15, 7.1 A): допустим только доступный старт.
+func choose_start(id: String) -> void:
+	if not is_host():
+		return
+	if not ProgressRules.is_valid_start(id, _my_farthest(), _partner_farthest, route):
+		return
+	_apply_start_options.rpc(_options, id)
+
+
+## Хост подтверждает выбор: старт сессии с выбранного чекпоинта (7.3 A — запись сразу).
+func confirm_start() -> void:
+	if not is_host() or _selected.is_empty():
+		return
+	_apply_session_started.rpc(_selected)
+	if _joining_peer != 0:
+		player_spawn_requested.emit(_joining_peer)
+		_joining_peer = 0
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_start_options(options: PackedStringArray, selected: String) -> void:
+	_options = options
+	_selected = selected
+	start_options_changed.emit(options, selected, _my_farthest(), _partner_farthest, _current_id())
+
+
+func _start_options() -> PackedStringArray:
+	if route == null:
+		return PackedStringArray()
+	return ProgressRules.start_options(_my_farthest(), _partner_farthest, route)
+
+
+func _my_farthest() -> String:
+	if progress != null and progress.record != null:
+		return progress.record.farthest_checkpoint
+	return ""
+
+
+func _my_finished() -> bool:
+	if progress != null and progress.record != null:
+		return progress.record.finished
+	return false
+
+
+## ID текущего чекпоинта уровня (для отметки «текущий»).
+func _current_id() -> String:
+	if level == null or not level.has_method("sections"):
+		return ""
+	var sections: Array = level.sections()
+	var index: int = level.current_index()
+	if index >= 0 and index < sections.size():
+		return sections[index].section_id
+	return ""
+
+
+## Хост: начать уровень с выбранного чекпоинта, если он не текущий (К51/К52).
+func _start_level_from(id: String) -> void:
+	var ids := _section_ids()
+	var index := ids.find(id)
+	if index >= 0 and index != level.current_index():
+		level.start_level(index)
+
+
+func _section_ids() -> PackedStringArray:
+	var ids := PackedStringArray()
+	if level == null or not level.has_method("sections"):
+		return ids
+	for section: SectionRoot in level.sections():
+		ids.append(section.section_id)
+	return ids
 
 
 @rpc("authority", "call_local", "reliable")
@@ -232,6 +327,9 @@ func _apply_session_started(start_id: String) -> void:
 	else:
 		if flow.handle(SessionFlow.Event.SESSION_STARTED, start_id):
 			_after_transition()
+	start_choice_closed.emit()
+	if is_host() and not start_id.is_empty():
+		_start_level_from(start_id)
 	session_started.emit(start_id)
 
 
