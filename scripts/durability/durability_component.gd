@@ -3,17 +3,14 @@ extends Node
 ## Прочность объекта (T-32; docs/tech/components.md §3): узел-адаптер над логикой Durability.
 ##
 ## Владеет запасом прочности и стадиями, сообщает о событиях сигналами: удар (`damaged`),
-## смена шкалы (`changed`), смена стадии (`stage_changed`), разрушение (`destroyed`),
-## восстановление (`restored`), догон (`full_state_applied`). Ничего не знает о том, кто
-## и зачем бьёт: объект (алмаз, ящик) переводит физику в `apply_impact`.
-##
-## Решает хост. Сетевые RPC (`_apply_durability`, `_apply_full_state`) добавляются вместе
-## с переносом алмаза на компонент (DIA-13, следующий шаг): сейчас компонент работает
-## локально и покрыт контрактным тестом.
+## смена шкалы (`durability_changed`), смена стадии (`stage_changed`), разрушение
+## (`destroyed`), восстановление (`restored`), догон (`full_state_applied`). Ничего не знает
+## о том, кто и зачем бьёт: объект (алмаз, ящик) переводит физику в `apply_impact`.
 
 signal damaged(amount: float, current: float, maximum: float)
-signal changed(current: float, maximum: float)
-signal stage_changed(stage: int)
+signal durability_changed(current: float, maximum: float)
+## Смена стадии: новая и предыдущая (previous — для звука/вида).
+signal stage_changed(stage: int, previous: int)
 signal destroyed
 signal restored
 ## Подключившийся получил текущую прочность (T-34).
@@ -29,8 +26,17 @@ func _ready() -> void:
 		config = DurabilityConfig.new()
 	rules = Durability.from_config(config)
 	rules.changed.connect(_on_rules_changed)
-	rules.stage_changed.connect(func(stage: int) -> void: stage_changed.emit(stage))
+	rules.stage_changed.connect(func(stage: int, previous: int) -> void:
+		stage_changed.emit(stage, previous))
 	rules.broken.connect(_on_rules_broken)
+
+
+## Первый компонент прочности среди детей узла (или null): «кто бьёт по ящику» (T-32).
+static func of(node: Node) -> DurabilityComponent:
+	for child in node.get_children():
+		if child is DurabilityComponent:
+			return child
+	return null
 
 
 func current() -> float:
@@ -38,6 +44,10 @@ func current() -> float:
 
 
 func maximum() -> float:
+	return rules.maximum
+
+
+func get_maximum() -> float:
 	return rules.maximum
 
 
@@ -95,7 +105,7 @@ func _apply_durability(new_current: float, damage: float) -> void:
 	rules.current = new_current
 	rules.changed.emit(rules.current, rules.maximum)
 	if rules.stage() != before:
-		rules.stage_changed.emit(rules.stage())
+		rules.stage_changed.emit(rules.stage(), before)
 	if damage > 0.0:
 		damaged.emit(damage, rules.current, rules.maximum)
 	if not was_broken and rules.is_broken():
@@ -118,11 +128,11 @@ func _apply_restore() -> void:
 ## Тихо выставить прочность (полное состояние): без сигнала «удар», только шкала.
 func set_current_remote(value: float) -> void:
 	rules.current = clampf(value, 0.0, rules.maximum)
-	changed.emit(rules.current, rules.maximum)
+	durability_changed.emit(rules.current, rules.maximum)
 
 
 func _on_rules_changed(current: float, maximum: float) -> void:
-	changed.emit(current, maximum)
+	durability_changed.emit(current, maximum)
 
 
 func _on_rules_broken() -> void:

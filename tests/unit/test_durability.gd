@@ -123,3 +123,24 @@ func test_threshold_boundary_counts_as_higher_stage() -> void:
 	durability.current = durability.maximum * 0.667
 	assert_int(durability.stage()).override_failure_message("граница входит в старшую стадию") \
 		.is_equal(Durability.Stage.INTACT)
+
+
+func test_from_durability_config_is_canonical() -> void:
+	var config := DurabilityConfig.new()
+	var d := Durability.from_durability_config(config)
+	assert_float(d.maximum).is_equal(config.max_durability)
+
+
+func test_stage_for_is_pure() -> void:
+	var thresholds := PackedFloat32Array([0.667, 0.333])
+	assert_int(Durability.stage_for(1.0, thresholds)).is_equal(Durability.Stage.INTACT)
+	assert_int(Durability.stage_for(0.5, thresholds)).is_equal(Durability.Stage.DAMAGED)
+	assert_int(Durability.stage_for(0.2, thresholds)).is_equal(Durability.Stage.CRITICAL)
+	assert_int(Durability.stage_for(0.0, thresholds)).is_equal(Durability.Stage.BROKEN)
+
+
+func test_restore_is_reset_synonym() -> void:
+	durability.apply_impact(10.0)
+	durability.restore()
+	assert_float(durability.current).is_equal(100.0)
+	assert_int(durability.stage()).is_equal(Durability.Stage.INTACT)

@@ -102,7 +102,7 @@ func _ready() -> void:
 	# Прочность — компонент: Diamond только переизлучает её события своим подписчикам.
 	durability_component.damaged.connect(func(amount: float, current: float, maximum: float) -> void:
 		damaged.emit(amount, current, maximum))
-	durability_component.changed.connect(func(current: float, maximum: float) -> void:
+	durability_component.durability_changed.connect(func(current: float, maximum: float) -> void:
 		durability_changed.emit(current, maximum))
 	durability_component.destroyed.connect(func() -> void: destroyed.emit())
 	# Крен пары — компонент CoopCarry: Diamond переизлучает его сигналы своим подписчикам.

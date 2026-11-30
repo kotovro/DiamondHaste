@@ -7,7 +7,8 @@ extends RefCounted
 ## событием передаётся только смена стадии, а не сама шкала.
 
 signal changed(current: float, maximum: float)
-signal stage_changed(stage: int)
+## Смена стадии: новая и предыдущая (previous — для звука/вида, «из какой в какую»).
+signal stage_changed(stage: int, previous: int)
 signal broken
 
 enum Stage { INTACT, DAMAGED, CRITICAL, BROKEN }
@@ -32,6 +33,10 @@ func _init(p_maximum: float = 100.0, p_min_impact_speed: float = 3.5,
 	stage_thresholds = p_stage_thresholds
 
 
+static func from_durability_config(config: DurabilityConfig) -> Durability:
+	return from_config(config)
+
+
 static func from_config(config: DurabilityConfig) -> Durability:
 	var source := config if config != null else DurabilityConfig.new()
 	return Durability.new(source.max_durability, source.min_impact_speed,
@@ -53,14 +58,18 @@ func ratio() -> float:
 
 ## Стадия по доле остатка. Граница входит в старшую стадию (ratio >= порог — ещё INTACT).
 func stage() -> Stage:
-	if is_broken():
+	return stage_for(ratio(), stage_thresholds)
+
+
+## Стадия по доле остатка и порогам (чистая функция, T-32). BROKEN — только при ratio <= 0.
+static func stage_for(ratio_value: float, thresholds: PackedFloat32Array) -> Stage:
+	if ratio_value <= 0.0:
 		return Stage.BROKEN
-	var value := ratio()
-	var damaged_below := _threshold(0, 0.667)
-	var critical_below := _threshold(1, 0.333)
-	if value < critical_below:
+	var damaged_below := thresholds[0] if thresholds.size() > 0 else 0.667
+	var critical_below := thresholds[1] if thresholds.size() > 1 else 0.333
+	if ratio_value < critical_below:
 		return Stage.CRITICAL
-	if value < damaged_below:
+	if ratio_value < damaged_below:
 		return Stage.DAMAGED
 	return Stage.INTACT
 
@@ -107,11 +116,12 @@ func reset() -> void:
 	_emit_stage(before)
 
 
-func _threshold(index: int, fallback: float) -> float:
-	return stage_thresholds[index] if index < stage_thresholds.size() else fallback
+## Синоним reset() для чекпоинта/сброса (T-32).
+func restore() -> void:
+	reset()
 
 
 func _emit_stage(before: Stage) -> void:
 	var after := stage()
 	if after != before:
-		stage_changed.emit(after)
+		stage_changed.emit(after, before)

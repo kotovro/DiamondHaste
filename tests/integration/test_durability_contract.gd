@@ -26,14 +26,14 @@ func test_impact_reports_damage_and_changes_scale() -> void:
 	assert_float(damage).override_failure_message("удар выше порога наносит урон").is_greater(0.0)
 	assert_float(component.current()).is_equal_approx(component.maximum() - damage, 0.01)
 	assert_int(logs.count("damaged")).is_equal(1)
-	assert_int(logs.count("changed")).is_equal(1)
+	assert_int(logs.count("durability_changed")).is_equal(1)
 
 
 func test_weak_impact_is_silent() -> void:
 	var logs := SignalLog.watch(component)
 	assert_float(component.apply_impact(1.0)).is_equal(0.0)
 	assert_int(logs.count("damaged")).override_failure_message("слабый удар — ни урона, ни событий").is_equal(0)
-	assert_int(logs.count("changed")).is_equal(0)
+	assert_int(logs.count("durability_changed")).is_equal(0)
 
 
 func test_stage_changes_are_events_not_polls() -> void:
@@ -76,3 +76,20 @@ func test_config_numbers_are_used() -> void:
 	add_child(crate)
 	assert_float(crate.maximum()).override_failure_message("у ящика свой запас прочности").is_equal(CRATE_CONFIG.max_durability)
 	assert_bool(crate.maximum() != component.maximum()).is_true()
+
+
+func test_of_returns_child_component() -> void:
+	var host := auto_free(Node3D.new()) as Node3D
+	var child := auto_free(DurabilityComponent.new()) as DurabilityComponent
+	child.config = DIAMOND_CONFIG
+	host.add_child(child)
+	add_child(host)
+	assert_object(DurabilityComponent.of(host)).is_same(child)
+
+
+func test_stage_changed_carries_previous() -> void:
+	var logs := SignalLog.watch(component)
+	component.apply_impact(component.rules.min_impact_speed + 6.0)  # INTACT -> DAMAGED
+	assert_int(logs.count("stage_changed")).is_equal(1)
+	assert_array(logs.args("stage_changed")) \
+		.is_equal([Durability.Stage.DAMAGED, Durability.Stage.INTACT])
