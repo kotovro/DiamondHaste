@@ -15,6 +15,6 @@ if not "%PING%"=="" set /a DELAY=%PING% / 2
 if not "%PING%"=="" set CLIENT_PORT=24681
 if not "%PING%"=="" start "Diamond Heist - lag proxy" python -I tools\lag_proxy.py --listen-port 24681 --target 127.0.0.1:24680 --delay %DELAY%
 
-start "Diamond Heist - Host" "%GODOT%" --path . --resolution 960x540 --position 0,60 -- --host
+start "Diamond Heist - Host" "%GODOT%" --path . --resolution 960x540 --position 0,60 -- --host --profile host
 timeout /t 2 /nobreak >nul
-start "Diamond Heist - Client" "%GODOT%" --path . --resolution 960x540 --position 960,60 -- --join 127.0.0.1 --port %CLIENT_PORT%
+start "Diamond Heist - Client" "%GODOT%" --path . --resolution 960x540 --position 960,60 -- --join 127.0.0.1 --port %CLIENT_PORT% --profile client

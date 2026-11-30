@@ -25,6 +25,7 @@ var _fade_tween: Tween
 var _formatter: HudFormatter
 var _status_source: Node
 var _level_source: Node
+var _progress_source: Node
 var _last_status: CarryStatus
 var _coop := false
 
@@ -89,12 +90,20 @@ func bind_level(source: Node) -> void:
 			_level_source.disconnect(&"reset_scheduled", _on_reset_scheduled)
 		if _level_source.is_connected(&"section_reset", _on_section_reset):
 			_level_source.disconnect(&"section_reset", _on_section_reset)
-		if _level_source.is_connected(&"checkpoint_reached", _on_checkpoint_reached):
-			_level_source.disconnect(&"checkpoint_reached", _on_checkpoint_reached)
 	_level_source = source
 	source.connect(&"reset_scheduled", _on_reset_scheduled)
 	source.connect(&"section_reset", _on_section_reset)
-	source.connect(&"checkpoint_reached", _on_checkpoint_reached)
+
+
+## Знак «чекпоинт достигнут» (DIA-7): подписан на ProgressStore.checkpoint_recorded, а не на
+## checkpoint_reached — «знак появился» значит «запись сделана или не нужна» (К27).
+func bind_progress(store: Node) -> void:
+	if _progress_source != null and is_instance_valid(_progress_source):
+		if _progress_source.is_connected(&"checkpoint_recorded", _on_checkpoint_recorded):
+			_progress_source.disconnect(&"checkpoint_recorded", _on_checkpoint_recorded)
+	_progress_source = store
+	if store != null:
+		store.connect(&"checkpoint_recorded", _on_checkpoint_recorded)
 
 
 func _on_durability_changed(current: float, maximum: float) -> void:
@@ -165,8 +174,8 @@ func _on_section_reset(_section_id: String) -> void:
 	_fade_tween.tween_callback(reset_fade.hide)
 
 
-## Чекпоинт достигнут: знак в ленте событий (DIA-12, T-24).
-func _on_checkpoint_reached(index: int, _checkpoint_id: String) -> void:
+## Чекпоинт записан: знак в ленте событий (DIA-7, DIA-12). record_changed на знак не влияет.
+func _on_checkpoint_recorded(index: int, _checkpoint_id: String, _record_changed: bool) -> void:
 	_show_event(_formatter.checkpoint(index + 1))
 
 

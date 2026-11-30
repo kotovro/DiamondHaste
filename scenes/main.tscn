@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/session_overlay.tscn" id="6_overlay"]
 [ext_resource type="Script" path="res://scripts/flow/session.gd" id="7_session"]
 [ext_resource type="Resource" path="res://data/session_config.tres" id="8_session_config"]
+[ext_resource type="Script" path="res://scripts/save/progress_store.gd" id="9_progress"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -17,6 +18,9 @@ script = ExtResource("7_session")
 config = ExtResource("8_session_config")
 
 [node name="Level" parent="." instance=ExtResource("2_level")]
+
+[node name="Progress" type="Node" parent="."]
+script = ExtResource("9_progress")
 
 [node name="Players" type="Node3D" parent="."]
 

@@ -15,6 +15,7 @@ const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 @onready var status_label: Label = $UI/HUD/Status
 @onready var session: Session = $Session
 @onready var level: LevelRoot = $Level
+@onready var progress: ProgressStore = $Progress
 
 var diamond: Diamond
 
@@ -29,6 +30,9 @@ func _ready() -> void:
 		hud.bind_diamond(diamond)
 		level.bind_diamond(diamond)
 	hud.bind_level(level)
+	# Прогресс (DIA-7): маршрут из секций уровня, путь с учётом --profile; знак — по записи.
+	progress.setup(_progress_path(), CheckpointRoute.new(_section_ids()), level)
+	hud.bind_progress(progress)
 	players.child_entered_tree.connect(_on_player_entered)
 
 	# Точка сборки: сюда и только сюда приходят зависимости сессии.
@@ -109,3 +113,20 @@ func _update_status() -> void:
 	var role := tr("ui.role.host") if multiplayer.is_server() else tr("ui.role.client")
 	var count := multiplayer.get_peers().size() + 1
 	status_label.text = tr("ui.status") % [role, multiplayer.get_unique_id(), count]
+
+
+## Маршрут чекпоинтов — section_id секций в порядке прохождения.
+func _section_ids() -> PackedStringArray:
+	var ids := PackedStringArray()
+	for section: SectionRoot in level.sections():
+		ids.append(section.section_id)
+	return ids
+
+
+## Путь файла прогресса: --profile <имя> → user://profiles/<имя>/progress.json (два окна).
+func _progress_path() -> String:
+	var args := OS.get_cmdline_user_args()
+	for i in args.size():
+		if args[i] == "--profile" and i + 1 < args.size():
+			return "user://profiles/%s/progress.json" % args[i + 1]
+	return "user://progress.json"
