@@ -1,0 +1,30 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/props/training_crate.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/durability/durability_component.gd" id="2_comp"]
+[ext_resource type="Resource" path="res://data/training_crate_durability.tres" id="3_cfg"]
+[ext_resource type="Script" path="res://scripts/durability/durability_look.gd" id="4_look"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_crate"]
+size = Vector3(0.6, 0.6, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape_crate"]
+size = Vector3(0.6, 0.6, 0.6)
+
+[node name="TrainingCrate" type="StaticBody3D"]
+collision_layer = 1
+collision_mask = 4
+script = ExtResource("1_script")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_crate")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape_crate")
+
+[node name="Durability" type="Node" parent="."]
+script = ExtResource("2_comp")
+config = ExtResource("3_cfg")
+
+[node name="DurabilityLook" type="Node" parent="."]
+script = ExtResource("4_look")

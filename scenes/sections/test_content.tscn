@@ -1,7 +1,11 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/props/laser_beam.tscn" id="1_laser"]
+[ext_resource type="PackedScene" path="res://scenes/props/training_crate.tscn" id="2_crate"]
 
 [node name="TestContent" type="Node3D"]
 
 [node name="LaserBeam" parent="." instance=ExtResource("1_laser")]
+
+[node name="TrainingCrate" parent="." instance=ExtResource("2_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.3, 2)

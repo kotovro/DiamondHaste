@@ -143,6 +143,8 @@ func max_durability() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_inside_tree():
+		return
 	_apply_physics_mode()
 	coop_carry.tick(delta)
 	if is_carried():
@@ -368,6 +370,8 @@ func _simulate_on_host(delta: float) -> void:
 	var impact := (linear_velocity - _prev_velocity).length()
 	_prev_velocity = linear_velocity
 	durability_component.apply_impact(impact)
+	if impact > 0.0:
+		_damage_colliding_bodies(impact)
 
 	if global_position.y < config.kill_height and not durability.is_broken():
 		durability_component.destroy()
@@ -384,6 +388,20 @@ func _simulate_on_host(delta: float) -> void:
 			_settle_elapsed = 0.0
 
 	net_transform = global_transform
+
+
+## Удар по объекту с прочностью, которого алмаз касается в этот кадр (T-32: «кто бьёт по ящику»).
+func _damage_colliding_bodies(impact: float) -> void:
+	_damage_bodies(impact, get_colliding_bodies())
+
+
+## Повредить каждый из `bodies`, у которого есть DurabilityComponent (кроме своего).
+## Вынесено отдельно для юнит-теста без физики.
+func _damage_bodies(impact: float, bodies: Array) -> void:
+	for body: Node in bodies:
+		var durability := DurabilityComponent.of(body)
+		if durability != null and durability != durability_component:
+			durability.apply_impact(impact)
 
 
 func _try_catch() -> bool:

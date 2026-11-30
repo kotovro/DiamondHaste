@@ -15,6 +15,7 @@
 [ext_resource type="Resource" path="res://data/section_audio_config.tres" id="6_section_audio_config"]
 [ext_resource type="AudioStreamWAV" path="res://audio/sfx/section/section_alarm_siren_loop.wav" id="7_siren"]
 [ext_resource type="AudioStreamWAV" path="res://audio/sfx/section/section_reset_01.wav" id="8_reset"]
+[ext_resource type="PackedScene" path="res://scenes/props/training_crate.tscn" id="16_crate"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -184,6 +185,9 @@ bus = &"SFX"
 
 [node name="Checkpoint" parent="Section" instance=ExtResource("10_checkpoint")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.1, 12)
+
+[node name="TrainingCrate" parent="Section" instance=ExtResource("16_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.3, 6)
 [node name="Section2" type="Node3D" parent="."]
 script = ExtResource("2_section_root")
 section_id = "steps"
