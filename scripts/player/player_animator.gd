@@ -2,11 +2,13 @@ class_name PlayerAnimator
 extends Node
 ## Компонент персонажа: проигрывает CC0-анимации (Quaternius UAL) на скелете персонажа (DIA-58,
 ## аниматор-заглушка). Риг пере-ригнут под UAL, поэтому треки переадресуются по имени кости,
-## без BoneMap. Выбор анимации — по состоянию движения; работает только у владельца (T-04).
+## без BoneMap. Выбор анимации — по реплицированной скорости: работает на каждой машине
+## (и у владельца, и у напарника — скорость реплицирует синхронизатор).
 
 const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
 const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Jog_Fwd", "Jump"]
 const MOVE_SPEED := 0.2
+const AIR_SPEED := 0.5
 
 @onready var player: Player = get_parent() as Player
 @onready var _player: AnimationPlayer = $"../AnimationPlayer"
@@ -20,7 +22,6 @@ func _ready() -> void:
 	if _skeleton == null:
 		return
 	_load_clips(LOCOMOTION_CLIPS)
-	set_physics_process(player.is_multiplayer_authority())
 
 
 func _physics_process(_delta: float) -> void:
@@ -38,8 +39,10 @@ func play_pose(clip: String) -> void:
 		_player.play(clip, 0.1)
 
 
+## Воздух — по вертикальной скорости: работает и у напарника, у которого
+## move_and_slide не вызывается (is_on_floor всегда false).
 func _movement_state() -> String:
-	if not player.is_on_floor():
+	if absf(player.velocity.y) > AIR_SPEED:
 		return "Jump"
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	return "Jog_Fwd" if speed > MOVE_SPEED else "Idle"
@@ -63,6 +66,11 @@ func _load_clips(names: Array[String]) -> void:
 			var subname := track.get_subname(0)
 			if subname != "":
 				clip.track_set_path(i, NodePath("%s:%s" % [str(relative), subname]))
+				# Убрать root-motion: корневая кость не должна смещать модель —
+				# персонаж анимируется на месте, движением управляет CharacterBody3D.
+				if subname == "root" and clip.track_get_type(i) == Animation.TYPE_POSITION_3D:
+					for k in clip.track_get_key_count(i):
+						clip.track_set_key_value(i, k, Vector3.ZERO)
 		library.add_animation(clip_name, clip)
 	_player.add_animation_library("", library)
 	lib_root.free()
