@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/character_prototype.glb" id="9_character"]
 [ext_resource type="Script" path="res://scripts/player/player_animator.gd" id="10_animator"]
 [ext_resource type="Script" path="res://scripts/player/player_ragdoll.gd" id="11_ragdoll"]
+[ext_resource type="Resource" path="res://data/caught_feedback_config.tres" id="12_caught_cfg"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -87,6 +88,7 @@ script = ExtResource("10_animator")
 
 [node name="CaughtFeedback" type="Node" parent="."]
 script = ExtResource("5_caught")
+config = ExtResource("12_caught_cfg")
 
 [node name="Ragdoll" type="Node" parent="."]
 script = ExtResource("11_ragdoll")

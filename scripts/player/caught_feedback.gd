@@ -4,17 +4,9 @@ extends Node
 ## чтобы оба игрока видели, кто виноват (К9). Работает на каждом пире по сигналам уровня.
 ## Уровень подключает точка сборки (Main) через bind_level().
 ##
-## Числа — заглушки-константы: визуальный стиль не выбран (DESIGN.md, вопрос 7).
+## Наклон, цвета и частота — в CaughtFeedbackConfig (.tres): подбираются на плейтесте (H3, К9).
 
-## Наклон модели в позе поимки, рад. Наклоняется player.pose — нереплицируемый узел
-## (Body:rotation реплицирует синхронизатор), поэтому поза задаётся только событием.
-const TILT := deg_to_rad(28.0)
-## Цвет мигания задевшего персонажа.
-const BLINK_COLOR := Color(1.0, 0.9, 0.2)
-## Второй оттенок мигания (тусклее), чтобы видно было мерцание.
-const BLINK_LOW := Color(1.0, 0.6, 0.2)
-## Частота мигания, Гц.
-const BLINK_HZ := 5.0
+@export var config: CaughtFeedbackConfig
 
 var _level: Node
 var _showing := false
@@ -23,6 +15,11 @@ var _pose_rotation_z := 0.0
 var _blink_material: StandardMaterial3D
 
 @onready var player: Player = get_parent() as Player
+
+
+func _ready() -> void:
+	if config == null:
+		config = CaughtFeedbackConfig.new()
 
 
 func bind_level(level: Node) -> void:
@@ -50,16 +47,16 @@ func _on_alarm_started(cause: int, actor_id: int) -> void:
 		return
 	_showing = true
 	_pose_rotation_z = player.pose.rotation.z
-	player.pose.rotation.z = _pose_rotation_z + TILT
+	player.pose.rotation.z = _pose_rotation_z + deg_to_rad(config.tilt_degrees)
 	# Мигание: весь персонаж (все его меши) перекрывается общим мигающим материалом.
 	_blink_material = StandardMaterial3D.new()
-	_blink_material.albedo_color = BLINK_COLOR
+	_blink_material.albedo_color = config.blink_color
 	for mesh: MeshInstance3D in _meshes():
 		mesh.material_override = _blink_material
-	var half_period := 0.5 / BLINK_HZ
+	var half_period := 0.5 / maxf(config.blink_hz, 0.01)
 	_blink = create_tween().set_loops()
-	_blink.tween_property(_blink_material, "albedo_color", BLINK_LOW, half_period)
-	_blink.tween_property(_blink_material, "albedo_color", BLINK_COLOR, half_period)
+	_blink.tween_property(_blink_material, "albedo_color", config.blink_low, half_period)
+	_blink.tween_property(_blink_material, "albedo_color", config.blink_color, half_period)
 
 
 func _on_section_reset(_section_id: String) -> void:

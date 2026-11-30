@@ -92,8 +92,9 @@ func _on_body_entered(body: Node3D) -> void:
 			_host_trip(Obstacle.Target.DIAMOND, 0, _closest_on_beam(body.global_position))
 
 
-## Владелец персонажа сообщает, что его тело задело луч. Расстояние до луча хост
-## не проверяет (К14): игрок может сообщить только о себе.
+## Владелец персонажа сообщает, что его тело задело луч. Хост проверяет отправителя и мягкий
+## допуск по расстоянию (замечание №8): игрок может сообщить только о себе, а ложный отчёт
+## навредит только самой команде (К14), но явно далёкий отчёт отсекается.
 @rpc("any_peer", "call_local", "reliable")
 func request_report_player_touch(point: Vector3) -> void:
 	if not _is_host():
@@ -101,7 +102,7 @@ func request_report_player_touch(point: Vector3) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if sender == 0:
 		sender = multiplayer.get_unique_id()
-	if not _has_player(sender):
+	if not _report_is_near(sender):
 		return
 	_host_trip(Obstacle.Target.PLAYER, sender, _closest_on_beam(point))
 
@@ -197,8 +198,14 @@ func _closest_on_beam(point: Vector3) -> Vector3:
 	return Geometry3D.get_closest_point_to_segment(point, segment[0], segment[1])
 
 
-func _has_player(peer_id: int) -> bool:
+## Есть ли персонаж отправителя и не дальше ли он length/2 + report_tolerance от луча
+## (мягкий допуск, замечание №8; под задержкой 150 мс у задевшего персонаж у самого луча).
+func _report_is_near(peer_id: int) -> bool:
 	for node: Node in get_tree().get_nodes_in_group("players"):
 		if node is Player and node.get_multiplayer_authority() == peer_id:
-			return true
+			var player := node as Player
+			var segment := get_beam_segment()
+			var closest := Geometry3D.get_closest_point_to_segment(
+				player.global_position, segment[0], segment[1])
+			return player.global_position.distance_to(closest) <= length / 2.0 + config.report_tolerance
 	return false

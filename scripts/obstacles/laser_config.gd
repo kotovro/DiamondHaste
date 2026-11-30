@@ -13,6 +13,9 @@ extends Resource
 @export var reacts_to_diamond: bool = true
 ## Что происходит при срабатывании (decision-02 A: поимка — сброс секции).
 @export var consequence: Obstacle.Consequence = Obstacle.Consequence.SECTION_RESET
+## Мягкий допуск для отчёта о касании (замечание №8): персонаж отправителя не дальше
+## length/2 + этого допуска от луча, м. Отсекает явно ложные отчёты, не ломает К14 под задержкой.
+@export var report_tolerance: float = 3.0
 
 @export_group("Вид")
 ## Цвет спокойного луча.
