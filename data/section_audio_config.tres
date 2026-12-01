@@ -4,5 +4,5 @@
 
 [resource]
 script = ExtResource("1_cfg")
-siren_volume_db = -4.0
+siren_volume_db = -10.0
 reset_volume_db = 0.0
