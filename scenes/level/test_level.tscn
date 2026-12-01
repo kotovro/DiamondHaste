@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/props/diamond.tscn" id="1_diamond"]
 [ext_resource type="Script" path="res://scripts/level/level_root.gd" id="9_level_root"]
@@ -16,6 +16,7 @@
 [ext_resource type="AudioStreamWAV" path="res://audio/sfx/section/section_alarm_siren_loop.wav" id="7_siren"]
 [ext_resource type="AudioStreamWAV" path="res://audio/sfx/section/section_reset_01.wav" id="8_reset"]
 [ext_resource type="PackedScene" path="res://scenes/props/training_crate.tscn" id="16_crate"]
+[ext_resource type="PackedScene" path="res://scenes/props/moving_laser_beam.tscn" id="17_moving_laser"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -170,6 +171,9 @@ section_id = "test_level"
 
 [node name="LaserBeam" parent="Section/Obstacles" instance=ExtResource("4_laser_beam")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -6)
+
+[node name="MovingLaser" parent="Section/Obstacles" instance=ExtResource("17_moving_laser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9)
 
 [node name="SectionAudio" type="Node" parent="Section"]
 script = ExtResource("5_section_audio")

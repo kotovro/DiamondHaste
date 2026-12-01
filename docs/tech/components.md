@@ -164,6 +164,10 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 (группа `obstacles`), секция находит его как обычно. Гудение (`LaserAudio`, 3D) — ребёнок
 луча, едет вместе с ним (К36).
 
+Реализовано в DIA-14: `scripts/motion/path_motion.gd`, `path_mover.gd`, `path_rails.gd`,
+`scripts/level/section_clock.gd`, `data/path_mover_config.tres`; часы секции ведёт
+`LevelRoot` событиями уровня, подвижные узлы получают их через `SectionRoot.bind_clock`.
+
 ## 5. Конфиги вместо констант (замечание ревью F-001 № 7, T-37)
 
 Всё, что подбирают на плейтесте, — в `.tres` (`ARCHITECTURE.md`, «Почему не…»):
