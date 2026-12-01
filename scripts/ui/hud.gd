@@ -106,6 +106,11 @@ func bind_progress(store: Node) -> void:
 		store.connect(&"checkpoint_recorded", _on_checkpoint_recorded)
 
 
+## Служебное сообщение в ленту событий (например, ошибка сохранения, DIA-69).
+func show_event(key: StringName) -> void:
+	_show_event(HudMessage.of(key))
+
+
 func _on_durability_changed(current: float, maximum: float) -> void:
 	durability_label.text = _text(_formatter.durability(current, maximum))
 

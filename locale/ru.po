@@ -195,3 +195,6 @@ msgstr "Хост вышел из игры"
 
 msgid "hud.event.checkpoint"
 msgstr "Чекпоинт %d"
+
+msgid "ui.save.error"
+msgstr "Не удалось сохранить прогресс — проверьте место на диске"
