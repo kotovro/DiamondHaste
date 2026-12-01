@@ -68,6 +68,35 @@ func test_level_pauses_resumes_and_resets_clocks() -> void:
 		"после сброса секция начинает с нуля").is_less(0.1)
 
 
+func test_obstacles_are_armed_after_delay() -> void:
+	var level := auto_free(LEVEL.instantiate()) as LevelRoot
+	var config := (level.config as SectionConfig).duplicate() as SectionConfig
+	config.arm_delay = 0.05
+	level.config = config
+	add_child(level)
+	level._start_clocks()
+	var laser := _first_laser(level)
+	assert_bool(laser.touch.armed).override_failure_message(
+		"сразу после старта препятствия ещё не взведены").is_false()
+	await TestWorld.physics_frames(self, 10)
+	assert_bool(laser.touch.armed).override_failure_message(
+		"после паузы препятствия взводятся").is_true()
+	level._arm_sections_after_delay()
+	assert_bool(laser.touch.armed).override_failure_message(
+		"сброс не взводит луч мгновенно").is_false()
+	await TestWorld.physics_frames(self, 10)
+	assert_bool(laser.touch.armed).override_failure_message(
+		"после паузы луч снова опасен").is_true()
+
+
+func _first_laser(level: LevelRoot) -> LaserBeam:
+	for section: SectionRoot in level.sections():
+		for node: Node in section.find_children("*", "", true, false):
+			if node is LaserBeam:
+				return node as LaserBeam
+	return null
+
+
 func test_moving_beam_trips_standing_player() -> void:
 	add_child(auto_free(TestWorld.make_floor(20.0)))
 	var scene := auto_free(MOVING.instantiate()) as Node3D

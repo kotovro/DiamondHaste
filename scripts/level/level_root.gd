@@ -36,6 +36,7 @@ var _diamond: Diamond
 var _sections: Array[SectionRoot] = []
 var _checkpoints: Array[Checkpoint] = []
 var _reset_timer: Timer
+var _arm_timer: Timer
 var _clocks_started := false
 
 
@@ -58,6 +59,11 @@ func _ready() -> void:
 	_reset_timer.one_shot = true
 	_reset_timer.timeout.connect(_on_reset_timer_timeout)
 	add_child(_reset_timer)
+	_arm_timer = Timer.new()
+	_arm_timer.name = "ArmTimer"
+	_arm_timer.one_shot = true
+	_arm_timer.timeout.connect(_on_arm_timer_timeout)
+	add_child(_arm_timer)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 
 
@@ -160,6 +166,7 @@ func _start_clocks() -> void:
 	_clocks_started = true
 	for section: SectionRoot in _sections:
 		section.reset_clock()
+	_arm_sections_after_delay()
 
 
 func _pause_clocks() -> void:
@@ -200,8 +207,6 @@ func _apply_level_started(index: int) -> void:
 			player.respawn_at(checkpoint.spawn_point(player.get_multiplayer_authority()))
 		if multiplayer.is_server() and is_instance_valid(_diamond):
 			_diamond.place_at(checkpoint.diamond_point.global_transform)
-	else:
-		_set_sections_armed(true)
 	_start_clocks()
 	level_started.emit(_checkpoint_id(index))
 
@@ -210,6 +215,7 @@ func _apply_alarm_started(cause: int, actor_id: int) -> void:
 	if not flow.begin_alarm(cause as SectionReset.Cause, actor_id):
 		return
 	_set_sections_armed(false)
+	_arm_timer.stop()
 	for player: Player in _local_players():
 		player.set_controls_locked(config.lock_controls_during_alarm)
 	_pause_clocks()
@@ -241,7 +247,7 @@ func _apply_section_reset(index: int) -> void:
 		else:
 			player.respawn()
 		player.set_controls_locked(false)
-	_set_sections_armed(true)
+	_arm_sections_after_delay()
 	section_reset.emit(_checkpoint_id(index))
 
 
@@ -264,6 +270,7 @@ func _apply_full_state(state: Dictionary) -> void:
 	if alarm and flow.begin_alarm(int(state.get("cause", 0)) as SectionReset.Cause,
 			int(state.get("actor_id", 0))):
 		_set_sections_armed(false)
+		_arm_timer.stop()
 		for player: Player in _local_players():
 			player.set_controls_locked(config.lock_controls_during_alarm)
 		reset_scheduled.emit(float(state.get("alarm_remaining", config.reset_delay)))
@@ -290,6 +297,29 @@ func _on_reset_timer_timeout() -> void:
 		return
 	# Возврат к чекпоинту делает _apply_section_reset (алмаз, игроки, Content) — здесь только запуск.
 	_apply_section_reset.rpc(flow.current)
+
+
+## Взвести препятствия не мгновенно, а через config.arm_delay (DIA-14): после сброса
+## подвижный луч возвращается в начало пути, и без паузы игрок получал бы новый сброс
+## ещё на точке появления. Уровням без подвижных объектов пауза не нужна.
+func _arm_sections_after_delay() -> void:
+	if not _has_moving_obstacles():
+		_set_sections_armed(true)
+		return
+	_set_sections_armed(false)
+	_arm_timer.start(config.arm_delay)
+
+
+func _has_moving_obstacles() -> bool:
+	for section: SectionRoot in _sections:
+		for node: Node in section.find_children("*", "", true, false):
+			if node.is_in_group("path_movers"):
+				return true
+	return false
+
+
+func _on_arm_timer_timeout() -> void:
+	_set_sections_armed(true)
 
 
 func _on_peer_connected(peer_id: int) -> void:
