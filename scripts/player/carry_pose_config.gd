@@ -11,21 +11,21 @@ extends Resource
 
 @export_group("Одиночное несение")
 ## Подъём плеч вперёд, градусы (0 — руки вниз, 90 — вперёд).
-@export var solo_arm_lift: float = 70.0
+@export var solo_arm_lift: float = 55.0
 ## Сведение рук к центру, градусы.
-@export var solo_arm_inward: float = 8.0
+@export var solo_arm_inward: float = -40.0
 ## Сгиб локтя, градусы.
-@export var solo_elbow_bend: float = 85.0
+@export var solo_elbow_bend: float = 90.0
 ## Наклон корпуса назад (противовес грузу), градусы.
 @export var solo_spine_lean_back: float = 4.0
 
 @export_group("Парное несение (симметрично)")
 ## Подъём плеч вперёд, градусы.
-@export var pair_arm_lift: float = 50.0
+@export var pair_arm_lift: float = 45.0
 ## Сведение рук к центру, градусы.
-@export var pair_arm_inward: float = 0.0
+@export var pair_arm_inward: float = -40.0
 ## Сгиб локтя, градусы.
-@export var pair_elbow_bend: float = 25.0
+@export var pair_elbow_bend: float = 50.0
 ## Наклон корпуса вперёд к грузу, градусы.
 @export var pair_spine_lean_forward: float = 4.0
 ## Множитель крена корпуса от равновесия (balance.x).

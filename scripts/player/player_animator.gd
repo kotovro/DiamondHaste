@@ -13,6 +13,7 @@ const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Jump"]
 const CARRY_BONES: Array[String] = [
 	"DEF-upper_arm.L", "DEF-upper_arm.R",
 	"DEF-forearm.L", "DEF-forearm.R",
+	"DEF-hand.L", "DEF-hand.R",
 	"DEF-spine.002", "DEF-spine.003",
 ]
 const MOVE_SPEED := 0.2
@@ -80,33 +81,59 @@ func _apply_carry_pose() -> void:
 	if pair > 0.001:
 		roll = CarryPoseRules.pair_roll(player.carry.balance().x,
 			carry_config.pair_lean_gain, carry_config.pair_lean_max) * pair
-	# Плечи: вперёд (ось −X: в этом риге +X уводит руки назад) и внутрь (Z, зеркально).
-	_rotate_bone("DEF-upper_arm.L", Vector3.LEFT, lift, 1.0)
-	_rotate_bone("DEF-upper_arm.R", Vector3.LEFT, lift, 1.0)
-	_rotate_bone("DEF-upper_arm.L", Vector3.BACK, inward, 1.0)
-	_rotate_bone("DEF-upper_arm.R", Vector3.BACK, -inward, 1.0)
-	_rotate_bone("DEF-forearm.L", Vector3.RIGHT, bend, 1.0)
-	_rotate_bone("DEF-forearm.R", Vector3.RIGHT, bend, 1.0)
+	# Руки фиксируем на грузе: это не добавка к ходьбе, а своя поза — иначе кисти
+	# качаются вместе с Walk и уезжают с алмаза (DIA-65).
+	_pose_upper_arm("DEF-upper_arm.L", lift, inward)
+	_pose_upper_arm("DEF-upper_arm.R", lift, -inward)
+	_pose_forearm("DEF-forearm.L", bend)
+	_pose_forearm("DEF-forearm.R", bend)
 	# Корпус: наклон и крен делим между двумя костями спины.
-	_rotate_bone("DEF-spine.002", Vector3.RIGHT, lean * 0.5, 1.0)
-	_rotate_bone("DEF-spine.003", Vector3.RIGHT, lean * 0.5, 1.0)
-	_rotate_bone("DEF-spine.002", Vector3.BACK, roll * 0.5, 1.0)
-	_rotate_bone("DEF-spine.003", Vector3.BACK, roll * 0.5, 1.0)
+	_pose_spine("DEF-spine.002", lean * 0.5, roll * 0.5)
+	_pose_spine("DEF-spine.003", lean * 0.5, roll * 0.5)
 
 
-## Добавить поворот вокруг мировой оси к текущей позе кости (после анимации).
-func _rotate_bone(bone: String, world_axis: Vector3, degrees: float, weight: float) -> void:
-	if absf(degrees) < 0.01 or absf(weight) < 0.001:
-		return
+func _pose_upper_arm(bone: String, lift_deg: float, inward_deg: float) -> void:
 	var index := bone_index(bone)
 	if index < 0:
 		return
-	var axis := _local_axis(index, world_axis)
-	if axis == Vector3.ZERO:
+	var offset := _quat(index, Vector3.LEFT, lift_deg) \
+		* _quat(index, Vector3.BACK, inward_deg)
+	_blend_bone(index, offset)
+
+
+func _pose_forearm(bone: String, bend_deg: float) -> void:
+	var index := bone_index(bone)
+	if index < 0:
 		return
-	var offset := Quaternion(axis, deg_to_rad(degrees * weight))
+	_blend_bone(index, _quat(index, Vector3.RIGHT, bend_deg))
+
+
+func _pose_spine(bone: String, lean_deg: float, roll_deg: float) -> void:
+	var index := bone_index(bone)
+	if index < 0:
+		return
+	var offset := _quat(index, Vector3.RIGHT, lean_deg) \
+		* _quat(index, Vector3.BACK, roll_deg)
+	_blend_bone(index, offset)
+
+
+## Поворот вокруг мировой оси в системе кости.
+func _quat(index: int, world_axis: Vector3, degrees: float) -> Quaternion:
+	var axis := _local_axis(index, world_axis)
+	if axis == Vector3.ZERO or absf(degrees) < 0.001:
+		return Quaternion.IDENTITY
+	return Quaternion(axis, deg_to_rad(degrees))
+
+
+## Зафиксировать кость в позе: rest * offset, с весом входа/выхода (0 — анимация как есть).
+func _blend_bone(index: int, offset: Quaternion) -> void:
+	var weight := clampf(_carry_weight, 0.0, 1.0)
+	if weight <= 0.001:
+		return
+	var rest := _skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
+	var target := (rest * offset).normalized()
 	var current := _skeleton.get_bone_pose_rotation(index)
-	_skeleton.set_bone_pose_rotation(index, (current * offset).normalized())
+	_skeleton.set_bone_pose_rotation(index, current.slerp(target, weight))
 
 
 ## Ось в системе кости: rest-базис переводит мировую ось в локальную.
