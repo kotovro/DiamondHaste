@@ -7,21 +7,38 @@ extends Node
 ## реплицированной скорости.
 
 const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
+const CARRY_CONFIG := preload("res://data/carry_pose_config.tres")
 const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Jog_Fwd", "Jump"]
+## Кости, которым добавляется поза несения (DIA-65).
+const CARRY_BONES: Array[String] = [
+	"DEF-upper_arm.L", "DEF-upper_arm.R",
+	"DEF-forearm.L", "DEF-forearm.R",
+	"DEF-spine.002", "DEF-spine.003",
+]
 const MOVE_SPEED := 0.2
 const AIR_SPEED := 0.5
+
+@export var carry_config: CarryPoseConfig
 
 @onready var player: Player = get_parent() as Player
 @onready var _player: AnimationPlayer = $"../AnimationPlayer"
 
 var _skeleton: Skeleton3D
 var _current := ""
+var _carry_weight := 0.0
+var _pair_weight := 0.0
+var _bones := {}
 
 
 func _ready() -> void:
 	_skeleton = _find_skeleton(player)
 	if _skeleton == null:
 		return
+	if carry_config == null:
+		carry_config = CARRY_CONFIG
+	_resolve_bones()
+	# Поза накладывается после AnimationPlayer: его приоритет по умолчанию 0.
+	process_priority = 100
 	_load_clips(LOCOMOTION_CLIPS)
 
 
@@ -32,6 +49,85 @@ func _physics_process(_delta: float) -> void:
 	if state != _current:
 		_current = state
 		_player.play(state, 0.15)
+
+
+## Слой позы несения (DIA-65): вес входа/выхода и режим SOLO/PAIR, поверх анимации ног.
+func _process(delta: float) -> void:
+	if _skeleton == null or player == null or player.carry == null:
+		return
+	var carrying := player.carry.is_carrying()
+	var coop := carrying and player.carry.is_coop()
+	_carry_weight = CarryPoseRules.approach(_carry_weight, 1.0 if carrying else 0.0, delta,
+		carry_config.enter_seconds, carry_config.exit_seconds)
+	_pair_weight = CarryPoseRules.approach(_pair_weight, 1.0 if coop else 0.0, delta,
+		carry_config.enter_seconds, carry_config.exit_seconds)
+	if _carry_weight <= 0.001:
+		return
+	_apply_carry_pose()
+
+
+func _apply_carry_pose() -> void:
+	var solo := _carry_weight * (1.0 - _pair_weight)
+	var pair := _carry_weight * _pair_weight
+	if solo + pair <= 0.001:
+		return
+	var lift := carry_config.solo_arm_lift * solo + carry_config.pair_arm_lift * pair
+	var inward := carry_config.solo_arm_inward * solo + carry_config.pair_arm_inward * pair
+	var bend := carry_config.solo_elbow_bend * solo + carry_config.pair_elbow_bend * pair
+	var lean := carry_config.solo_spine_lean_back * solo \
+		- carry_config.pair_spine_lean_forward * pair
+	var roll := 0.0
+	if pair > 0.001:
+		roll = CarryPoseRules.pair_roll(player.carry.balance().x,
+			carry_config.pair_lean_gain, carry_config.pair_lean_max) * pair
+	# Плечи: вперёд (X) и внутрь (Z, зеркально), локти сгибаются.
+	_rotate_bone("DEF-upper_arm.L", Vector3.RIGHT, lift, 1.0)
+	_rotate_bone("DEF-upper_arm.R", Vector3.RIGHT, lift, 1.0)
+	_rotate_bone("DEF-upper_arm.L", Vector3.BACK, inward, 1.0)
+	_rotate_bone("DEF-upper_arm.R", Vector3.BACK, -inward, 1.0)
+	_rotate_bone("DEF-forearm.L", Vector3.RIGHT, bend, 1.0)
+	_rotate_bone("DEF-forearm.R", Vector3.RIGHT, bend, 1.0)
+	# Корпус: наклон и крен делим между двумя костями спины.
+	_rotate_bone("DEF-spine.002", Vector3.RIGHT, lean * 0.5, 1.0)
+	_rotate_bone("DEF-spine.003", Vector3.RIGHT, lean * 0.5, 1.0)
+	_rotate_bone("DEF-spine.002", Vector3.BACK, roll * 0.5, 1.0)
+	_rotate_bone("DEF-spine.003", Vector3.BACK, roll * 0.5, 1.0)
+
+
+## Добавить поворот вокруг мировой оси к текущей позе кости (после анимации).
+func _rotate_bone(bone: String, world_axis: Vector3, degrees: float, weight: float) -> void:
+	if absf(degrees) < 0.01 or absf(weight) < 0.001:
+		return
+	var index := bone_index(bone)
+	if index < 0:
+		return
+	var axis := _local_axis(index, world_axis)
+	if axis == Vector3.ZERO:
+		return
+	var offset := Quaternion(axis, deg_to_rad(degrees * weight))
+	var current := _skeleton.get_bone_pose_rotation(index)
+	_skeleton.set_bone_pose_rotation(index, (current * offset).normalized())
+
+
+## Ось в системе кости: rest-базис переводит мировую ось в локальную.
+func _local_axis(index: int, world_axis: Vector3) -> Vector3:
+	var rest := _skeleton.get_bone_global_rest(index)
+	var local := rest.basis.inverse() * world_axis
+	return local.normalized() if local.length_squared() > 0.0001 else Vector3.ZERO
+
+
+func _resolve_bones() -> void:
+	_bones.clear()
+	for bone: String in CARRY_BONES:
+		var index := _skeleton.find_bone(bone)
+		if index < 0:
+			index = _skeleton.find_bone(bone.replace(".", "_"))
+		_bones[bone] = index
+
+
+## Индекс кости по имени (для тестов и отладки); -1 — кости нет.
+func bone_index(bone: String) -> int:
+	return int(_bones.get(bone, -1))
 
 
 ## Проиграть конкретный клип (позы переноса/броска — сюда, когда появятся).

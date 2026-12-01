@@ -92,6 +92,13 @@ func is_coop() -> bool:
 	return _diamond != null and _carrying and _diamond.second_carrier_id != 0
 
 
+## Текущее равновесие пары (DIA-50) для позы и крена корпуса; вне пары — ноль.
+func balance() -> Vector2:
+	if not is_coop():
+		return Vector2.ZERO
+	return _diamond.net_balance
+
+
 func join_carry() -> void:
 	if _diamond == null or _carrying or not stamina.can_pick_up():
 		return
