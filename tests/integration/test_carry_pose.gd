@@ -20,6 +20,13 @@ func test_animator_has_carry_config_and_bones() -> void:
 	assert_int(animator.bone_index("DEF-spine.003")).is_greater_equal(0)
 
 
+func test_animator_loads_cc0_walk_clip_for_carrying() -> void:
+	var player := _spawn_player(1)
+	var anim := player.get_node("AnimationPlayer") as AnimationPlayer
+	assert_bool(anim.has_animation("Walk")).override_failure_message(
+		"с грузом идём Walk, а не бежим").is_true()
+
+
 func test_solo_pose_rotates_arms_and_spine() -> void:
 	var player := _spawn_player(1)
 	var animator := player.get_node("Animator") as PlayerAnimator

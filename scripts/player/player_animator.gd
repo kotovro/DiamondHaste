@@ -8,7 +8,7 @@ extends Node
 
 const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
 const CARRY_CONFIG := preload("res://data/carry_pose_config.tres")
-const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Jog_Fwd", "Jump"]
+const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Jump"]
 ## Кости, которым добавляется поза несения (DIA-65).
 const CARRY_BONES: Array[String] = [
 	"DEF-upper_arm.L", "DEF-upper_arm.R",
@@ -80,9 +80,9 @@ func _apply_carry_pose() -> void:
 	if pair > 0.001:
 		roll = CarryPoseRules.pair_roll(player.carry.balance().x,
 			carry_config.pair_lean_gain, carry_config.pair_lean_max) * pair
-	# Плечи: вперёд (X) и внутрь (Z, зеркально), локти сгибаются.
-	_rotate_bone("DEF-upper_arm.L", Vector3.RIGHT, lift, 1.0)
-	_rotate_bone("DEF-upper_arm.R", Vector3.RIGHT, lift, 1.0)
+	# Плечи: вперёд (ось −X: в этом риге +X уводит руки назад) и внутрь (Z, зеркально).
+	_rotate_bone("DEF-upper_arm.L", Vector3.LEFT, lift, 1.0)
+	_rotate_bone("DEF-upper_arm.R", Vector3.LEFT, lift, 1.0)
 	_rotate_bone("DEF-upper_arm.L", Vector3.BACK, inward, 1.0)
 	_rotate_bone("DEF-upper_arm.R", Vector3.BACK, -inward, 1.0)
 	_rotate_bone("DEF-forearm.L", Vector3.RIGHT, bend, 1.0)
@@ -137,12 +137,17 @@ func play_pose(clip: String) -> void:
 
 
 ## Воздух — по вертикальной скорости: работает и у напарника, у которого
-## move_and_slide не вызывается (is_on_floor всегда false).
+## move_and_slide не вызывается (is_on_floor всегда false). С грузом идём шагом
+## (CC0 Walk), а не бежим Jog_Fwd — так персонаж читается как несущий (DIA-65).
 func _movement_state() -> String:
 	if absf(player.velocity.y) > AIR_SPEED:
 		return "Jump"
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	return "Jog_Fwd" if speed > MOVE_SPEED else "Idle"
+	if speed <= MOVE_SPEED:
+		return "Idle"
+	if player.carry != null and player.carry.is_carrying():
+		return "Walk"
+	return "Jog_Fwd"
 
 
 func _load_clips(names: Array[String]) -> void:
