@@ -1,0 +1,202 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/session_overlay.gd" id="1_overlay"]
+
+[node name="SessionOverlay" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_overlay")
+
+[node name="HelpPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -180.0
+offset_right = 300.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="HelpPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="HelpPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "ui.help.title"
+horizontal_alignment = 1
+
+[node name="Body" type="VBoxContainer" parent="HelpPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="Checkpoint" type="Label" parent="HelpPanel/VBox/Body"]
+layout_mode = 2
+text = "ui.help.saves.checkpoint"
+autowrap_mode = 3
+
+[node name="Keep" type="Label" parent="HelpPanel/VBox/Body"]
+layout_mode = 2
+text = "ui.help.saves.keep"
+autowrap_mode = 3
+
+[node name="Start" type="Label" parent="HelpPanel/VBox/Body"]
+layout_mode = 2
+text = "ui.help.saves.start"
+autowrap_mode = 3
+
+[node name="Restart" type="Label" parent="HelpPanel/VBox/Body"]
+layout_mode = 2
+text = "ui.help.saves.restart"
+autowrap_mode = 3
+
+[node name="HelpBack" type="Button" parent="HelpPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ui.help.back"
+
+[node name="ConfirmPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -80.0
+offset_right = 240.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="ConfirmPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Question" type="Label" parent="ConfirmPanel/VBox"]
+layout_mode = 2
+text = "ui.menu.quit_confirm"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="ConfirmPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="ConfirmYes" type="Button" parent="ConfirmPanel/VBox/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ui.menu.quit_yes"
+
+[node name="ConfirmNo" type="Button" parent="ConfirmPanel/VBox/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ui.menu.quit_no"
+
+[node name="ResultPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -120.0
+offset_right = 260.0
+offset_bottom = 120.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="ResultPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="ResultPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "ui.result.title"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="ResultPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "ui.result.body"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ResultMenu" type="Button" parent="ResultPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ui.result.to_menu"
+
+[node name="StartChoice" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -200.0
+offset_right = 300.0
+offset_bottom = 200.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="StartChoice"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="StartChoice/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "ui.start.title"
+horizontal_alignment = 1
+
+[node name="Options" type="VBoxContainer" parent="StartChoice/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="Confirm" type="Button" parent="StartChoice/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ui.start.confirm"
+
+[node name="PartnerSign" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -420.0
+offset_top = 48.0
+offset_right = -16.0
+offset_bottom = 108.0
+grow_horizontal = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+text = "ui.session.partner_waiting"
+horizontal_alignment = 2
+autowrap_mode = 3

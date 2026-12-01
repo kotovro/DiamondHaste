@@ -164,6 +164,81 @@ def section_reset() -> list[float]:
     return normalize(fade(out, 0.0, 0.05), 0.7)
 
 
+def level_start() -> list[float]:
+    """Начало уровня: мягкий подъём 440 → 660 Гц, ~0,6 с (DIA-31)."""
+    n = int(0.65 * RATE)
+    out: list[float] = []
+    for i in range(n):
+        t = i / RATE
+        a = math.sin(TAU * 440.0 * t) * math.exp(-t * 5.0)
+        b = 0.0
+        if t >= 0.20:
+            b = math.sin(TAU * 660.0 * (t - 0.20)) * math.exp(-(t - 0.20) * 4.0)
+            b *= min(1.0, (t - 0.20) / 0.03)
+        out.append(a + b)
+    return normalize(fade(out, 0.0, 0.06), 0.6)
+
+
+def checkpoint_reached() -> list[float]:
+    """Чекпоинт достигнут: две ноты вверх, ~0,5 с (DIA-31)."""
+    n = int(0.55 * RATE)
+    out: list[float] = []
+    for i in range(n):
+        t = i / RATE
+        a = math.sin(TAU * 880.0 * t) * math.exp(-t * 9.0)
+        b = 0.0
+        if t >= 0.13:
+            b = math.sin(TAU * 1318.5 * (t - 0.13)) * math.exp(-(t - 0.13) * 7.0)
+            b *= min(1.0, (t - 0.13) / 0.02)
+        out.append(a + 0.9 * b)
+    return normalize(fade(out, 0.0, 0.05), 0.65)
+
+
+def finale_reached() -> list[float]:
+    """Финал: три ноты вверх, ~1,2 с (DIA-31)."""
+    n = int(1.25 * RATE)
+    notes = [(523.25, 0.0), (659.26, 0.26), (783.99, 0.52)]
+    out: list[float] = []
+    for i in range(n):
+        t = i / RATE
+        s = 0.0
+        for freq, start in notes:
+            if t >= start:
+                dt = t - start
+                s += math.sin(TAU * freq * dt) * math.exp(-dt * 3.2) * min(1.0, dt / 0.02)
+        out.append(s)
+    return normalize(fade(out, 0.0, 0.12), 0.7)
+
+
+def durability_damaged() -> list[float]:
+    """Треск ящика/алмаза ~0,25 с (DIA-13, DIA-34): короткий шумовой удар."""
+    rng = random.Random(3001)
+    n = int(0.25 * RATE)
+    out: list[float] = []
+    for i in range(n):
+        t = i / RATE
+        env = math.exp(-t * 18.0)
+        noise = rng.uniform(-1.0, 1.0)
+        thunk = math.sin(TAU * 220.0 * t) * math.exp(-t * 40.0)
+        crackle = rng.uniform(-1.0, 1.0) if rng.random() < 0.1 else 0.0
+        out.append(env * (0.7 * noise + 0.5 * thunk) + 0.4 * crackle * env)
+    return normalize(fade(out, 0.002, 0.04), 0.8)
+
+
+def durability_destroyed() -> list[float]:
+    """Разрушение ~0,5 с (DIA-13, DIA-34): глухой удар с рассыпанием."""
+    rng = random.Random(3002)
+    n = int(0.5 * RATE)
+    out: list[float] = []
+    for i in range(n):
+        t = i / RATE
+        env = math.exp(-t * 8.0)
+        low = math.sin(TAU * 90.0 * t) * math.exp(-t * 12.0)
+        noise = rng.uniform(-1.0, 1.0)
+        out.append(env * (0.6 * low + 0.5 * noise))
+    return normalize(fade(out, 0.002, 0.06), 0.85)
+
+
 def main() -> None:
     hum, hum_end = laser_hum()
     write_wav("audio/sfx/laser/laser_hum_loop.wav", hum, hum_end)
@@ -171,6 +246,11 @@ def main() -> None:
     siren, siren_end = section_alarm_siren()
     write_wav("audio/sfx/section/section_alarm_siren_loop.wav", siren, siren_end)
     write_wav("audio/sfx/section/section_reset_01.wav", section_reset())
+    write_wav("audio/sfx/level/level_start.wav", level_start())
+    write_wav("audio/sfx/level/checkpoint.wav", checkpoint_reached())
+    write_wav("audio/sfx/level/finale.wav", finale_reached())
+    write_wav("audio/sfx/durability/durability_damaged_01.wav", durability_damaged())
+    write_wav("audio/sfx/durability/durability_destroyed_01.wav", durability_destroyed())
 
 
 if __name__ == "__main__":

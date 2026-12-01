@@ -23,7 +23,7 @@ const TEST_RESET_DELAY := 0.25
 ## Сколько кадров физики ждать сброса, прежде чем считать, что его не будет.
 const MAX_WAIT_FRAMES := 240
 
-var level: Node3D
+var level: LevelRoot
 var section: SectionRoot
 var audio: SectionAudio
 var section_signals: SignalLog
@@ -45,7 +45,7 @@ func test_quiet_before_alarm() -> void:
 
 func test_alarm_starts_siren() -> void:
 	await _build()
-	section.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
 	assert_int(section_signals.count("alarm_started")).override_failure_message("подготовка: началась тревога").is_equal(1)
 	assert_bool(audio.is_siren_playing()).override_failure_message("по alarm_started играет сирена").is_true()
 	var playing := _playing(audio)
@@ -61,7 +61,7 @@ func test_alarm_starts_siren() -> void:
 
 func test_reset_stops_siren_and_plays_reset_sound() -> void:
 	await _build()
-	section.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
 	var siren := _single_playing("подготовка: на тревоге играет одна сирена")
 	await _wait_for_reset()
 	assert_int(section_signals.count("section_reset")).override_failure_message("подготовка: сброс случился").is_equal(1)
@@ -78,9 +78,9 @@ func test_reset_stops_siren_and_plays_reset_sound() -> void:
 
 func test_siren_again_on_next_alarm() -> void:
 	await _build()
-	section.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
 	await _wait_for_reset()
-	section.report_caught(SectionReset.Cause.DIAMOND_TOUCHED, 0)
+	level.report_caught(SectionReset.Cause.DIAMOND_TOUCHED, 0)
 	assert_int(section_signals.count("alarm_started")).override_failure_message("подготовка: вторая тревога").is_equal(2)
 	assert_bool(audio.is_siren_playing()).override_failure_message("на следующей тревоге сирена снова играет").is_true()
 
@@ -95,7 +95,7 @@ func test_players_use_existing_sfx_bus() -> void:
 
 
 func test_level_section_uses_config_from_data() -> void:
-	level = auto_free(LEVEL_SCENE.instantiate())
+	level = auto_free(LEVEL_SCENE.instantiate()) as LevelRoot
 	section = _find_section(level)
 	assert_object(section).override_failure_message("в test_level.tscn есть SectionRoot").is_not_null()
 	if section == null:
@@ -116,7 +116,7 @@ func test_config_numbers_reach_players() -> void:
 	config.siren_volume_db += 1.5
 	config.reset_volume_db -= 2.0
 	await _build(config)
-	section.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
 	var siren := _single_playing("подготовка: на тревоге играет одна сирена")
 	if siren:
 		assert_float(siren.get("volume_db")).override_failure_message("сирена: volume_db = siren_volume_db").is_equal_approx(config.siren_volume_db, 0.001)
@@ -138,7 +138,7 @@ func test_audio_has_no_rpc() -> void:
 
 ## Тестовый уровень с короткой паузой до сброса; config — конфиг звука вместо того, что в сцене.
 func _build(config: SectionAudioConfig = null) -> void:
-	level = auto_free(LEVEL_SCENE.instantiate())
+	level = auto_free(LEVEL_SCENE.instantiate()) as LevelRoot
 	section = _find_section(level)
 	assert_object(section).override_failure_message("в test_level.tscn есть SectionRoot").is_not_null()
 	audio = _find_audio(section)
@@ -147,13 +147,13 @@ func _build(config: SectionAudioConfig = null) -> void:
 		return
 	var section_config := SECTION_CONFIG.duplicate() as SectionConfig
 	section_config.reset_delay = TEST_RESET_DELAY
-	section.config = section_config
+	level.config = section_config
 	if config:
 		audio.config = config
 	add_child(level)
-	section_signals = SignalLog.watch(section)
+	section_signals = SignalLog.watch(level)
 	# Отложенно: снимок после того, как все подписчики (и SectionAudio) обработали сигнал.
-	section.section_reset.connect(_on_reset_snapshot, CONNECT_DEFERRED)
+	level.section_reset.connect(_on_reset_snapshot, CONNECT_DEFERRED)
 	await TestWorld.physics_frames(self, 2)
 
 

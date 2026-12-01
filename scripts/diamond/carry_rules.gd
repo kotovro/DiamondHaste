@@ -15,6 +15,8 @@ signal changed(state: State, carrier_id: int)
 var state := State.RESTING
 ## Кто несёт алмаз (peer id) или NOBODY.
 var carrier_id := NOBODY
+## Второй носильщик при совместном несении (DIA-50) или NOBODY.
+var second_carrier_id := NOBODY
 ## Кто бросил алмаз, пока он в полёте; бросивший не может его поймать.
 var thrower_id := NOBODY
 
@@ -33,8 +35,52 @@ static func from_config(config: DiamondConfig) -> CarryRules:
 	return CarryRules.new(config.pickup_radius, config.pass_radius, config.catch_radius)
 
 
+## Держит ли этот игрок алмаз — один или в паре (DIA-50).
 func is_carried_by(peer_id: int) -> bool:
-	return state == State.CARRIED and carrier_id == peer_id and peer_id != NOBODY
+	return state == State.CARRIED and peer_id != NOBODY \
+		and (carrier_id == peer_id or second_carrier_id == peer_id)
+
+
+## Несут вдвоём: есть второй носильщик.
+func is_coop() -> bool:
+	return state == State.CARRIED and second_carrier_id != NOBODY
+
+
+## Второй из пары для этого игрока или NOBODY.
+func other_carrier(peer_id: int) -> int:
+	if not is_coop():
+		return NOBODY
+	if carrier_id == peer_id:
+		return second_carrier_id
+	if second_carrier_id == peer_id:
+		return carrier_id
+	return NOBODY
+
+
+## Второй игрок подхватывает алмаз, который уже несёт первый (DIA-50).
+func join_carry(peer_id: int, distance: float) -> bool:
+	if peer_id == NOBODY or distance > pickup_radius:
+		return false
+	if state != State.CARRIED or second_carrier_id != NOBODY or peer_id == carrier_id:
+		return false
+	second_carrier_id = peer_id
+	changed.emit(state, carrier_id)
+	return true
+
+
+## Один из пары отпускает: второй продолжает нести один (DIA-50).
+func leave_coop(peer_id: int) -> bool:
+	if not is_coop():
+		return false
+	if peer_id == carrier_id:
+		carrier_id = second_carrier_id
+		second_carrier_id = NOBODY
+	elif peer_id == second_carrier_id:
+		second_carrier_id = NOBODY
+	else:
+		return false
+	changed.emit(state, carrier_id)
+	return true
 
 
 ## Поднять лежащий алмаз. Брошенный может поднять любой, кроме бросившего.
@@ -59,6 +105,8 @@ func put_down(peer_id: int) -> bool:
 
 
 func pass_to(from_id: int, to_id: int, distance: float) -> bool:
+	if is_coop():
+		return false
 	if not is_carried_by(from_id) or to_id == NOBODY or to_id == from_id or distance > pass_radius:
 		return false
 	_set_state(State.CARRIED, to_id, NOBODY)
@@ -66,6 +114,8 @@ func pass_to(from_id: int, to_id: int, distance: float) -> bool:
 
 
 func throw(peer_id: int) -> bool:
+	if is_coop():
+		return false
 	if not is_carried_by(peer_id):
 		return false
 	_set_state(State.THROWN, NOBODY, peer_id)
@@ -86,7 +136,8 @@ func settle() -> void:
 		_set_state(State.RESTING, NOBODY, NOBODY)
 
 
-## Игрок отключился: если он нёс алмаз, алмаз остаётся лежать.
+## Игрок отключился: если он держал алмаз (один или в паре), алмаз остаётся лежать.
+## Отключение — не «устал»: вдвоём оба отпускают, алмаз падает там, где был (К11).
 func release_peer(peer_id: int) -> void:
 	if is_carried_by(peer_id):
 		_set_state(State.RESTING, NOBODY, NOBODY)
@@ -99,9 +150,13 @@ func reset() -> void:
 
 
 func _set_state(new_state: State, new_carrier: int, new_thrower: int) -> void:
-	var differs := new_state != state or new_carrier != carrier_id or new_thrower != thrower_id
+	# Вне CARRIED пары нет: второй носильщик существует только пока алмаз несут.
+	var new_second := second_carrier_id if new_state == State.CARRIED else NOBODY
+	var differs := new_state != state or new_carrier != carrier_id \
+		or new_thrower != thrower_id or new_second != second_carrier_id
 	state = new_state
 	carrier_id = new_carrier
 	thrower_id = new_thrower
+	second_carrier_id = new_second
 	if differs:
 		changed.emit(state, carrier_id)

@@ -41,7 +41,7 @@ const EMPTY_CELLS := ["", "—", "-"]
 func test_table_exists_and_has_columns() -> void:
 	assert_bool(FileAccess.file_exists(LICENSES_PATH)).override_failure_message("есть assets/LICENSES.md").is_true()
 	var table := _read_table()
-	for column in [COL_PATH, COL_AUTHOR, COL_LICENSE, COL_LEVEL, COL_ATTRIBUTION]:
+	for column: String in [COL_PATH, COL_AUTHOR, COL_LICENSE, COL_LEVEL, COL_ATTRIBUTION]:
 		assert_bool(table.columns.has(column)).override_failure_message("в таблице есть столбец «%s» (формат ASSET_POLICY.md)" % column).is_true()
 
 

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DurabilityConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/durability/durability_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+max_durability = 100.0
+min_impact_speed = 3.5
+damage_per_speed = 8.0
+stage_thresholds = PackedFloat32Array(0.667, 0.333)

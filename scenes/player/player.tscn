@@ -1,21 +1,21 @@
-[gd_scene format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Resource" path="res://data/movement_config.tres" id="2_movement"]
 [ext_resource type="Script" path="res://scripts/player/player_carry.gd" id="3_carry"]
 [ext_resource type="Resource" path="res://data/carry_config.tres" id="4_carry_config"]
 [ext_resource type="Script" path="res://scripts/player/caught_feedback.gd" id="5_caught"]
+[ext_resource type="Script" path="res://scripts/player/player_movement.gd" id="6_movement"]
+[ext_resource type="Script" path="res://scripts/player/player_camera.gd" id="7_camera"]
+[ext_resource type="Resource" path="res://data/camera_config.tres" id="8_camera_config"]
+[ext_resource type="PackedScene" path="res://assets/models/character_prototype.glb" id="9_character"]
+[ext_resource type="Script" path="res://scripts/player/player_animator.gd" id="10_animator"]
+[ext_resource type="Script" path="res://scripts/player/player_ragdoll.gd" id="11_ragdoll"]
+[ext_resource type="Resource" path="res://data/caught_feedback_config.tres" id="12_caught_cfg"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
-radius = 0.4
+radius = 0.35
 height = 1.8
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-radius = 0.4
-height = 1.8
-
-[sub_resource type="BoxMesh" id="BoxMesh_nose"]
-size = Vector3(0.25, 0.2, 0.35)
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_camera"]
 radius = 0.25
@@ -27,6 +27,9 @@ properties/0/replication_mode = 1
 properties/1/path = NodePath("Body:rotation")
 properties/1/spawn = false
 properties/1/replication_mode = 1
+properties/2/path = NodePath(".:velocity")
+properties/2/spawn = false
+properties/2/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
@@ -42,41 +45,53 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Pose" type="Node3D" parent="Body"]
 
-[node name="Mesh" type="MeshInstance3D" parent="Body/Pose"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_body")
-
-[node name="Nose" type="MeshInstance3D" parent="Body/Pose"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, -0.4)
-mesh = SubResource("BoxMesh_nose")
+[node name="Character" parent="Body/Pose" instance=ExtResource("9_character")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
 [node name="HoldPoint" type="Marker3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, -0.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, -0.35)
 
 [node name="NameLabel" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
 billboard = 1
 font_size = 48
 outline_size = 10
-text = "Игрок"
+text = "ui.role.player"
 
-[node name="CameraPivot" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+[node name="Camera" type="Node3D" parent="."]
+script = ExtResource("7_camera")
+config = ExtResource("8_camera_config")
 
-[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot"]
+[node name="Pivot" type="Node3D" parent="Camera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Camera/Pivot"]
 collision_mask = 1
 shape = SubResource("SphereShape3D_camera")
 spring_length = 4.0
 
-[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
+[node name="Camera3D" type="Camera3D" parent="Camera/Pivot/SpringArm3D"]
 fov = 70.0
 
 [node name="Carry" type="Node" parent="."]
 script = ExtResource("3_carry")
 config = ExtResource("4_carry_config")
 
+[node name="Movement" type="Node" parent="."]
+script = ExtResource("6_movement")
+config = ExtResource("2_movement")
+
+[node name="Animator" type="Node" parent="."]
+script = ExtResource("10_animator")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+
 [node name="CaughtFeedback" type="Node" parent="."]
 script = ExtResource("5_caught")
+config = ExtResource("12_caught_cfg")
+
+[node name="Ragdoll" type="Node" parent="."]
+script = ExtResource("11_ragdoll")
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_player")

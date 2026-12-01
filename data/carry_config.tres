@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_cfg")
 speed_multiplier = 0.55
+coop_speed_multiplier = 0.75
 max_stamina = 100.0
 drain_per_second = 12.0
 regen_per_second = 25.0

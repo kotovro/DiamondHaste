@@ -6,5 +6,4 @@ extends Resource
 @export var reset_delay: float = 1.5
 ## Блокировать движение, прыжок и действия с алмазом на время тревоги.
 @export var lock_controls_during_alarm: bool = true
-## Затемнение в конце паузы и проявление после сброса, с.
-@export var reset_fade_seconds: float = 0.4
+

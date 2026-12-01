@@ -3,7 +3,10 @@
   "bucket": "thiefs-diamonds",
   "endpoint": "https://storage.yandexcloud.net",
   "files": {
+    "art/blender/character_prototype.blend": { "sha256": "d4346c7bd428611d2d23943b223dd125be50817b65bd0bc1881a620ef582eae5", "size": 893083 },
     "art/blender/diamond.blend": { "sha256": "62b84e5df0556842810ebe96b5d9833903a661bf2804b57634125e1124437c17", "size": 61030 },
+    "assets/models/animations/ual_standard.glb": { "sha256": "1b7bf67866360665426bb99e4c71bd619f19b408453c24e30f0c3071601eee5c", "size": 6671104 },
+    "assets/models/character_prototype.glb": { "sha256": "5b412e4d1dd21a8b71e01a79c6f926eb4efb15a7f28047374d673761c2e8f752", "size": 2861312 },
     "assets/models/diamond.glb": { "sha256": "e1eae7a21e8ae605634ef12e5f10338d02d0fa9260fcd1ac9da0fec9ed628163", "size": 8440 }
   }
 }

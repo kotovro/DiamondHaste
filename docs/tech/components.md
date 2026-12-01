@@ -6,7 +6,7 @@
 
 ## 1. Правило: интерфейс = набор методов + контрактный тест
 
-В GDScript 4.4.1 нет интерфейсов и `@abstract` (появился в 4.5). Поэтому «интерфейс» в
+В GDScript нет интерфейсов; `@abstract` появился в 4.5, но общий базовый класс стратегий всё равно не заводим. Поэтому «интерфейс» в
 проекте — это:
 
 1. **Таблица контракта в этом файле**: группа (как найти), сигналы, методы, поля — с
@@ -30,14 +30,20 @@
 | Контракт / компонент | Узел, тип | Логика | Конфиг | Контрактный тест | Статус |
 |---|---|---|---|---|---|
 | Препятствие (утиный) | корень сцены препятствия: `LaserBeam` (`Node3D`) | `Obstacle`, `LaserTouch` | `LaserConfig` | `test_obstacle_contract.gd` | есть (T-16) |
-| Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules`, `Stamina` | `CarryConfig` | — (одна реализация) | есть |
-| Модель совместного несения A/B | стратегия в `PlayerCarry`/`Diamond` | `RigidCarry`, `BalanceCarry` | свои | `test_coop_carry_contract.gd` | шаг 3 плана, не DIA-5 |
+| Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules` (пара носильщиков), `Stamina` | `CarryConfig` | `test_carry_rules.gd` | есть; пара — **принято (H2 2026-11-27)** |
+| Движение персонажа | `PlayerMovement` (`Node`) у `Player` | `MovementRules` | `MovementConfig` | — (одна реализация); `test_movement_rules.gd`, `test_player_movement.gd` | есть (DIA-55) |
+| Вид от третьего лица | `PlayerCamera` (`Node`) у `Player` | `CameraRules` | `CameraConfig` | — (одна реализация); `test_camera_rules.gd`, `test_player_camera.gd` | есть (DIA-57) |
+| Модификатор движения (утиный) | компоненты `Player` в группе `movement_modifiers` (`PlayerCarry`; позже `CoopCarry`, эффекты) | `MovementModifiers` (композиция) | в конфиге модификатора | `test_movement_modifier_contract.gd` | есть (DIA-55) |
+| Модель совместного несения A/B | стратегия в `CoopCarry` (`Node`, ребёнок `Diamond`), узлы `Diamond`/`PlayerCarry` | `BalanceCarry` (DIA-50), `RigidCarry` (позже) | `CoopCarryConfig` (новый) | `test_coop_carry_contract.gd` | **принято (H2 2026-11-27)**; A — отдельной фичей |
 | Поза поимки | `CaughtFeedback` (`Node`) у `Player` | — | `CaughtFeedbackConfig` (новый, № 7) | — | есть, конфиг — DIA-10 |
 | **Прочность** | `DurabilityComponent` (`Node`) | `Durability` (+ стадии) | `DurabilityConfig` (новый) | `test_durability_contract.gd` (алмаз, учебный ящик) | новый, DIA-13 |
 | **Движение по пути** | `PathMover` (`Node`) | `PathMotion` | `PathMoverConfig` (новый) | — (одна реализация); логика — `test_path_motion.gd`, узел на луче — `test_moving_laser.gd` | новый, DIA-14 |
 | **Часы секции** | `SectionRoot` | `SectionClock` | — | `test_section_clock.gd` | новый, DIA-14 |
 | Имитация задержки | стратегии в `Network` | — | — | `test_latency_contract.gd` | новый, DIA-9 (`latency.md`) |
 | Звук объекта | `*Audio` (`Node`) | — | `*AudioConfig` | `test_*_audio.gd` | есть |
+| HUD | `Hud` (`Control`) | `HudFormatter`, `HudMessage` (правила текста) | `HudConfig` (новый) | — (вид); `test_hud_formatter.gd` | переделано в DIA-52 |
+| Статус переноса (событийный снимок) | владелец — `PlayerCarry` (`Node`); подписчики — `Hud`, звук | `CarryStatus` (снимок) | `CarryConfig` | `test_status_events.gd` | новый, DIA-56 |
+| **Действия персонажа** | `PlayerActions` (`Node`) у `Player` | `ActionState` (машина), `ActionSnapshot` (снимок) | `ActionConfig` (новый) | — (одна реализация); `test_action_state.gd`, `test_player_actions.gd` | новый, DIA-58 |
 
 ## 3. Прочность — `DurabilityComponent` (T-32, decision-03 B, 04 A)
 
@@ -163,5 +169,105 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 Всё, что подбирают на плейтесте, — в `.tres` (`ARCHITECTURE.md`, «Почему не…»):
 `CaughtFeedbackConfig` (`data/caught_feedback_config.tres`): `tilt_degrees: float = 28.0`,
 `blink_color: Color = Color(1, 0.9, 0.2)`, `blink_hz: float = 5.0` — значения как сейчас в
-константах `caught_feedback.gd`. Так же — `Hud.EVENT_SECONDS` и `LOW_STAMINA` при следующей
-правке HUD (`HudConfig`).
+константах `caught_feedback.gd`. Так же — `HudConfig` (`data/hud_config.tres`, DIA-52): `event_seconds`, `low_stamina_ratio`,
+цвета полоски. Форматирование текста — `HudFormatter`/`HudMessage`, вид — `Hud`.
+
+## 6. Движение персонажа (DIA-55)
+
+Движение — компонент `PlayerMovement` (`Node`, ребёнок `Player`), данные — `MovementConfig`
+(`data/movement_config.tres`), правила — `MovementRules` (`RefCounted`, без узлов/`Input`/физики).
+Компонент читает ввод, считает гравитацию, прыжок, скорость и поворот, единственный пишет
+`velocity` и вызывает `move_and_slide()`. `_physics_process` включён только у владельца
+персонажа (T-04), у остальных физика движения не обрабатывается. `Player` — точка сборки:
+делегирует `set_controls_locked()`/`is_controls_locked()`; вид и мышь — компонент `Camera`
+(§8), `Player` отдаёт его базис вида методом `view_basis()`.
+
+Модификаторы движения — утиный контракт (T-31): компонент `Player` в группе
+`movement_modifiers` обязан иметь `speed_multiplier() -> float`, `can_jump() -> bool`,
+`can_interact() -> bool`; `MovementModifiers` перемножает множители и складывает запреты
+логическим И. Сейчас поставщик один — `PlayerCarry` (0.55 и запрет прыжка/взаимодействия с
+алмазом); совместное несение (DIA-50) добавит `CoopCarry`, эффекты — свои компоненты, без
+правок в `Player` и `PlayerMovement`. Соответствие контракту проверяет
+`tests/integration/test_movement_modifier_contract.gd`, новую реализацию добавляют в его
+список.
+
+Блокировка управления на время тревоги секции (T-20) живёт в `PlayerMovement`: движение и
+прыжок не реагируют на ввод, гравитация и камера работают; `SectionRoot` по-прежнему зовёт
+`Player.set_controls_locked()`.
+## 7. Событийный трекинг состояния (DIA-56)
+
+Состояние, нужное нескольким потребителям, отдаётся типизированным снимком, а не чтением
+полей чужой реализации. Контракт источника статуса (утиный, T-31): сигнал
+`status_changed(status: CarryStatus)` и метод `status() -> CarryStatus` для начального
+снимка; снимок содержит `carrying`, `stamina_current`, `stamina_max`, `stamina_ratio`,
+`stamina_min_ratio`. Сейчас источник — `PlayerCarry`; HUD подписывается через
+`Hud.bind_status_source(source: Node)` и берёт данные из payload; так же сюда смогут
+подписаться звук, подсказки и телеметрия, не зная про `PlayerCarry`. Секция сообщает тайминг
+презентации событием `SectionRoot.reset_scheduled(delay: float)`, а не через чтение
+`SectionConfig` подписчиком; визуальные числа затемнения — в `HudConfig.fade_seconds`.
+Контракт проверяет `tests/integration/test_status_events.gd`.
+
+## 8. Вид от третьего лица (DIA-57)
+
+Вид — компонент `PlayerCamera` (`Node`, ребёнок `Player`, узел `Camera`), данные —
+`CameraConfig` (`data/camera_config.tres`), правила — `CameraRules` (`RefCounted`: пределы
+наклона, чувствительность, накопление и обёртка yaw). Компонент владеет поддеревом
+`Pivot → SpringArm3D → Camera3D` и мышью: при включении камера становится текущей и курсор
+захватывается, `_unhandled_input` читает `InputEventMouseMotion` и зовёт `look(relative)`.
+Публичный метод `look()` — граница для тестов и для эффектов: тряска, наклон, зум,
+смена плеча добавляются методами этого компонента и его конфигом, а не кодом в `player.gd`.
+
+`Player` про вид не знает: он не читает мышь, не хранит пределы наклона и не трогает
+`SpringArm3D`. Наружу он отдаёт только `view_basis()` для движения (компонент `Movement`
+считает направление относительно вида). Включается компонент сам по праву владения
+персонажем (T-04), у чужих персонажей вид выключен. Соглашения о наклоне и захвате курсора
+на время тревоги секции (T-20) не меняются: блокируется движение, а не вид.
+
+## 9. Уровень и секции (DIA-12)
+
+Тревогу, сброс и состояние уровня ведёт `LevelRoot` (`scripts/level/level_root.gd`, скрипт
+корня сцены уровня), правила — `LevelFlow` (`RefCounted`, `game-flow.md` §3), внутри него
+существующий `SectionReset`: правило «одно срабатывание — один сброс» (T-17) осталось в одном
+месте. Секция `SectionRoot` отвечает только за своё содержимое: находит препятствия по группе
+`obstacles`, сообщает о срабатывании в `LevelRoot.report_caught()` и по событию уровня
+взводит или снимает их (`set_obstacles_armed`). Подписчики (`Hud`, `CaughtFeedback`,
+`SectionAudio`) получают `alarm_started(cause, actor_id)`, `reset_scheduled(delay)` и
+`section_reset(section_id)` от уровня, а не от секции; подключившийся получает тревогу
+событием, а не только состоянием (T-34). Пересоздание `Content` (T-25) и чекпоинты (T-24) —
+следующие шаги DIA-12.
+
+## 10. Действия персонажа (DIA-58)
+
+Действие персонажа — локальная машина `ActionState` (`RefCounted`: какое действие идёт,
+сколько осталось, почему сорвалось) и компонент `PlayerActions` (`Node` у `Player`),
+который переводит ввод и состояние мира в её вызовы. Тайминг и отмена локальные: хост об
+отмене не узнаёт, а эффект по-прежнему применяют существующие `request_pick_up` /
+`request_put_down`, поэтому новых RPC нет (`docs/work/DIA-58-player-actions/plan.md`).
+Числа — `ActionConfig` (`data/action_config.tres`): сейчас «взять» 0 с, «положить» 0,45 с,
+отмена движением, прыжком, тревогой и потерей алмаза.
+
+Презентация действием не управляет: `PlayerAnimator` (поза-заглушка на `Body/Pose`) и
+`Hud` (подсказка «кладёшь…») читают один снимок `ActionSnapshot` по контракту T-31
+(сигнал `action_changed(snapshot)` и метод `snapshot()`), как `CarryStatus` в DIA-56.
+Настоящая анимация и звук добавляются подписчиками, без правок машины. Машина не знает про
+алмаз: идентификаторы действий и правила приходят из конфига, а «что значит действие» —
+в `PlayerCarry`; перевод всех действий на машину — DIA-59, прицел броска — DIA-60.
+
+## 11. Совместное несение (принято, H2 2026-11-27)
+
+Полное описание — `coop-carry.md`. Здесь — место в каталоге (в плане DIA-50 этот раздел
+шёл как §6, до разделов DIA-55…DIA-58):
+
+- **Модель несения A/B** — сменная стратегия (`BalanceCarry` сейчас; `RigidCarry` позже)
+  с контрактом из семи методов (`reset`, `update`, `request_level`, `lean`, `magnitude`,
+  `is_fallen`, `fall_direction`) и общим контрактным тестом
+  `tests/integration/test_coop_carry_contract.gd`. Реализация добавляется в список
+  (фабрику `_models(config)`) в начале этого теста — как сцены препятствий в T-16.
+- **Узел-адаптер** `CoopCarry` (`Node`, ребёнок `Diamond` в `diamond.tscn`): собирает вход
+  модели из персонажей, на хосте шагает модель, на клиенте сглаживает реплицированный
+  крен, испускает сигналы; `Diamond` их переиспускает (как `DurabilityComponent`, §3).
+- **Пара носильщиков** — расширение существующего `CarryRules` (второй носильщик,
+  подхват/выход/положить), без нового класса состояния.
+- **Крен** — непрерывное поле `Diamond.net_balance` в синхронизаторе алмаза; дискретное —
+  событиями от хоста. HUD-шкала подписана на сигналы `Diamond`; конфиг —
+  `CoopCarryConfig`.

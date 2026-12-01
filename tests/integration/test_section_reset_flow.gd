@@ -28,6 +28,7 @@ const DIAMOND_START := Vector3(-1.5, 0.25, 7.25)
 ## Место в стороне от луча и от точек появления.
 const ASIDE := Vector3(-6.0, 0.0, 3.0)
 
+var level: LevelRoot
 var section: SectionRoot
 var beam: LaserBeam
 var diamond: Diamond
@@ -51,7 +52,7 @@ func test_player_caught_resets_section() -> void:
 	await _enter_beam(own)
 	assert_int(section_signals.count("alarm_started")).is_equal(1)
 	assert_array(section_signals.args("alarm_started")).is_equal([SectionReset.Cause.PLAYER_CAUGHT, 1])
-	assert_bool(section.is_alarm()).is_true()
+	assert_bool(level.is_alarm()).is_true()
 	assert_bool(own.is_controls_locked()).override_failure_message("на паузе управление своим персонажем заблокировано (T-20)").is_true()
 	assert_bool(beam.is_armed()).override_failure_message("на паузе препятствия сняты с взвода").is_false()
 	assert_int(section_signals.count("section_reset")).override_failure_message("сброс — после паузы, а не сразу").is_equal(0)
@@ -108,7 +109,7 @@ func test_one_alarm_one_reset() -> void:
 	await _enter_beam(own)
 	diamond.global_position = _beam_middle()
 	await TestWorld.physics_frames(self, TOUCH_FRAMES)
-	section.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 2)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 2)
 	diamond.global_position = Vector3(0.0, diamond.config.kill_height - 1.0, 20.0)
 	await TestWorld.physics_frames(self, TOUCH_FRAMES)
 	assert_int(diamond_signals.count("destroyed")).override_failure_message("подготовка: алмаз разрушен во время паузы").is_equal(1)
@@ -133,7 +134,7 @@ func test_no_trip_right_after_reset() -> void:
 	assert_int(beam_signals.count("tripped")).is_equal(1)
 	assert_int(section_signals.count("section_reset")).is_equal(1)
 	assert_bool(beam.is_armed()).is_true()
-	assert_bool(section.is_alarm()).is_false()
+	assert_bool(level.is_alarm()).is_false()
 
 
 func test_reset_survives_partner_disconnect() -> void:
@@ -190,7 +191,7 @@ func test_obstacle_with_none_consequence_does_not_reset() -> void:
 	await _enter_beam(own)
 	assert_int(beam_signals.count("tripped")).override_failure_message("луч срабатывает").is_equal(1)
 	assert_int(section_signals.count("alarm_started")).override_failure_message("последствие NONE — без тревоги секции").is_equal(0)
-	assert_bool(section.is_alarm()).is_false()
+	assert_bool(level.is_alarm()).is_false()
 	assert_bool(own.is_controls_locked()).is_false()
 	await TestWorld.physics_frames(self, ceili(TEST_RESET_DELAY * 2.0 * Engine.physics_ticks_per_second))
 	assert_int(section_signals.count("section_reset")).is_equal(0)
@@ -244,48 +245,50 @@ func test_locked_player_ignores_move_and_jump() -> void:
 
 func test_full_state_alarm_puts_section_into_alarm_like_event() -> void:
 	await _build()
-	section._apply_full_state(true, SectionReset.Cause.PLAYER_CAUGHT, 2)
+	level._apply_full_state({"alarm": true, "cause": SectionReset.Cause.PLAYER_CAUGHT, "actor_id": 2, "index": 0})
 	# Те же наблюдаемые признаки, что после события тревоги (test_player_caught_resets_section).
-	assert_bool(section.is_alarm()).override_failure_message("подключившийся видит секцию в тревоге").is_true()
-	assert_int(section.rules.cause).override_failure_message("причина — как у хоста").is_equal(SectionReset.Cause.PLAYER_CAUGHT)
-	assert_int(section.rules.actor_id).override_failure_message("виновник — как у хоста").is_equal(2)
+	assert_bool(level.is_alarm()).override_failure_message("подключившийся видит секцию в тревоге").is_true()
+	assert_int(level.flow.cause()).override_failure_message("причина — как у хоста").is_equal(SectionReset.Cause.PLAYER_CAUGHT)
+	assert_int(level.flow.actor_id()).override_failure_message("виновник — как у хоста").is_equal(2)
 	assert_bool(beam.is_armed()).override_failure_message("на паузе препятствия сняты с взвода").is_false()
+	assert_int(section_signals.count("alarm_started")) \
+		.override_failure_message("подключившийся видит тревогу событием, а не только состоянием (T-34)").is_equal(1)
 
 	await _enter_beam(own)
 	assert_int(beam_signals.count("tripped")).override_failure_message("во время переданной тревоги луч не срабатывает").is_equal(0)
-	section.report_caught(SectionReset.Cause.DIAMOND_DESTROYED, 0)
-	assert_int(section_signals.count("alarm_started")).override_failure_message("во время переданной тревоги новые причины отбрасываются (К12)").is_equal(0)
-	assert_int(section.rules.cause).override_failure_message("причина не перезаписана").is_equal(SectionReset.Cause.PLAYER_CAUGHT)
+	level.report_caught(SectionReset.Cause.DIAMOND_DESTROYED, 0)
+	assert_int(section_signals.count("alarm_started")).override_failure_message("во время переданной тревоги новые причины отбрасываются (К12)").is_equal(1)
+	assert_int(level.flow.cause()).override_failure_message("причина не перезаписана").is_equal(SectionReset.Cause.PLAYER_CAUGHT)
 
 	await TestWorld.physics_frames(self, ceili(TEST_RESET_DELAY * 2.0 * Engine.physics_ticks_per_second))
 	assert_int(section_signals.count("section_reset")).override_failure_message("сброс подключившемуся присылает хост; сам он паузу не отсчитывает").is_equal(0)
-	assert_bool(section.is_alarm()).is_true()
+	assert_bool(level.is_alarm()).is_true()
 
-	section._apply_section_reset()
+	level._apply_section_reset(level.current_index())
 	assert_int(section_signals.count("section_reset")).is_equal(1)
 	assert_array(section_signals.args("section_reset")).is_equal([SECTION_ID])
-	assert_bool(section.is_alarm()).override_failure_message("после сброса от хоста секция снова ACTIVE").is_false()
+	assert_bool(level.is_alarm()).override_failure_message("после сброса от хоста секция снова ACTIVE").is_false()
 	assert_bool(beam.is_armed()).override_failure_message("после сброса от хоста луч взведён").is_true()
 
 	await TestWorld.physics_frames(self, TOUCH_FRAMES)  # сброс унёс персонажа из луча — пусть зона это увидит
 	await _enter_beam(own)
-	assert_int(section_signals.count("alarm_started")).override_failure_message("после сброса секция снова ловит").is_equal(1)
+	assert_int(section_signals.count("alarm_started")).override_failure_message("после сброса секция снова ловит").is_equal(2)
 	assert_array(section_signals.args("alarm_started")).is_equal([SectionReset.Cause.PLAYER_CAUGHT, 1])
 
 
 func test_full_state_keeps_diamond_cause_and_no_actor() -> void:
 	await _build()
-	section._apply_full_state(true, SectionReset.Cause.DIAMOND_DESTROYED, 0)
-	assert_bool(section.is_alarm()).is_true()
-	assert_int(section.rules.cause).is_equal(SectionReset.Cause.DIAMOND_DESTROYED)
-	assert_int(section.rules.actor_id).is_equal(0)
+	level._apply_full_state({"alarm": true, "cause": SectionReset.Cause.DIAMOND_DESTROYED, "actor_id": 0, "index": 0})
+	assert_bool(level.is_alarm()).is_true()
+	assert_int(level.flow.cause()).is_equal(SectionReset.Cause.DIAMOND_DESTROYED)
+	assert_int(level.flow.actor_id()).is_equal(0)
 	assert_bool(beam.is_armed()).is_false()
 
 
 func test_full_state_without_alarm_changes_nothing() -> void:
 	await _build()
-	section._apply_full_state(false, SectionReset.Cause.PLAYER_CAUGHT, 0)
-	assert_bool(section.is_alarm()).override_failure_message("без тревоги у хоста секция остаётся ACTIVE").is_false()
+	level._apply_full_state({"alarm": false, "cause": SectionReset.Cause.PLAYER_CAUGHT, "actor_id": 0, "index": 0})
+	assert_bool(level.is_alarm()).override_failure_message("без тревоги у хоста секция остаётся ACTIVE").is_false()
 	assert_bool(beam.is_armed()).is_true()
 	assert_int(section_signals.count("alarm_started")).is_equal(0)
 	assert_int(section_signals.count("section_reset")).is_equal(0)
@@ -300,7 +303,7 @@ func test_caught_pose_tilts_pose_not_replicated_body() -> void:
 	var own_pose := own.pose.rotation
 	var own_body := own.body.rotation
 	var foreign_pose := foreign.pose.rotation
-	section.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
 	assert_int(section_signals.count("alarm_started")).override_failure_message("подготовка: тревога началась").is_equal(1)
 	assert_bool(own.pose.rotation.is_equal_approx(own_pose)).override_failure_message("у задевшего наклонена поза (Body/Pose)").is_false()
 	assert_vector(own.body.rotation).override_failure_message("Body:rotation (реплицируется синхронизатором) не трогается позой поимки") \
@@ -318,7 +321,7 @@ func test_caught_pose_of_foreign_culprit_shown_here() -> void:
 	await _build()
 	var foreign_pose := foreign.pose.rotation
 	var foreign_body := foreign.body.rotation
-	section.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 2)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 2)
 	assert_bool(foreign.pose.rotation.is_equal_approx(foreign_pose)) \
 		.override_failure_message("позу чужого задевшего эта машина показывает сама, по событию").is_false()
 	assert_vector(foreign.body.rotation).override_failure_message("Body:rotation чужого персонажа не трогается") \
@@ -346,7 +349,7 @@ func _build(reset_delay: float = TEST_RESET_DELAY,
 	add_child(auto_free(TestWorld.make_floor(60.0)))
 	var spawns: Node3D = auto_free(Node3D.new())
 	spawns.name = "SpawnPoints"
-	for point in [HOST_SPAWN, CLIENT_SPAWN]:
+	for point: Vector3 in [HOST_SPAWN, CLIENT_SPAWN]:
 		var marker := Marker3D.new()
 		marker.position = point
 		marker.add_to_group("spawn_points")
@@ -360,35 +363,39 @@ func _build(reset_delay: float = TEST_RESET_DELAY,
 	laser_config.reacts_to_diamond = true
 	laser_config.consequence = consequence
 
-	section = auto_free(SectionRoot.new())
+	level = auto_free(LevelRoot.new()) as LevelRoot
+	level.name = "Level"
+	level.config = section_config
+
+	section = SectionRoot.new()
 	section.name = "Section"
 	section.section_id = SECTION_ID
-	section.config = section_config
 	var obstacles := Node3D.new()
 	obstacles.name = "Obstacles"
 	section.add_child(obstacles)
 	beam = LASER_SCENE.instantiate()
 	beam.config = laser_config
 	obstacles.add_child(beam)
-	add_child(section)
+	level.add_child(section)
+	add_child(level)
 
 	diamond = auto_free(DIAMOND_SCENE.instantiate())
 	diamond.position = DIAMOND_START
 	add_child(diamond)
 	_diamond_start = diamond.global_position
-	section.bind_diamond(diamond)
+	level.bind_diamond(diamond)
 
 	own = _spawn_player(1, HOST_SPAWN)
 	foreign = _spawn_player(2, CLIENT_SPAWN)
 	for player: Player in [own, foreign]:
 		player.carry.bind_diamond(diamond)
-		player.caught_feedback.bind_section(section)
+		player.caught_feedback.bind_level(level)
 
-	section_signals = SignalLog.watch(section)
+	section_signals = SignalLog.watch(level)
 	beam_signals = SignalLog.watch(beam)
 	diamond_signals = SignalLog.watch(diamond)
 	_snapshot = {}
-	section.section_reset.connect(_take_snapshot)
+	level.section_reset.connect(_take_snapshot)
 	await TestWorld.physics_frames(self, 10)
 
 
@@ -402,7 +409,7 @@ func _take_snapshot(_section_id: String) -> void:
 		"carrier_id": diamond.carrier_id,
 		"beam_armed": beam.is_armed(),
 		"beam_tripped": beam.is_tripped(),
-		"alarm": section.is_alarm(),
+		"alarm": level.is_alarm(),
 	}
 
 
@@ -423,7 +430,7 @@ func _assert_section_restored() -> void:
 	assert_bool(_snapshot.beam_armed).override_failure_message("луч снова взведён").is_true()
 	assert_bool(_snapshot.beam_tripped).override_failure_message("луч в исходном состоянии").is_false()
 	assert_bool(_snapshot.alarm).override_failure_message("тревога закончилась").is_false()
-	assert_bool(section.is_alarm()).is_false()
+	assert_bool(level.is_alarm()).is_false()
 
 
 # --- Помощники -----------------------------------------------------------------

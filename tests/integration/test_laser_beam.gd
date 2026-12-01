@@ -207,6 +207,7 @@ func test_disarmed_ignores_touches() -> void:
 
 func test_host_report_from_own_player_trips_with_sender_as_actor() -> void:
 	await _add_beam()
+	_place_own_near_beam()
 	beam.request_report_player_touch(_beam_middle())
 	assert_int(beam_signals.count("tripped")).override_failure_message("отчёт владельца существующего персонажа засчитывается").is_equal(1)
 	var args := beam_signals.args("tripped")
@@ -228,6 +229,7 @@ func test_host_report_from_peer_without_player_ignored() -> void:
 
 func test_host_report_point_clamped_to_beam() -> void:
 	await _add_beam(true, Vector3(2.0, 0.0, -1.0), 3.5)
+	_place_own_near_beam()
 	var segment := beam.get_beam_segment()
 	var axis := (segment[1] - segment[0]).normalized()
 	var middle := _beam_middle()
@@ -248,6 +250,7 @@ func test_host_report_point_clamped_to_beam() -> void:
 
 func test_host_report_ignored_when_disarmed() -> void:
 	await _add_beam()
+	_place_own_near_beam()
 	beam.set_armed(false)
 	beam.request_report_player_touch(_beam_middle())
 	assert_int(beam_signals.count("tripped")).override_failure_message("снятый с взвода луч не принимает отчёт (touch.counts)").is_equal(0)
@@ -256,9 +259,19 @@ func test_host_report_ignored_when_disarmed() -> void:
 
 func test_host_report_ignored_after_trip() -> void:
 	await _add_beam()
+	_place_own_near_beam()
 	beam.request_report_player_touch(_beam_middle())
 	beam.request_report_player_touch(_beam_middle())
 	assert_int(beam_signals.count("tripped")).override_failure_message("второй отчёт до взвода не засчитывается (К12)").is_equal(1)
+
+
+func test_host_report_from_far_player_ignored() -> void:
+	await _add_beam()
+	# own остаётся у OWN_AWAY — далеко от луча.
+	beam.request_report_player_touch(_beam_middle())
+	assert_int(beam_signals.count("tripped")) \
+		.override_failure_message("отчёт персонажа далеко от луча не засчитывается (замечание №8)").is_equal(0)
+	assert_bool(beam.is_armed()).is_true()
 
 
 # --- Помощники -----------------------------------------------------------------
@@ -280,6 +293,13 @@ func _add_beam(reacts_to_diamond: bool = true, at: Vector3 = Vector3.ZERO, lengt
 func _beam_middle() -> Vector3:
 	var segment := beam.get_beam_segment()
 	return (segment[0] + segment[1]) / 2.0
+
+
+## Персонаж «1» — рядом с лучом, но не в зоне касания: 1 м в сторону, на полу.
+## Расстояние до луча в допуске (length/2 + report_tolerance), касания нет (зона тонкая).
+func _place_own_near_beam() -> void:
+	var middle := _beam_middle()
+	own.global_position = Vector3(middle.x, 0.0, middle.z + 1.0)
 
 
 ## Персонаж встаёт на пол посередине луча.

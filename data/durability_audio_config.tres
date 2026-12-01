@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DurabilityAudioConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/durability/durability_audio_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+damaged_volume_db = 0.0
+destroyed_volume_db = 0.0
+max_distance = 30.0
+pitch_by_stage = PackedFloat32Array(1, 1, 0.7)

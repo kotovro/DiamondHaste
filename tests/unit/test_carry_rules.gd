@@ -117,3 +117,81 @@ func test_reset_returns_to_resting() -> void:
 	rules.reset()
 	assert_int(rules.state).is_equal(CarryRules.State.RESTING)
 	assert_int(rules.thrower_id).is_equal(CarryRules.NOBODY)
+
+# --- Совместное несение (DIA-50) ------------------------------------------------
+
+func test_join_carry_makes_pair() -> void:
+	rules.pick_up(HOST, 1.0)
+	assert_bool(rules.join_carry(GUEST, 1.0)).override_failure_message("второй подхватывает").is_true()
+	assert_bool(rules.is_coop()).is_true()
+	assert_bool(rules.is_carried_by(GUEST)).is_true()
+	assert_int(rules.other_carrier(HOST)).is_equal(GUEST)
+	assert_int(rules.other_carrier(GUEST)).is_equal(HOST)
+
+
+func test_join_carry_rejections() -> void:
+	rules.pick_up(HOST, 1.0)
+	assert_bool(rules.join_carry(GUEST, 99.0)).override_failure_message("далеко").is_false()
+	assert_bool(rules.join_carry(HOST, 1.0)).override_failure_message("уже носильщик").is_false()
+	rules.join_carry(GUEST, 1.0)
+	assert_bool(rules.join_carry(HOST, 1.0)).override_failure_message("пара уже есть").is_false()
+	rules.reset()
+	assert_bool(rules.join_carry(GUEST, 1.0)).override_failure_message("лежит — подхватывать нечего").is_false()
+
+
+func test_no_throw_or_pass_in_pair() -> void:
+	rules.pick_up(HOST, 1.0)
+	rules.join_carry(GUEST, 1.0)
+	assert_bool(rules.throw(HOST)).override_failure_message("вдвоём не бросают").is_false()
+	assert_bool(rules.pass_to(HOST, GUEST, 1.0)).override_failure_message("вдвоём не передают").is_false()
+	assert_bool(rules.is_coop()).is_true()
+
+
+func test_put_down_by_second_drops_for_both() -> void:
+	rules.pick_up(HOST, 1.0)
+	rules.join_carry(GUEST, 1.0)
+	assert_bool(rules.put_down(GUEST)).is_true()
+	assert_int(rules.state).is_equal(CarryRules.State.RESTING)
+	assert_int(rules.second_carrier_id).override_failure_message("пара снята целиком").is_equal(CarryRules.NOBODY)
+
+
+func test_leave_coop_keeps_other_carrying_solo() -> void:
+	rules.pick_up(HOST, 1.0)
+	rules.join_carry(GUEST, 1.0)
+	assert_bool(rules.leave_coop(HOST)).is_true()
+	assert_bool(rules.is_coop()).is_false()
+	assert_int(rules.carrier_id).override_failure_message("второй продолжает нести один").is_equal(GUEST)
+	assert_bool(rules.is_carried_by(GUEST)).is_true()
+
+
+func test_leave_coop_by_second_keeps_main() -> void:
+	rules.pick_up(HOST, 1.0)
+	rules.join_carry(GUEST, 1.0)
+	assert_bool(rules.leave_coop(GUEST)).is_true()
+	assert_bool(rules.is_coop()).is_false()
+	assert_int(rules.carrier_id).is_equal(HOST)
+
+
+func test_disconnect_in_pair_drops_for_both() -> void:
+	rules.pick_up(HOST, 1.0)
+	rules.join_carry(GUEST, 1.0)
+	rules.release_peer(GUEST)
+	assert_int(rules.state).override_failure_message("отключение — оба отпускают (К11)").is_equal(CarryRules.State.RESTING)
+	assert_int(rules.second_carrier_id).is_equal(CarryRules.NOBODY)
+
+
+func test_reset_clears_pair() -> void:
+	rules.pick_up(HOST, 1.0)
+	rules.join_carry(GUEST, 1.0)
+	rules.reset()
+	assert_bool(rules.is_coop()).is_false()
+	assert_int(rules.second_carrier_id).is_equal(CarryRules.NOBODY)
+
+
+func test_pick_up_after_pair_is_solo() -> void:
+	rules.pick_up(HOST, 1.0)
+	rules.join_carry(GUEST, 1.0)
+	rules.put_down(HOST)
+	assert_bool(rules.pick_up(GUEST, 1.0)).is_true()
+	assert_bool(rules.is_coop()).is_false()
+	assert_int(rules.carrier_id).is_equal(GUEST)

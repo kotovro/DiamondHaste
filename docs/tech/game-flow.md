@@ -1,9 +1,9 @@
-# Состояния игры: сессия, уровень, секция — техзадание
+﻿# Состояния игры: сессия, уровень, секция — техзадание
 
 Статус: принято (H2 2026-11-21, DIA-5). Журнал: T-22…T-28, T-34 в `00-index.md`.
 Карточка: `docs/work/DIA-5-architecture-pillars/card.md` (decision-01 A, 05 A, 07, 08 A, 09 A).
 Правила кода — `ARCHITECTURE.md`; препятствия и касание — `obstacles.md`; сохранения —
-`saves.md`.
+`saves.md`. Изменение DIA-50 — в §3 «Чекпоинт», принято на H2 2026-11-27.
 
 ## 1. Три машины состояний и где они живут
 
@@ -158,6 +158,13 @@ MAIN_MENU ◄─ back ────┤                      │ back             
 - на машине носильщика: `Zone.body_entered(свой Player)` при `diamond.carrier_id == свой id`
   или `Diamond.carrier_changed` на свой id, когда своё тело уже в зоне
   (`Zone.overlaps_body`) → `LevelRoot.request_report_checkpoint.rpc_id(1, index)`;
+- **Несение вдвоём (принято, H2 2026-11-27).** Носильщиков двое, поэтому «я носильщик» —
+  `Diamond.is_carried_by(свой id)` (а не `carrier_id == свой id`), а реакция на смену
+  состава пары — сигнал `Diamond.carriers_changed` (подхват, когда тело уже в зоне).
+  Зона по-прежнему ловит тело носильщика; засчитывается тело **любого** из двух. Оба
+  носильщика могут отправить отчёт почти одновременно — хост проверяет каждого как
+  носильщика, а второй отчёт отбрасывает `LevelFlow.can_reach` (один чекпоинт — один раз).
+  Остальное (прочность, событие, знак) не меняется. Подробно — `coop-carry.md` §6;
 - хост проверяет: отправитель — носильщик (`CarryRules.is_carried_by`), `LevelFlow.can_reach(index)`,
   синхронизированная позиция отправителя ближе `zone_radius + report_tolerance` к центру
   зоны. Брошенный алмаз не засчитывает: в полёте носильщика нет (К14).
@@ -209,7 +216,7 @@ MAIN_MENU ◄─ back ────┤                      │ back             
 
 ## 5. Подключение, отключение, конец сессии (decision-05 A, 09 A)
 
-- **Вход** (T-27): `Network` ставит `SceneMultiplayer.auth_callback` (API 4.4.1:
+- **Вход** (T-27): `Network` ставит `SceneMultiplayer.auth_callback` (API 4.5:
   `auth_callback`, `send_auth`, `complete_auth`, `peer_authenticating`,
   `peer_authentication_failed`). Клиент шлёт JSON `{"protocol": Network.PROTOCOL_VERSION}`,
   хост отвечает `{"ok": bool, "refusal": int}` по логике `JoinRules.check(protocol: int,
@@ -223,7 +230,7 @@ MAIN_MENU ◄─ back ────┤                      │ back             
   `{"ok": false, "refusal": r}` → `last_end_reason = REFUSED_*` → `Network.close()` →
   `connect_failed(reason)`. Если клиент молчит (старая сборка, завис), хост отпускает пира по
   `SceneMultiplayer.auth_timeout` — ставим явно `AUTH_TIMEOUT = 3.0` с (значение по
-  умолчанию в 4.4.1); у хоста при этом `peer_authentication_failed(id)`, убирать нечего:
+  умолчанию в 4.5); у хоста при этом `peer_authentication_failed(id)`, убирать нечего:
   пир не стал подключённым. Клиент, не получивший ответа за свой `auth_timeout`, — тоже
   `peer_authentication_failed` → `connect_failed(CONNECT_FAILED)`. Проверка —
   `test_session_flow_net`: третий получает `REFUSED_FULL` (не `CONNECT_FAILED`), у двоих нет

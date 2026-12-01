@@ -20,18 +20,25 @@ func test_has_two_spawn_points() -> void:
 	assert_int(get_tree().get_nodes_in_group("spawn_points").size()).is_equal(2)
 
 
-## Вся тестовая сцена — одна секция с нулевым чекпоинтом (decision-04 A, T-18).
-func test_has_one_section_with_obstacle() -> void:
+## Уровень из трёх секций по числу чекпоинтов (DIA-30): старт, ступени, хранилище.
+func test_has_three_sections_with_obstacle_and_checkpoints() -> void:
 	add_child(auto_free(LEVEL_SCENE.instantiate()))
 	var sections := get_tree().get_nodes_in_group("sections")
-	assert_int(sections.size()).override_failure_message("в уровне ровно одна секция").is_equal(1)
-	if sections.size() != 1:
+	assert_int(sections.size()).override_failure_message("в уровне три секции").is_equal(3)
+	var checkpoints := get_tree().get_nodes_in_group("checkpoints")
+	assert_int(checkpoints.size()).override_failure_message("у каждой секции свой чекпоинт").is_equal(3)
+	if sections.size() < 1:
 		return
 	# Классы секции и луча — по имени, без ссылки на тип: файл разбирается и до их появления.
 	var section: Node = sections[0]
 	assert_str(_class_name_of(section)).override_failure_message("узел группы sections — SectionRoot").is_equal("SectionRoot")
 	assert_str(str(section.get("section_id"))).override_failure_message("у секции стабильный section_id").is_not_empty()
 	assert_int(_obstacles_in(section).size()).override_failure_message("в секции есть хотя бы одно препятствие").is_greater(0)
+	var ids: Array[String] = []
+	for node: Node in sections:
+		ids.append(str(node.get("section_id")))
+	assert_array(ids).override_failure_message("ID секций в порядке прохождения") \
+		.is_equal(["test_level", "steps", "vault"])
 
 
 ## Сразу после сброса луч не срабатывает сам: точки появления и алмаз на постаменте

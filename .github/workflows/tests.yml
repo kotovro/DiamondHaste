@@ -32,8 +32,8 @@ jobs:
 
       - uses: godot-gdunit-labs/gdUnit4-action@v1
         with:
-          godot-version: "4.4.1"
-          version: installed      # use addons/gdUnit4 from the repository (v5.1.1)
+          godot-version: "4.7.2"
+          version: installed      # use addons/gdUnit4 from the repository (v6.2.3)
           paths: res://tests
           arguments: "-c"         # do not stop at the first failure
           timeout: 10
