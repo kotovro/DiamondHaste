@@ -92,6 +92,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
 operation = 2
 size = Vector3(2.2, 2.6, 10.2)
 
+[node name="SlotWest" type="CSGBox3D" parent="Geometry/Tunnel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1, -1.35, 2.5)
+operation = 2
+size = Vector3(0.2, 0.2, 3.4)
+
+[node name="SlotEast" type="CSGBox3D" parent="Geometry/Tunnel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, -1.35, 2.5)
+operation = 2
+size = Vector3(0.2, 0.2, 3.4)
+
 [node name="PartitionWest" type="CSGBox3D" parent="Geometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 2, -10.5)
 use_collision = true
@@ -173,7 +183,13 @@ section_id = "test_level"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -6)
 
 [node name="MovingLaser" parent="Section/Obstacles" instance=ExtResource("17_moving_laser")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -2)
+
+[node name="PathMover" parent="Section/Obstacles/MovingLaser" index="1"]
+travel = Vector3(0, 0, -3)
+
+[node name="Rails" parent="Section/Obstacles/MovingLaser" index="2"]
+visible = false
 
 [node name="SectionAudio" type="Node" parent="Section"]
 script = ExtResource("5_section_audio")
