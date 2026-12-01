@@ -51,6 +51,33 @@ func test_modifiers_are_collected_from_components() -> void:
 	assert_array(player.motion.modifier_nodes()).contains([player.carry])
 
 
+## DIA-66: пока регдолл падает отдельно, корень персонажа стоит — иначе без коллизии
+## гравитация утащила бы его под пол вместе с камерой.
+func test_disabled_body_does_not_fall() -> void:
+	add_child(auto_free(TestWorld.make_floor(20.0)))
+	var player := _spawn_player(1)
+	player.global_position = Vector3(0.0, 3.0, 0.0)
+	player.motion.set_body_enabled(false)
+	await TestWorld.physics_frames(self, 5)
+	assert_float(player.global_position.y).override_failure_message(
+		"корень стоит, пока кости падают отдельно").is_equal(3.0)
+	assert_float(player.velocity.length()).override_failure_message(
+		"скорость корня нулевая").is_equal(0.0)
+
+
+func test_body_enabled_again_falls() -> void:
+	add_child(auto_free(TestWorld.make_floor(20.0)))
+	var player := _spawn_player(1)
+	player.global_position = Vector3(0.0, 3.0, 0.0)
+	player.motion.set_body_enabled(false)
+	await TestWorld.physics_frames(self, 3)
+	assert_bool(player.motion.is_body_enabled()).is_false()
+	player.motion.set_body_enabled(true)
+	await TestWorld.physics_frames(self, 5)
+	assert_float(player.global_position.y).override_failure_message(
+		"после сброса физика снова работает").is_less(3.0)
+
+
 func _spawn_player(id: int) -> Player:
 	var player := auto_free(PLAYER_SCENE.instantiate()) as Player
 	player.name = str(id)

@@ -47,6 +47,8 @@ func _on_alarm_started(cause: int, actor_id: int) -> void:
 		return
 	if _shape == null:
 		_shape = player.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	# Без коллизии гравитация утащила бы корень под пол вместе с камерой (DIA-66).
+	player.motion.set_body_enabled(false)
 	if _shape != null:
 		_shape.disabled = true
 	_ragdoll.go_limp(player.velocity)
@@ -57,6 +59,7 @@ func _on_section_reset(_section_id: String) -> void:
 		_ragdoll.get_up(0.3)
 	if _shape != null:
 		_shape.disabled = false
+	player.motion.set_body_enabled(true)
 
 
 func _find_skeleton(node: Node) -> Skeleton3D:
