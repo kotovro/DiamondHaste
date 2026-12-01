@@ -1,4 +1,4 @@
-﻿# Состояния игры: сессия, уровень, секция — техзадание
+# Состояния игры: сессия, уровень, секция — техзадание
 
 Статус: принято (H2 2026-11-21, DIA-5). Журнал: T-22…T-28, T-34 в `00-index.md`.
 Карточка: `docs/work/DIA-5-architecture-pillars/card.md` (decision-01 A, 05 A, 07, 08 A, 09 A).
@@ -31,7 +31,9 @@
 секций идут от полного состояния, подвижный луч едет — к `session_started` клиент уже видит
 тот же мир, что хост, без рывка. Своего персонажа у него ещё нет (спавн после выбора), ввод
 в мир не идёт — экран выбора модальный, звук мира приглушён (допущение А3). Выключается
-уровень только перезагрузкой `Main` (возврат в меню). Проверка — `test_session_flow_net`:
+уровень только перезагрузкой `Main` (возврат в меню). На экране итога (`RESULT`) мир
+остаётся включённым: камера свободна, движение и действия персонажа заблокированы
+(`LevelRoot.set_local_controls_locked`, DIA-68). Проверка — `test_session_flow_net`:
 после `joined` уровень у клиента включён, `LevelRoot.full_state_applied` пришёл до
 `session_started`.
 
@@ -56,7 +58,7 @@ MAIN_MENU ◄─ back ────┤                      │ back             
 | `HELP` | справка о сохранениях (decision-06 A) | `back` → `MAIN_MENU` |
 | `SLOT_SELECT` | слот: «продолжить» / «начать заново» (с подтверждением) | `slot_chosen(start_id)` → `STARTING`; `back` → `MAIN_MENU` |
 | `STARTING` | короткий переход | `hosted` → `IN_GAME`; `host_failed(err)` → `SLOT_SELECT` с сообщением |
-| `CONNECTING` | признак ожидания | `joined` → `START_WAIT`; `connect_failed(reason)` → `CONNECTING` (сообщение, ввод доступен); `back` → `MAIN_MENU` |
+| `CONNECTING` | признак ожидания | `joined` → `START_WAIT`; `connect_failed(reason)` → `MAIN_MENU` с сообщением (DIA-68) |
 | `START_WAIT` | экран выбора чекпоинта, только просмотр (7.1 A) | `session_started(start_id)` → `IN_GAME`; `quit_to_menu`, `host_ended`, `connection_lost` → `MAIN_MENU` |
 | `IN_GAME` | игра; игровое меню — оверлей, не состояние | `finale` → `RESULT`; `quit_to_menu`, `host_ended`, `connection_lost` → `MAIN_MENU` |
 | `RESULT` | «ограбление удалось», без цифр (decision-01 A) | `menu_pressed` → `MAIN_MENU`; `host_ended`/`connection_lost` **игнорируются** (карточка: экран итога не меняется) |
@@ -236,6 +238,9 @@ MAIN_MENU ◄─ back ────┤                      │ back             
   `test_session_flow_net`: третий получает `REFUSED_FULL` (не `CONNECT_FAILED`), у двоих нет
   `peer_connected`/`peer_disconnected` от него, после закрытия клиента список
   `get_authenticating_peers()` у хоста пуст.
+- **Финал (DIA-68):** хост вызывает `Network.close_join()` — `session_open = false`; новые
+  пиры получают `REFUSED_FINISHED`, уже подключённые остаются до выхода. Экран итога и
+  экран выбора старта не показываются одновременно.
 - **Ушёл второй игрок:** хост: `peer_left` → `Diamond._on_peer_disconnected` кладёт алмаз
   (есть), персонаж удаляется (есть), `Session.partner = NONE`, уведомление. Таймер тревоги на
   хосте — сброс ровно один (К10, уже покрыто F-001).

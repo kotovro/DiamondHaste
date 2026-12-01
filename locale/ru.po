@@ -125,7 +125,7 @@ msgid "ui.join.refused_version"
 msgstr "Версия игры не совпадает с версией хоста"
 
 msgid "ui.join.refused_finished"
-msgstr "Хост уже закончил игру"
+msgstr "Хост уже закончил игру — пусть начнёт новую"
 
 msgid "ui.menu.help"
 msgstr "Справка"

@@ -13,6 +13,7 @@ signal session_ended(reason: int)
 
 var hosting := false
 var online := false
+var session_open := true
 var host_error: Error = OK
 var join_error: Error = OK
 var end_session_called := false
@@ -53,6 +54,11 @@ func end_session() -> void:
 func close() -> void:
 	closed = true
 	online = false
+
+
+## Хост закрыл вход на финале (DIA-68).
+func close_join() -> void:
+	session_open = false
 
 
 ## Сымитировать успешное подключение клиента (сигнал joined приходит позже, не в join()).

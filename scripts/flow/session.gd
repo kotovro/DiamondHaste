@@ -71,6 +71,8 @@ func bind_network(node: Node) -> void:
 
 func bind_level(node: Node) -> void:
 	level = node
+	if level != null and level.has_signal(&"finale_reached"):
+		level.connect(&"finale_reached", _on_level_finale)
 	_apply_level_state()
 
 
@@ -204,6 +206,8 @@ func _on_joined() -> void:
 
 func _on_connection_failed() -> void:
 	flow.handle(SessionFlow.Event.CONNECT_FAILED, "connection_failed")
+	# Меню снова видно: в нём и показываем причину (DIA-68).
+	_notice(&"ui.menu.error.connection_failed")
 	if menu != null and menu.has_method("set_busy"):
 		menu.set_busy(false)
 	_apply_screens()
@@ -232,6 +236,21 @@ func _on_peer_left(id: int) -> void:
 	partner_changed.emit(partner)
 	player_remove_requested.emit(id)
 	_apply_screens()
+
+
+## Финал уровня (T-24, DIA-11): экран итога, мир остаётся живым — камера свободна,
+## движение и действия заблокированы (DIA-68). Сигнал приходит на обеих машинах:
+## `LevelRoot._apply_checkpoint_reached` — call_local.
+func _on_level_finale() -> void:
+	if not flow.handle(SessionFlow.Event.FINALE):
+		return
+	if level != null and level.has_method("set_local_controls_locked"):
+		level.set_local_controls_locked(true)
+	# Игра закончена: новых игроков не пускаем (REFUSED_FINISHED), иначе поверх итога
+	# открылся бы экран выбора чекпоинта (DIA-68).
+	if is_host() and network != null and network.has_method("close_join"):
+		network.close_join()
+	_after_transition()
 
 
 ## Второй игрок просит вход и присылает свой прогресс. Хост показывает экран выбора старта
@@ -334,8 +353,16 @@ func _apply_session_started(start_id: String) -> void:
 
 
 func _on_menu_pressed() -> void:
-	if flow.handle(SessionFlow.Event.MENU_PRESSED):
-		_after_transition()
+	if not flow.handle(SessionFlow.Event.MENU_PRESSED):
+		return
+	# Итог — конец сессии: закрываем сеть и перезагружаем сцену, как при выходе в меню.
+	var online: bool = network != null and bool(network.is_online())
+	if online and is_host():
+		network.end_session()
+	elif online:
+		network.close()
+	_after_transition()
+	return_to_menu_requested.emit()
 
 
 func _handle_end(event: SessionFlow.Event) -> void:

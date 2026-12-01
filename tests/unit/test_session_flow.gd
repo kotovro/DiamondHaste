@@ -47,10 +47,11 @@ func test_host_failure_returns_to_slot_select() -> void:
 	assert_str(flow.payload).is_equal("порт занят")
 
 
-func test_connect_failure_stays_in_connecting_with_message() -> void:
+func test_connect_failure_returns_to_menu_with_message() -> void:
 	flow.handle(SessionFlow.Event.JOIN_PRESSED)
 	assert_bool(flow.handle(SessionFlow.Event.CONNECT_FAILED, "нет связи")).is_true()
-	assert_int(flow.state).is_equal(SessionFlow.State.CONNECTING)
+	assert_int(flow.state).override_failure_message("ошибка подключения видна в меню") \
+		.is_equal(SessionFlow.State.MAIN_MENU)
 	assert_str(flow.payload).is_equal("нет связи")
 
 
@@ -111,13 +112,16 @@ func test_quit_confirm_only_for_host_with_partner_in_game() -> void:
 	assert_bool(flow.needs_quit_confirm(true, true)).is_false()
 
 
-func test_level_enabled_only_in_game_and_start_wait() -> void:
+func test_level_enabled_in_game_start_wait_and_result() -> void:
 	assert_bool(flow.is_level_enabled()).is_false()
 	flow.state = SessionFlow.State.START_WAIT
 	assert_bool(flow.is_level_enabled()).is_true()
 	flow.state = SessionFlow.State.IN_GAME
 	assert_bool(flow.is_level_enabled()).is_true()
 	flow.state = SessionFlow.State.RESULT
+	assert_bool(flow.is_level_enabled()).override_failure_message(
+		"на итоге мир жив: камера свободна, управление заблокировано").is_true()
+	flow.state = SessionFlow.State.MAIN_MENU
 	assert_bool(flow.is_level_enabled()).is_false()
 
 

@@ -104,6 +104,12 @@ func join(address: String, port: int = DEFAULT_PORT,
 	return OK
 
 
+## Хост на финале закрывает вход (DIA-68): новые пиры получают REFUSED_FINISHED,
+## уже подключённые остаются до конца сессии.
+func close_join() -> void:
+	session_open = false
+
+
 func close() -> void:
 	if _end_timer != null and is_instance_valid(_end_timer):
 		_end_timer.queue_free()

@@ -336,6 +336,13 @@ func _section_at(index: int) -> SectionRoot:
 	return null
 
 
+## Заблокировать управление персонажами этой машины (итог сессии, DIA-68): мир и камера
+## остаются живыми, ввод движения и действий не проходит.
+func set_local_controls_locked(locked: bool) -> void:
+	for player: Player in _local_players():
+		player.set_controls_locked(locked)
+
+
 ## Персонажи, которыми управляет эта машина.
 func _local_players() -> Array[Player]:
 	var result: Array[Player] = []
