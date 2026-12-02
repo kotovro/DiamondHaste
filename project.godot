@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.7")
 [autoload]
 
 Network="*res://scripts/net/network.gd"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [debug]
 
@@ -29,7 +30,7 @@ project/assembly_name="Diamond Heist"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
+enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg", "res://addons/godot_ai/plugin.cfg")
 
 [input]
 
