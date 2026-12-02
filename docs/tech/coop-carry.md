@@ -30,11 +30,11 @@
 
 | Слой | Класс / файл | Ответственность |
 |---|---|---|
-| Данные | `CoopCarryConfig` (`scripts/diamond/coop_carry_config.gd`) → `data/coop_carry_config.tres` | числа крена, натяга, импульса, наклона (раздел 8) |
-| Логика | `CoopCarryMotion` (`scripts/diamond/coop_carry_motion.gd`, `RefCounted`) | вход модели: горизонтальные скорости двух носильщиков (раздел 3) |
-| Логика | `BalanceCarry` (`scripts/diamond/balance_carry.gd`, `RefCounted`) | крен, затухание, импульс «выровнять», порог падения |
+| Данные | `CoopCarryConfig` (`scripts/props/diamond/coop_carry_config.gd`) → `data/coop_carry_config.tres` | числа крена, натяга, импульса, наклона (раздел 8) |
+| Логика | `CoopCarryMotion` (`scripts/props/diamond/coop_carry_motion.gd`, `RefCounted`) | вход модели: горизонтальные скорости двух носильщиков (раздел 3) |
+| Логика | `BalanceCarry` (`scripts/props/diamond/balance_carry.gd`, `RefCounted`) | крен, затухание, импульс «выровнять», порог падения |
 | Логика | `RigidCarry` — **не в DIA-50** | будущая модель A: те же методы, крена нет |
-| Узлы | `CoopCarry` (`scripts/diamond/coop_carry.gd`, `Node`, ребёнок `Diamond`) | адаптер: собрать `CoopCarryMotion`, тик модели на хосте, сглаживание реплики на клиенте, сигналы |
+| Узлы | `CoopCarry` (`scripts/props/diamond/coop_carry.gd`, `Node`, ребёнок `Diamond`) | адаптер: собрать `CoopCarryMotion`, тик модели на хосте, сглаживание реплики на клиенте, сигналы |
 | Узлы | `Diamond`, `CarryRules`, `PlayerCarry`, `Hud` — правки | пара носильщиков, RPC, ввод, шкала (разделы 2, 4–6) |
 
 **Контракт стратегии** (проверяет `tests/integration/test_coop_carry_contract.gd`; список

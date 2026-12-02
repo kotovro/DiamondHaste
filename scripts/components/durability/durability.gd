@@ -43,11 +43,6 @@ static func from_config(config: DurabilityConfig) -> Durability:
 			source.damage_per_speed, source.stage_thresholds)
 
 
-## Совместимость: числа алмаза пока лежат в DiamondConfig (перенос — DIA-13).
-static func from_diamond_config(config: DiamondConfig) -> Durability:
-	return Durability.new(config.max_durability, config.min_impact_speed, config.damage_per_speed)
-
-
 func is_broken() -> bool:
 	return current <= 0.0
 

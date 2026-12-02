@@ -9,9 +9,9 @@
 
 | Машина | Логика (`RefCounted`) | Узел-адаптер | Где узел | Кто ведёт |
 |---|---|---|---|---|
-| Сессия: меню → игра → итог | `SessionFlow` (`scripts/flow/session_flow.gd`) | `Session` (`scripts/flow/session.gd`) | `main.tscn`: `Main/Session` | каждая машина своя; переходы по своему вводу и по событиям хоста |
+| Сессия: меню → игра → итог | `SessionFlow` (`scripts/game_state/session_flow.gd`) | `Session` (`scripts/game_state/session.gd`) | `main.tscn`: `Main/Session` | каждая машина своя; переходы по своему вводу и по событиям хоста |
 | Уровень: текущий чекпоинт, тревога, финал | `LevelFlow` (`scripts/level/level_flow.gd`), внутри — существующий `SectionReset` | `LevelRoot` (`scripts/level/level_root.gd`) — скрипт корня сцены уровня | `Main/Level` (уже в `main.tscn`) | хост; остальные повторяют по событиям |
-| Секция: своё `Content`, свои препятствия, свои часы | `SectionClock` (`scripts/level/section_clock.gd`) | `SectionRoot` (есть) | `Main/Level/Sections/<id>` | каждая машина по событиям `LevelRoot` |
+| Секция: своё `Content`, свои препятствия, свои часы | `SectionClock` (`scripts/components/clock/section_clock.gd`) | `SectionRoot` (есть) | `Main/Level/Sections/<id>` | каждая машина по событиям `LevelRoot` |
 
 **Новой автозагрузки нет** (`ARCHITECTURE.md`, «Связи»). Состояние сессии не переживает
 возврат в меню — он делается перезагрузкой сцены `Main` (как сейчас при отключении), — значит,

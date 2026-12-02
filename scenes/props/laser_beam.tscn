@@ -1,8 +1,8 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/obstacles/laser_beam.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/props/obstacles/laser_beam.gd" id="1_script"]
 [ext_resource type="Resource" path="res://data/laser_config.tres" id="2_config"]
-[ext_resource type="Script" path="res://scripts/obstacles/laser_audio.gd" id="3_audio_script"]
+[ext_resource type="Script" path="res://scripts/props/obstacles/laser_audio.gd" id="3_audio_script"]
 [ext_resource type="Resource" path="res://data/laser_audio_config.tres" id="4_audio_config"]
 [ext_resource type="AudioStreamWAV" path="res://audio/sfx/laser/laser_hum_loop.wav" id="5_hum"]
 [ext_resource type="AudioStreamWAV" path="res://audio/sfx/laser/laser_tripped_01.wav" id="6_zap"]

@@ -47,10 +47,6 @@ func maximum() -> float:
 	return rules.maximum
 
 
-func get_maximum() -> float:
-	return rules.maximum
-
-
 func ratio() -> float:
 	return rules.ratio()
 

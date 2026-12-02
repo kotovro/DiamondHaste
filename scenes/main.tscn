@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://crxogwxkkn1al" path="res://scripts/ui/hud.gd" id="4_hud"]
 [ext_resource type="Resource" path="res://data/hud_config.tres" id="5_hud_config"]
 [ext_resource type="PackedScene" path="res://scenes/ui/session_overlay.tscn" id="6_overlay"]
-[ext_resource type="Script" path="res://scripts/flow/session.gd" id="7_session"]
+[ext_resource type="Script" path="res://scripts/game_state/session.gd" id="7_session"]
 [ext_resource type="Resource" path="res://data/session_config.tres" id="8_session_config"]
 [ext_resource type="Script" path="res://scripts/save/progress_store.gd" id="9_progress"]
 

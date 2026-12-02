@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="LaserConfig" load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/obstacles/laser_config.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://scripts/props/obstacles/laser_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")

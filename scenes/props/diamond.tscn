@@ -1,11 +1,11 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/diamond/diamond.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/props/diamond/diamond.gd" id="1_script"]
 [ext_resource type="Resource" path="res://data/diamond_config.tres" id="2_config"]
 [ext_resource type="PackedScene" path="res://assets/models/diamond.glb" id="3_model"]
-[ext_resource type="Script" path="res://scripts/durability/durability_component.gd" id="4_durability"]
+[ext_resource type="Script" path="res://scripts/components/durability/durability_component.gd" id="4_durability"]
 [ext_resource type="Resource" path="res://data/diamond_durability.tres" id="5_durability_config"]
-[ext_resource type="Script" path="res://scripts/diamond/coop_carry.gd" id="6_coop"]
+[ext_resource type="Script" path="res://scripts/props/diamond/coop_carry.gd" id="6_coop"]
 [ext_resource type="Resource" path="res://data/coop_carry_config.tres" id="7_coop_config"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_diamond"]
