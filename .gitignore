@@ -36,6 +36,13 @@ desktop.ini
 .vscode/
 .idea/
 
+# Python (tools/run_tests.py, tools/lag_proxy.py)
+__pycache__/
+*.pyc
+
+# Local editor tooling (MCP bridge), not part of the game
+/addons/godot_ai/
+
 # GdUnit4 test reports
 /reports/
 
