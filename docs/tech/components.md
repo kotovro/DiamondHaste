@@ -50,7 +50,7 @@
 Прочность — дочерний компонент любого объекта, который может разбиться: `Diamond/Durability`,
 `TrainingCrate/Durability`. Состояние ведёт хост; изменения — событиями на всех пирах.
 
-**Конфиг** `DurabilityConfig` (`scripts/durability/durability_config.gd`, `Resource`):
+**Конфиг** `DurabilityConfig` (`scripts/components/durability/durability_config.gd`, `Resource`):
 - `max_durability: float` — ед. — `100.0`;
 - `min_impact_speed: float` — м/с — `3.5`;
 - `damage_per_speed: float` — ед. за м/с сверх порога — `8.0`;
@@ -70,7 +70,7 @@
 - `static func from_durability_config(config: DurabilityConfig) -> Durability`;
 - `func restore() -> void` — синоним `reset()` для чекпоинта.
 
-**Узел** `DurabilityComponent` (`scripts/durability/durability_component.gd`, `extends Node`):
+**Узел** `DurabilityComponent` (`scripts/components/durability/durability_component.gd`, `extends Node`):
 
 | Что | Сигнатура | Где / кто |
 |---|---|---|
@@ -84,7 +84,7 @@
 | поле | `current: float`, `stage: int` | все пиры, меняются только событием |
 | метод | `apply_impact(impact_speed: float) -> float` | хост; урон или 0 |
 | метод | `destroy() -> void`, `restore() -> void` | хост |
-| метод | `ratio() -> float`, `is_broken() -> bool`, `get_maximum() -> float` | все |
+| метод | `ratio() -> float`, `is_broken() -> bool`, `maximum() -> float` | все |
 | статика | `static func of(node: Node) -> DurabilityComponent` | первый ребёнок этого типа или `null` |
 
 RPC: `_apply_durability(current: float, damage: float)` — `authority`, `call_local`,
@@ -119,7 +119,7 @@ PackedColorArray`, заглушки). Декалей нет (Compatibility).
 наследования запрещены (T-02). Компонент `PathMover` двигает любой `Node3D` и не знает, что
 двигает.
 
-**Логика** `PathMotion` (`scripts/motion/path_motion.gd`, `RefCounted`) — чистая функция
+**Логика** `PathMotion` (`scripts/components/motion/path_motion.gd`, `RefCounted`) — чистая функция
 времени:
 - `static func from_config(config: PathMoverConfig, travel: Vector3) -> PathMotion`;
 - `func offset_at(t: float) -> Vector3` — туда-обратно по прямой от `0` до `travel` с
@@ -130,7 +130,7 @@ PackedColorArray`, заглушки). Декалей нет (Compatibility).
 Длина и направление хода — `@export var travel: Vector3` у узла (ставит левел-дизайнер, как
 `LaserBeam.length`).
 
-**Узел** `PathMover` (`scripts/motion/path_mover.gd`, `extends Node`): `@export var target:
+**Узел** `PathMover` (`scripts/components/motion/path_mover.gd`, `extends Node`): `@export var target:
 Node3D` (по умолчанию родитель), `@export var travel: Vector3`, `@export var config`;
 `func bind_clock(clock: SectionClock) -> void`; в `_physics_process`:
 `target.position = _origin + motion.offset_at(clock.elapsed_now())`. Без секции (сцена
@@ -164,6 +164,10 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 (группа `obstacles`), секция находит его как обычно. Гудение (`LaserAudio`, 3D) — ребёнок
 луча, едет вместе с ним (К36).
 
+Реализовано в DIA-14: `scripts/components/motion/path_motion.gd`, `path_mover.gd`, `path_rails.gd`,
+`scripts/components/clock/section_clock.gd`, `data/path_mover_config.tres`; часы секции ведёт
+`LevelRoot` событиями уровня, подвижные узлы получают их через `SectionRoot.bind_clock`.
+
 ## 5. Конфиги вместо констант (замечание ревью F-001 № 7, T-37)
 
 Всё, что подбирают на плейтесте, — в `.tres` (`ARCHITECTURE.md`, «Почему не…»):
@@ -194,6 +198,11 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 Блокировка управления на время тревоги секции (T-20) живёт в `PlayerMovement`: движение и
 прыжок не реагируют на ввод, гравитация и камера работают; `SectionRoot` по-прежнему зовёт
 `Player.set_controls_locked()`.
+
+Физика тела выключается отдельно от ввода: `set_body_enabled(false)` (DIA-66) останавливает
+`_physics_process` и обнуляет `velocity`, но камера и мышь продолжают работать. Так
+`PlayerRagdoll` на поимке гасит корень персонажа — кости падают отдельно, а камера не
+проваливается сквозь пол; на сбросе секции `set_body_enabled(true)` возвращает физику.
 ## 7. Событийный трекинг состояния (DIA-56)
 
 Состояние, нужное нескольким потребителям, отдаётся типизированным снимком, а не чтением

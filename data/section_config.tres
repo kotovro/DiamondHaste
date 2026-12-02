@@ -5,4 +5,5 @@
 [resource]
 script = ExtResource("1_cfg")
 reset_delay = 1.5
+arm_delay = 1.0
 lock_controls_during_alarm = true

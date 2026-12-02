@@ -1,6 +1,14 @@
 extends GdUnitTestSuite
 ## Узел Session (DIA-11): логика сессии без сцены и без транспорта — Network подменён фейком.
 
+## Уровень-заглушка: сигнал финала, который слушает сессия, и след блокировки управления.
+class FakeLevel extends Node3D:
+	signal finale_reached
+	var controls_locked := false
+
+	func set_local_controls_locked(locked: bool) -> void:
+		controls_locked = locked
+
 var session: Session
 var network: FakeNetwork
 var level: Node3D
@@ -55,7 +63,8 @@ func test_refusal_shows_localized_key() -> void:
 	session.bind_network(network)
 	session.join("127.0.0.1", 1234)
 	network.simulate_session_ended(Network.EndReason.REFUSED_FULL)
-	assert_int(session.state()).override_failure_message("отказ не выкидывает из CONNECTING").is_equal(SessionFlow.State.CONNECTING)
+	assert_int(session.state()).override_failure_message("отказ возвращает в меню с сообщением") \
+		.is_equal(SessionFlow.State.MAIN_MENU)
 	assert_array(notices).contains([&"ui.join.refused_full"])
 
 
@@ -96,3 +105,33 @@ func test_peer_left_resets_partner_and_removes_player() -> void:
 	network.simulate_peer_left(2)
 	assert_int(session.partner).is_equal(Session.PartnerState.NONE)
 	assert_array(removed).contains([2])
+
+
+func test_finale_moves_session_to_result_and_locks_controls() -> void:
+	var fake: FakeLevel = auto_free(FakeLevel.new())
+	add_child(fake)
+	session.bind_network(network)
+	session.bind_level(fake)
+	session.host(1234)
+	fake.finale_reached.emit()
+	assert_int(session.state()).override_failure_message("финал ведёт на экран итога") \
+		.is_equal(SessionFlow.State.RESULT)
+	assert_bool(fake.controls_locked).override_failure_message(
+		"на итоге движение и действия выключены").is_true()
+	assert_int(fake.process_mode).override_failure_message(
+		"мир и камера на итоге живые").is_equal(Node.PROCESS_MODE_INHERIT)
+	assert_bool(network.session_open).override_failure_message(
+		"после финала новые игроки не входят").is_false()
+
+
+func test_result_menu_ends_session_and_reloads() -> void:
+	var fake: FakeLevel = auto_free(FakeLevel.new())
+	add_child(fake)
+	session.bind_network(network)
+	session.bind_level(fake)
+	session.host(1234)
+	fake.finale_reached.emit()
+	session._on_menu_pressed()
+	assert_int(session.state()).is_equal(SessionFlow.State.MAIN_MENU)
+	assert_array(returned).override_failure_message(
+		"меню с итога закрывает сессию и перезагружает сцену").is_not_empty()

@@ -31,13 +31,13 @@
 | T-02 | Композиция: способность — дочерний компонент (`Player` → `Carry`); наследование только от встроенных типов, один уровень | принято | `ARCHITECTURE.md` «Композиция»; `scenes/player/player.tscn` | до журнала |
 | T-03 | Сеть только на высокоуровневом API Godot; транспорт выбирается в одном месте (`Network`, ENet сейчас, Steam к релизу); `Network` — единственная автозагрузка | принято | `ARCHITECTURE.md` «Сеть»; `scripts/net/network.gd`, `project.godot [autoload]` | до журнала |
 | T-04 | Персонажем управляет владелец: имя узла = peer id, авторитет ставится в `_enter_tree`; положение и поворот — `MultiplayerSynchronizer`; спавн — `MultiplayerSpawner` в `Main` | принято | `scripts/player/player.gd`, `scenes/main.tscn` | до журнала |
-| T-05 | Состояние алмаза (кто несёт, режим, прочность, физика свободного алмаза) ведёт хост: `request_*` (`any_peer`, `call_local`, `reliable`) → правило логики → событие надёжным RPC `authority`+`call_local` → сигнал на каждом пире; подключившийся получает `_apply_full_state` | принято | `scripts/diamond/diamond.gd` | до журнала |
+| T-05 | Состояние алмаза (кто несёт, режим, прочность, физика свободного алмаза) ведёт хост: `request_*` (`any_peer`, `call_local`, `reliable`) → правило логики → событие надёжным RPC `authority`+`call_local` → сигнал на каждом пире; подключившийся получает `_apply_full_state` | принято | `scripts/props/diamond/diamond.gd` | до журнала |
 | T-06 | Несомый алмаз каждая машина ставит в точку хвата сама; физика несомого заморожена на всех, коллизии выключены (слой 0) | принято | `Diamond._follow_carrier`, `_apply_physics_mode` | до журнала |
 | T-07 | Синхронизатор — только для непрерывного (`Diamond.net_transform`, `Player.position`); дискретное — только событием | принято | `ARCHITECTURE.md` «Сеть», «События» | до журнала |
 | T-08 | События — сигналы в прошедшем времени; подписчики (HUD, звук) не опрашивают состояние; связи настраивает `Main` через `bind_*` | принято | `scripts/main.gd`, `scripts/ui/hud.gd` | до журнала |
 | T-09 | Слои физики: 1 `world`, 2 `players`, 3 `diamond`; новые — через H2 | принято | `project.godot [layer_names]` | до журнала |
 | T-10 | Рендерер Compatibility (`gl_compatibility`) | принято | `project.godot [rendering]` | до журнала |
-| T-11 | Тесты: GdUnit4 6.2.3, `SignalLog`/`TestWorld`, `tools\run_tests.cmd`, CI `tests.yml` | принято | `ARCHITECTURE.md` «Тесты», `tests/` | до журнала |
+| T-11 | Тесты: GdUnit4 6.2.3, `SignalLog`/`TestWorld`, кросс-платформенный `tools/run_tests.py` (Python 3) под `tools\run_tests.cmd` / `make test`, CI `tests.yml` на Windows и Linux | принято | `ARCHITECTURE.md` «Тесты», `tests/` | до журнала |
 | T-12 | Сброс при разрушении алмаза: `Main._on_diamond_destroyed` на хосте → `Diamond.reset_to_start()` + `Player.respawn.rpc()` каждому персонажу, без паузы | заменено T-17 (H2 2026-11-20) | `scripts/main.gd` | до журнала |
 | T-13 | Модели — в объектном хранилище, в git только `assets.lock.json` | принято | `tools/upload_assets.cmd`, `tools/fetch_assets.cmd` | до журнала |
 | T-14 | Секция = `SectionRoot` (стабильный ID) → `Checkpoint` + `Content`; сброс пересоздаёт `Content` из сцены | заявлено; в F-001 — временно без `Content`, см. T-18 | `ARCHITECTURE.md` «Секции и препятствия» | до журнала |
@@ -77,6 +77,7 @@
 | T-48 | Презентация действием не управляет: `PlayerAnimator` (поза) и `Hud` (подсказка) читают снимок `ActionSnapshot` по контракту T-31 | принято (H2 DIA-58 2026-11-29) | `components.md` §10 | DIA-58 |
 | T-49 | `ActionConfig` + `data/action_config.tres`: длительности, правила отмены, множитель скорости; числа подбираются без правок кода | принято (H2 DIA-58 2026-11-29) | `components.md` §10; `plan.md` DIA-58 | DIA-58 |
 | T-50 | «Взять» 0 с, «положить» 0,45 с; отмена движением, прыжком, тревогой и потерей алмаза — без уведомления хоста (H1 01 = C, 02 = B) | принято (H2 DIA-58 2026-11-29) | `card.md`, `decision-01/02`, `plan.md` DIA-58 | DIA-58 |
+| T-51 | Модульная раскладка `scripts/`: `components/` (durability, motion, clock) — переиспользуемые компоненты, не знающие сущностей; `game_state/` — сессия и машина состояний; `props/` — сущности уровня (`diamond/`, `obstacles/`); `SectionClock` переехал в `components/clock/`, чтобы компоненты не зависели от `level/`. У каждой папки — свой `README.md` (состав, API, зависимости), крупный план и карта — `ARCHITECTURE.md` | принято (решение владельца 2026-12-02) | `ARCHITECTURE.md` «Карта модулей»; `scripts/*/README.md` | владелец, 2026-12-02 |
 
 ## Расхождения, найденные при заведении журнала
 

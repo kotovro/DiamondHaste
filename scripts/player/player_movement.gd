@@ -13,6 +13,7 @@ extends Node
 var rules: MovementRules
 
 var _controls_locked := false
+var _body_enabled := true
 var _modifiers: Array[Node] = []
 
 @onready var player: Player = get_parent()
@@ -49,8 +50,22 @@ func is_controls_locked() -> bool:
 	return _controls_locked
 
 
+## Выключить физику тела (регдолл, DIA-66): корень персонажа не падает и не едет, пока
+## кости падают отдельно; камера остаётся на месте и не проваливается сквозь уровень.
+func set_body_enabled(enabled: bool) -> void:
+	_body_enabled = enabled
+	if not enabled:
+		player.velocity = Vector3.ZERO
+
+
+func is_body_enabled() -> bool:
+	return _body_enabled
+
+
 func _physics_process(delta: float) -> void:
 	if not player.is_multiplayer_authority():
+		return
+	if not _body_enabled:
 		return
 
 	if not player.is_on_floor():

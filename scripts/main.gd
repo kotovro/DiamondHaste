@@ -33,6 +33,8 @@ func _ready() -> void:
 	# Прогресс (DIA-7): маршрут из секций уровня, путь с учётом --profile; знак — по записи.
 	var route := CheckpointRoute.new(_section_ids())
 	progress.setup(_progress_path(), route, level)
+	progress.save_failed.connect(_on_save_failed)
+	progress.load_failed.connect(_on_load_failed)
 	hud.bind_progress(progress)
 	players.child_entered_tree.connect(_on_player_entered)
 
@@ -60,11 +62,14 @@ func _ready() -> void:
 
 
 func _on_session_state_changed(state: int, previous: int) -> void:
+	# На итоге мир и камера живые (DIA-68), HUD — только в игре.
+	var in_world := state == SessionFlow.State.IN_GAME or state == SessionFlow.State.START_WAIT \
+		or state == SessionFlow.State.RESULT
 	var in_level := state == SessionFlow.State.IN_GAME or state == SessionFlow.State.START_WAIT
 	hud.visible = in_level
 	# Обзорная камера остаётся, пока у машины нет своего персонажа (клиент до спавна):
 	# иначе на этот промежуток во вьюпорте не остаётся ни одной камеры.
-	overview_camera.current = not (in_level and _activate_local_view())
+	overview_camera.current = not (in_world and _activate_local_view())
 	_update_status()
 
 
@@ -107,6 +112,17 @@ func _on_player_ready(player: Player) -> void:
 	if player.is_multiplayer_authority():
 		player.view.set_active(true)
 		hud.bind_status_source(player.carry)
+
+
+## Запись прогресса не удалась после повторов (DIA-69): игра идёт, повторим на следующем
+## событии; игроку — сообщение в HUD, в лог — предупреждение.
+func _on_save_failed(error: int) -> void:
+	push_warning("[Progress] Не удалось сохранить прогресс: %s" % error_string(error))
+	hud.show_event(&"ui.save.error")
+
+
+func _on_load_failed(error: int) -> void:
+	push_warning("[Progress] Не удалось прочитать прогресс: %s" % error_string(error))
 
 
 func _spawn_player(id: int) -> void:

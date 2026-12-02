@@ -55,17 +55,29 @@ ID — `SectionRoot.section_id` (стабильная строка, T-14). Ср�
 - `ProgressRules` — правила прогресса (раздел 4).
 
 Узлы и файлы:
-- `SaveFile` (`scripts/save/save_file.gd`, `RefCounted`-адаптер файловой системы):
-  `func read_text(path: String) -> String` (пусто, если нет), `func write_atomic(path: String, text: String) -> Error`.
+- `SaveStorage` (`scripts/save/save_storage.gd`, контракт DIA-69): `read_text(path) ->
+  SaveReadResult` (успех / «файла нет» / ошибка системы) и `write_atomic(path, text) ->
+  SaveWriteResult` (успех / код ошибки). Нижний уровень не знает о прогрессе; реализации:
+  `FileSaveStorage` (файл пользователя, сейчас), `FakeSaveStorage` (память в тестах), позже —
+  Steam Cloud (тот же контракт, асинхронность внутри).
 - `ProgressStore` (`scripts/save/progress_store.gd`, `extends Node`, `Main/Progress`):
-  читает файл в `_ready`, пишет по событиям, `@export var path: String`.
+  читает через хранилище при `setup`, пишет по событиям, `@export var path: String`,
+  `func bind_storage(SaveStorage)` — подмена для тестов и будущего Steam Cloud.
 
 **Запись — через временный файл** (`ARCHITECTURE.md`): `FileAccess.open(path + ".tmp", WRITE)`
-→ `store_string` → `close()` → `DirAccess.rename_absolute(tmp, path)`. На Windows Godot
-удаляет старый файл перед переименованием, поэтому между этими шагами файла может не быть:
-**при чтении, если основного файла нет или он повреждён, а `.tmp` читается — берём `.tmp`**
-и сразу дописываем его как основной. Выбор между двумя текстами — чистая функция
+→ `store_string` → `flush()` → `close()` → `DirAccess.rename_absolute(tmp, path)`. На Windows
+Godot удаляет старый файл перед переименованием, поэтому между этими шагами файла может не
+быть: **при чтении, если основного файла нет или он повреждён, а `.tmp` читается — берём
+`.tmp`** и сразу дописываем его как основной. Выбор между двумя текстами — чистая функция
 `SaveFormat.pick(main_text: String, tmp_text: String) -> SaveLoadResult` (тест).
+
+**Ошибки записи обрабатывает верхний слой** (DIA-69): `ProgressStore.save()` повторяет
+запись до `MAX_WRITE_ATTEMPTS` (3) раз за вызов — часть отказов (файл занят, временная
+ошибка) проходит сразу. Если все попытки неудачны: `dirty`-флаг, сигнал `save_failed(error)`
+(игра не блокируется, повторим на следующем событии/чепоинте), в HUD — `ui.save.error`.
+Ошибка чтения (не «файла нет») — сигнал `load_failed(error)` и чистый прогресс. Сигнал
+`save_failed` подключает `Main`; в тестах хранилище подменяется `FakeSaveStorage` с отказами
+по счётчику.
 
 **Ошибки без ошибок в логе** (К26): нечитаемый JSON — `CORRUPT`, `push_warning`, слот
 помечен «повреждён», «начать заново» его перезаписывает. `push_error` не используется

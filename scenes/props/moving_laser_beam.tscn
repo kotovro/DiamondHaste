@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/props/laser_beam.tscn" id="1_laser"]
+[ext_resource type="Script" path="res://scripts/components/motion/path_mover.gd" id="2_mover"]
+[ext_resource type="Script" path="res://scripts/components/motion/path_rails.gd" id="3_rails"]
+[ext_resource type="Resource" path="res://data/path_mover_config.tres" id="4_config"]
+
+[node name="MovingLaser" type="Node3D"]
+
+[node name="LaserBeam" parent="." instance=ExtResource("1_laser")]
+length = 2.2
+
+[node name="PathMover" type="Node" parent="."]
+script = ExtResource("2_mover")
+travel = Vector3(6, 0, 0)
+config = ExtResource("4_config")
+target_path = NodePath("../LaserBeam")
+
+[node name="Rails" type="Node3D" parent="."]
+script = ExtResource("3_rails")
+travel = Vector3(6, 0, 0)

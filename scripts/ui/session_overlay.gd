@@ -37,6 +37,9 @@ func _ready() -> void:
 func apply_state(state: int, partner: int, is_host: bool = false) -> void:
 	help_panel.visible = state == SessionFlow.State.HELP
 	result_panel.visible = state == SessionFlow.State.RESULT
+	if state == SessionFlow.State.RESULT:
+		# Итог и выбор старта не показываются вместе (DIA-68).
+		start_panel.visible = false
 	var in_level := state == SessionFlow.State.IN_GAME or state == SessionFlow.State.START_WAIT
 	var show_partner := in_level and is_host and partner == Session.PartnerState.NONE
 	partner_label.visible = show_partner
@@ -67,6 +70,7 @@ func hide_quit_confirm() -> void:
 ## Указатель двигает только хост (7.1 A): у клиента кнопки неактивны.
 func show_start_choice(options: PackedStringArray, selected: String, host_farthest: String,
 		partner_farthest: String, current: String, is_host: bool) -> void:
+	result_panel.visible = false
 	start_panel.visible = true
 	for child: Node in start_options.get_children():
 		child.queue_free()

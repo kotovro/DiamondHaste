@@ -89,10 +89,11 @@ func handle(event: Event, data: String = "") -> bool:
 			payload = data
 			_move(State.IN_GAME)
 		Event.CONNECT_FAILED:
-			# Остаёмся в CONNECTING с сообщением: игрок видит текст и может попробовать снова (К4).
+			# Возвращаемся в меню: там видно сообщение и можно попробовать снова (DIA-68).
 			if not _is(State.CONNECTING):
 				return false
 			payload = data
+			_move(State.MAIN_MENU)
 		Event.QUIT_TO_MENU:
 			if not can_quit_to_menu():
 				return false
@@ -130,8 +131,9 @@ func needs_quit_confirm(is_host: bool, partner_present: bool) -> bool:
 
 
 ## Состояния, в которых уровень включён и мир идёт (game-flow.md §1).
+## На экране итога мир тоже жив: камера свободна, управление персонажем заблокировано (DIA-68).
 func is_level_enabled() -> bool:
-	return state == State.IN_GAME or state == State.START_WAIT
+	return state == State.IN_GAME or state == State.START_WAIT or state == State.RESULT
 
 
 func _is(expected: State) -> bool:

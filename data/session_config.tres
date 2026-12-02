@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="SessionConfig" load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/flow/session_config.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://scripts/game_state/session_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")

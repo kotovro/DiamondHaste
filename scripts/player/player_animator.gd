@@ -7,21 +7,39 @@ extends Node
 ## реплицированной скорости.
 
 const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
-const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Jog_Fwd", "Jump"]
+const CARRY_CONFIG := preload("res://data/carry_pose_config.tres")
+const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Jump"]
+## Кости, которым добавляется поза несения (DIA-65).
+const CARRY_BONES: Array[String] = [
+	"DEF-upper_arm.L", "DEF-upper_arm.R",
+	"DEF-forearm.L", "DEF-forearm.R",
+	"DEF-hand.L", "DEF-hand.R",
+	"DEF-spine.002", "DEF-spine.003",
+]
 const MOVE_SPEED := 0.2
 const AIR_SPEED := 0.5
+
+@export var carry_config: CarryPoseConfig
 
 @onready var player: Player = get_parent() as Player
 @onready var _player: AnimationPlayer = $"../AnimationPlayer"
 
 var _skeleton: Skeleton3D
 var _current := ""
+var _carry_weight := 0.0
+var _pair_weight := 0.0
+var _bones := {}
 
 
 func _ready() -> void:
 	_skeleton = _find_skeleton(player)
 	if _skeleton == null:
 		return
+	if carry_config == null:
+		carry_config = CARRY_CONFIG
+	_resolve_bones()
+	# Поза накладывается после AnimationPlayer: его приоритет по умолчанию 0.
+	process_priority = 100
 	_load_clips(LOCOMOTION_CLIPS)
 
 
@@ -34,6 +52,111 @@ func _physics_process(_delta: float) -> void:
 		_player.play(state, 0.15)
 
 
+## Слой позы несения (DIA-65): вес входа/выхода и режим SOLO/PAIR, поверх анимации ног.
+func _process(delta: float) -> void:
+	if _skeleton == null or player == null or player.carry == null:
+		return
+	var carrying := player.carry.is_carrying()
+	var coop := carrying and player.carry.is_coop()
+	_carry_weight = CarryPoseRules.approach(_carry_weight, 1.0 if carrying else 0.0, delta,
+		carry_config.enter_seconds, carry_config.exit_seconds)
+	_pair_weight = CarryPoseRules.approach(_pair_weight, 1.0 if coop else 0.0, delta,
+		carry_config.enter_seconds, carry_config.exit_seconds)
+	if _carry_weight <= 0.001:
+		return
+	_apply_carry_pose()
+
+
+func _apply_carry_pose() -> void:
+	var solo := _carry_weight * (1.0 - _pair_weight)
+	var pair := _carry_weight * _pair_weight
+	if solo + pair <= 0.001:
+		return
+	var lift := carry_config.solo_arm_lift * solo + carry_config.pair_arm_lift * pair
+	var inward := carry_config.solo_arm_inward * solo + carry_config.pair_arm_inward * pair
+	var bend := carry_config.solo_elbow_bend * solo + carry_config.pair_elbow_bend * pair
+	var lean := carry_config.solo_spine_lean_back * solo \
+		- carry_config.pair_spine_lean_forward * pair
+	var roll := 0.0
+	if pair > 0.001:
+		roll = CarryPoseRules.pair_roll(player.carry.balance().x,
+			carry_config.pair_lean_gain, carry_config.pair_lean_max) * pair
+	# Руки фиксируем на грузе: это не добавка к ходьбе, а своя поза — иначе кисти
+	# качаются вместе с Walk и уезжают с алмаза (DIA-65).
+	_pose_upper_arm("DEF-upper_arm.L", lift, inward)
+	_pose_upper_arm("DEF-upper_arm.R", lift, -inward)
+	_pose_forearm("DEF-forearm.L", bend)
+	_pose_forearm("DEF-forearm.R", bend)
+	# Корпус: наклон и крен делим между двумя костями спины.
+	_pose_spine("DEF-spine.002", lean * 0.5, roll * 0.5)
+	_pose_spine("DEF-spine.003", lean * 0.5, roll * 0.5)
+
+
+func _pose_upper_arm(bone: String, lift_deg: float, inward_deg: float) -> void:
+	var index := bone_index(bone)
+	if index < 0:
+		return
+	var offset := _quat(index, Vector3.LEFT, lift_deg) \
+		* _quat(index, Vector3.BACK, inward_deg)
+	_blend_bone(index, offset)
+
+
+func _pose_forearm(bone: String, bend_deg: float) -> void:
+	var index := bone_index(bone)
+	if index < 0:
+		return
+	_blend_bone(index, _quat(index, Vector3.RIGHT, bend_deg))
+
+
+func _pose_spine(bone: String, lean_deg: float, roll_deg: float) -> void:
+	var index := bone_index(bone)
+	if index < 0:
+		return
+	var offset := _quat(index, Vector3.RIGHT, lean_deg) \
+		* _quat(index, Vector3.BACK, roll_deg)
+	_blend_bone(index, offset)
+
+
+## Поворот вокруг мировой оси в системе кости.
+func _quat(index: int, world_axis: Vector3, degrees: float) -> Quaternion:
+	var axis := _local_axis(index, world_axis)
+	if axis == Vector3.ZERO or absf(degrees) < 0.001:
+		return Quaternion.IDENTITY
+	return Quaternion(axis, deg_to_rad(degrees))
+
+
+## Зафиксировать кость в позе: rest * offset, с весом входа/выхода (0 — анимация как есть).
+func _blend_bone(index: int, offset: Quaternion) -> void:
+	var weight := clampf(_carry_weight, 0.0, 1.0)
+	if weight <= 0.001:
+		return
+	var rest := _skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
+	var target := (rest * offset).normalized()
+	var current := _skeleton.get_bone_pose_rotation(index)
+	_skeleton.set_bone_pose_rotation(index, current.slerp(target, weight))
+
+
+## Ось в системе кости: rest-базис переводит мировую ось в локальную.
+func _local_axis(index: int, world_axis: Vector3) -> Vector3:
+	var rest := _skeleton.get_bone_global_rest(index)
+	var local := rest.basis.inverse() * world_axis
+	return local.normalized() if local.length_squared() > 0.0001 else Vector3.ZERO
+
+
+func _resolve_bones() -> void:
+	_bones.clear()
+	for bone: String in CARRY_BONES:
+		var index := _skeleton.find_bone(bone)
+		if index < 0:
+			index = _skeleton.find_bone(bone.replace(".", "_"))
+		_bones[bone] = index
+
+
+## Индекс кости по имени (для тестов и отладки); -1 — кости нет.
+func bone_index(bone: String) -> int:
+	return int(_bones.get(bone, -1))
+
+
 ## Проиграть конкретный клип (позы переноса/броска — сюда, когда появятся).
 func play_pose(clip: String) -> void:
 	if _player != null and _player.has_animation(clip):
@@ -41,12 +164,17 @@ func play_pose(clip: String) -> void:
 
 
 ## Воздух — по вертикальной скорости: работает и у напарника, у которого
-## move_and_slide не вызывается (is_on_floor всегда false).
+## move_and_slide не вызывается (is_on_floor всегда false). С грузом идём шагом
+## (CC0 Walk), а не бежим Jog_Fwd — так персонаж читается как несущий (DIA-65).
 func _movement_state() -> String:
 	if absf(player.velocity.y) > AIR_SPEED:
 		return "Jump"
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	return "Jog_Fwd" if speed > MOVE_SPEED else "Idle"
+	if speed <= MOVE_SPEED:
+		return "Idle"
+	if player.carry != null and player.carry.is_carrying():
+		return "Walk"
+	return "Jog_Fwd"
 
 
 func _load_clips(names: Array[String]) -> void:
