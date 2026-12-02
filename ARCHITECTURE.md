@@ -19,6 +19,72 @@
 - логика — `Durability` (прочность), `CarryRules` (кто несёт, передача, бросок, ловля);
 - узел — `Diamond` (`RigidBody3D`): физика, RPC-запросы, синхронизация.
 
+## Карта модулей
+
+Папка = модуль. У каждой папки свой `README.md`: состав, классы, API, зависимости и границы.
+Здесь — крупный план и правила; детали не дублируются.
+
+```
+scripts/
+├─ main.gd              точка сборки: единственное место, где известны все системы
+├─ components/          переиспользуемые компоненты, не знающие конкретных сущностей
+│  ├─ durability/       прочность: Durability, DurabilityComponent, вид и звук
+│  ├─ motion/           движение по пути: PathMotion, PathMover, PathRails
+│  └─ clock/            SectionClock — время, которое двигают события уровня
+├─ game_state/          сессия: SessionFlow (машина), Session (узел), JoinRules, SessionConfig
+├─ props/               сущности уровня: сцена + конфиг + логика
+│  ├─ diamond/          алмаз, перенос и совместное несение: Diamond, CarryRules, CoopCarry
+│  └─ obstacles/        препятствия: LaserBeam, Obstacle, LaserTouch, звук
+├─ player/              персонаж: Movement, Carry, Camera, Animator, Ragdoll, Stamina
+├─ level/               уровень и секции: LevelRoot, SectionRoot, чекпоинт, сброс, звук
+├─ save/                прогресс: CheckpointRoute, ProgressStore, формат и хранилище
+├─ net/                 Network — единственная автозагрузка: транспорт, RPC, задержка
+├─ ui/                  HUD, меню, оверлеи: вид и текст по ключам, без правил игры
+└─ dev/                 отладочные сцены
+```
+
+| Модуль | Отвечает за | Зависит по коду от | Используется |
+|---|---|---|---|
+| `components/` | прочность, движение по пути, время секции | Godot, свои конфиги | player, props, level |
+| `game_state/` | состояния сессии и допуск в игру | `level/`, `save/`, глобальный `Network` | `main.gd` |
+| `props/diamond/` | состояние и правила алмаза, пара носильщиков | `components/`, `player/` | player, level, ui |
+| `props/obstacles/` | луч, касание, последствие | `player/`, `props/diamond/` (типы цели), `components/motion` (подвижный луч) | level |
+| `player/` | персонаж и его способности | `props/diamond/`, `level/` (`SectionReset`) | main, props, ui |
+| `level/` | уровень, секции, чекпоинт, сброс | `components/`, `props/`, `player/` | main, game_state, ui |
+| `save/` | прогресс: маршрут, запись, чтение | — | game_state, main, ui |
+| `net/` | транспорт, RPC, авторизация, задержка | `game_state/` (`JoinRules`) | все через автозагрузку `Network` |
+| `ui/` | показ состояния и тексты | `player/`, `props/`, `level/`, `components/`, `save/`, константы `Network` | main |
+
+### Направление зависимостей
+
+1. **`components/` — нижний слой.** Не знает ни одной сущности, сцены уровня, `Network` или
+   UI. Компонент получает данные и физику снаружи, результат сообщает сигналами. Часы
+   секции лежат здесь же (`components/clock`), потому что ими пользуется и `motion/`, и
+   `level/`: так движение не зависит от уровня.
+2. **`props/` знает `components/`** и те сущности, с которыми взаимодействует (алмаз —
+   носильщика, луч — цель). Обратной зависимости у компонентов быть не должно.
+3. **`player/` и `level/` — верхние игровые модули.** Они собирают компоненты и сущности.
+   Чужие сцены им дают извне через `bind_*` (`main.gd`), а не ищут путём по дереву.
+4. **`ui/` — вершина и только чтение.** Подписывается на сигналы и снимки (`CarryStatus`,
+   `ActionSnapshot`), не принимает игровых решений.
+5. **`main.gd` — точка сборки.** Единственное место, где известны автозагрузка `Network`,
+   спавн персонажей и перезагрузка сцены. Новую связь между модулями заводить здесь, а не
+   внутри модулей.
+6. **Цикл — дефект.** Если две папки знают друг друга в обе стороны, один из классов
+   спускается на слой ниже либо связь переводится на сигнал/контракт (`bind_*`, группа).
+
+### Известный долг
+
+Не разрывать вслепую: это осознанные компромиссы, у каждого — своя задача.
+
+- `player` ↔ `props/diamond`: `PlayerCarry` держит `Diamond`, алмаз знает `Player` и
+  `CoopCarry`. Локализовано в двух классах.
+- `player` ↔ `level`: поза и рэгдолл подписываются на сигналы уровня через `bind_level` и
+  читают `SectionReset.Cause` — общий словарь причин. Вынести словарь — отдельная задача.
+- `net/` ↔ `game_state/`: `Network` зовёт `JoinRules.check()`, а `Session` и `JoinRules`
+  читают константы `Network` (`PROTOCOL_VERSION`, `MAX_PLAYERS`, `DEFAULT_PORT`). Направление
+  на будущее: правила допуска переезжают в `net/`, а константы передаются аргументами.
+
 ## Композиция
 
 - Поведение добавляется **дочерними узлами-компонентами** с одной ответственностью: `Player` → `Movement` (`PlayerMovement`), `Carry` (`PlayerCarry`), `Camera` (`PlayerCamera`). Новая способность — новый компонент, а не ветка `if` в `player.gd`. Сам `Player` — точка сборки: он не читает ввод и не считает правила, а отвечает на вопросы о себе (`view_basis()`, `get_hold_transform()`) и делегирует компонентам.
@@ -111,7 +177,9 @@
 ## Именование и файлы
 
 - Файлы — `snake_case.gd`, классы логики и компонентов — `class_name PascalCase`.
-- Код по фичам: `scripts/diamond/`, `scripts/player/`, `scripts/net/`, `scripts/level/`, `scripts/obstacles/`, `scripts/ui/`; сцены — `scenes/<фича>/`.
+- Код по модулям: `scripts/player/`, `scripts/components/`, `scripts/game_state/`,
+  `scripts/props/{diamond,obstacles}/`, `scripts/level/`, `scripts/save/`, `scripts/net/`,
+  `scripts/ui/`; сцены — `scenes/<фича>/`. Карта модулей и правила зависимостей — ниже.
 - Методы-запросы к хосту — `request_*`; реплицируемые поля — с комментарием.
 
 ## Тесты
@@ -121,5 +189,5 @@
 - Каждый класс логики — тест `tests/unit/test_<имя>.gd`.
 - Поведение со сценой и физикой — `tests/integration/`.
 - Проверки содержимого (состав секций, конфиги препятствий, ключи локализации, таблица лицензий) — тоже тесты.
-- Запуск: `tools\run_tests.cmd` (импорт + все тесты + проверка ошибок скриптов); один файл или папка — `tools\run_tests.cmd res://tests/unit/test_stamina.gd`. Отчёты — в `reports/` (не в git). Изменение не готово, пока тесты не зелёные. Порядок работы с ветками — `AGENTS.md`.
-- CI: `.github/workflows/tests.yml` гоняет те же тесты через `gdUnit4-action` на каждый push в `main`/`dev`/`feature/**`/`feat/**` и на pull request.
+- Запуск: `tools\run_tests.cmd` на Windows, `make test` или `tools/run_tests.sh` на Linux/macOS — оба вызывают один кросс-платформенный `tools/run_tests.py` (Python 3, только стандартная библиотека): импорт + все тесты + проверка ошибок скриптов в логе. Один файл или папка — `tools\run_tests.cmd res://tests/unit/test_stamina.gd` / `make test TARGET=res://tests/unit/test_stamina.gd`. Godot берётся из `--godot`, `GODOT_BIN`/`GODOT` или PATH. Отчёты — в `reports/` (не в git). Изменение не готово, пока тесты не зелёные. Порядок работы с ветками — `AGENTS.md`.
+- CI: `.github/workflows/tests.yml` запускает тот же `tools/run_tests.py` на `ubuntu-latest` и `windows-latest` (матрица) на каждый push в `main`/`dev`/`feature/**`/`feat/**` и на pull request; отчёт GdUnit4 сохраняется артефактом.
