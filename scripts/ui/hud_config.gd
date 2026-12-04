@@ -15,3 +15,11 @@ extends Resource
 @export var balance_critical_color := Color(1, 0.3, 0.2)
 ## Длительность затемнения в конце тревоги и проявления после сброса, с.
 @export var fade_seconds := 0.4
+## Шкала прочности алмаза (DIA-71, DESIGN.md «Интерфейс»): сколько делений и в каком виде.
+## true — плавная полоса, false — деления, которые гаснут целиком.
+@export var durability_smooth := false
+@export var durability_segments := 5
+## Цвета шкалы прочности: горящее деление, погасшее, значок алмаза.
+@export var durability_filled_color := Color(0.9, 0.28, 0.29)
+@export var durability_empty_color := Color(0.24, 0.26, 0.33)
+@export var durability_icon_color := Color(0.86, 0.93, 0.98)

@@ -8,7 +8,9 @@
 | Файл | Класс и слой | Роль |
 |---|---|---|
 | `hud.gd` | `Hud` (`Control`), узел вида | Прочность алмаза, выносливость, равновесие, лента событий, затемнение сброса |
-| `hud_config.gd` | `HudConfig` (`Resource`), данные | Тайминги, порог и цвета HUD; `data/hud_config.tres` |
+| `hud_durability_scale.gd` | `HudDurabilityScale` (`HBoxContainer`), узел вида | Шкала прочности: значок алмаза и деления или плавная полоса (DIA-71) |
+| `hud_durability_icon.gd` | `HudDurabilityIcon` (`Control`), узел вида | Значок алмаза, рисуется кодом; трещины по числу погасших делений |
+| `hud_config.gd` | `HudConfig` (`Resource`), данные | Тайминги, порог и цвета HUD, вид шкалы прочности; `data/hud_config.tres` |
 | `hud_formatter.gd` | `HudFormatter` (`RefCounted`), логика | Правила текста: какой ключ и какие аргументы; без `tr()` и узлов |
 | `hud_message.gd` | `HudMessage` (`RefCounted`), данные | Ключ, аргументы и канал сообщения |
 | `main_menu.gd` | без `class_name`, `Control`, узел | Меню: хост, подключение по адресу, справка, статус |
@@ -27,7 +29,7 @@
 - `bind_level(source: Node) -> void` — `reset_scheduled(delay)` и `section_reset(section_id)`.
 - `bind_progress(store: Node) -> void` — `checkpoint_recorded(index, checkpoint_id, record_changed)`.
 - `show_event(key: StringName) -> void` — служебное сообщение в ленту (например `ui.save.error`).
-- Своих сигналов нет. Виджеты — по `%`: `DurabilityLabel`, `StaminaPanel`, `StaminaBar`,
+- Своих сигналов нет. Виджеты — по `%`: `DurabilityScale`, `StaminaPanel`, `StaminaBar`,
   `StaminaHint`, `EventLabel`, `ResetFade`, `BalancePanel`, `BalanceBar`.
 - Зависит от `Diamond`, `CarryStatus`, `CoopCarry.Stage`, `HudConfig`, `HudFormatter`,
   `HudMessage`, `multiplayer` (свой peer id). Использует `Main`.
@@ -37,6 +39,26 @@
 - `event_seconds := 2.5`, `low_stamina_ratio := 0.25`, `normal_color := Color(1, 1, 1)`,
   `low_color := Color(1, 0.35, 0.3)`, `balance_critical_color := Color(1, 0.3, 0.2)`,
   `fade_seconds := 0.4`. Ни от чего не зависит; читают `Hud` и `HudFormatter`.
+- Шкала прочности (DIA-71): `durability_smooth := false` (true — плавная полоса),
+  `durability_segments := 5`, цвета `durability_filled_color`, `durability_empty_color`,
+  `durability_icon_color`. Читает `HudDurabilityScale`.
+
+### `HudDurabilityScale` — вид (`HBoxContainer`)
+
+- `static filled_segments(current, maximum, segments) -> int` — сколько делений горит:
+  деление — доля 1/segments, при нуле прочности — 0, у живого алмаза — минимум 1.
+- `setup(config: HudConfig) -> void` — собрать вид: значок и деления либо плавную полосу.
+- `show_value(current, maximum) -> void` — обновить шкалу и число трещин на значке.
+- `filled_count()`, `segment_count()`, `segment_color(index)`, `icon_damage()`,
+  `is_smooth()`, `bar_value()` — для тестов и отладки.
+- Зависит от `HudConfig`, `HudDurabilityIcon`; используется `Hud`, тесты
+  `test_hud_durability_scale.gd`, `test_hud_durability_view.gd`.
+
+### `HudDurabilityIcon` — вид (`Control`)
+
+- `base_color`, `outline_color`, `crack_color`, `damage_level: int` (сколько делений
+  погасло — столько трещин, не больше `MAX_CRACKS`).
+- Рисуется кодом (`_draw`), без текстуры: заглушка до арта; зависимостей нет.
 
 ### `HudFormatter` — логика (`RefCounted`)
 
