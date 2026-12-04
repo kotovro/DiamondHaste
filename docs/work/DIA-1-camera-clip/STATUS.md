@@ -2,7 +2,7 @@
 
 Ветка: `feature/DIA-1-camera-clip` (worktree `C:\Repositories\DiamondHeist-DIA-1`, от `origin/dev`
 `5f77d2a`)
-Сейчас: шаг 2 — архитектор пишет `plan.md`
+Сейчас: шаг 3 — тест-инженер пишет тесты по `plan.md`
 Обновлено: 2026-12-04
 
 | Шаг | Роль | Артефакт | Состояние |
@@ -10,9 +10,9 @@
 | H0 | владелец | задача DIA-1 | ✓ 2026-12-04 — выбрана владельцем из беклога |
 | 1 | game-designer | card.md, decision-01.md, decision-02.md | ✓ |
 | H1 | владелец | card.md | ✓ 2026-12-04 — decision-01 = **A** (прятать свою модель целиком), decision-02 = **B** (напарник камеру не сжимает, гаснет его модель) |
-| 2 | architect | plan.md | в работе |
-| H2 | владелец | | определит архитектор |
-| 3 | test-engineer | tests, qa-manual.md | |
+| 2 | architect | plan.md | ✓ 2026-12-04 |
+| H2 | владелец | | не требуется — новых RPC, слоёв, автозагрузок и правок `project.godot` нет (обоснование в `plan.md`, раздел «H2») |
+| 3 | test-engineer | tests, qa-manual.md | в работе |
 | 4 | programmer | код | |
 | 5 | reviewer | review.md | |
 | PR | ведущий | PR в dev | |
@@ -29,3 +29,7 @@
   decision-02 = B (маска пружины остаётся `world`, гаснет модель напарника вплотную к камере).
   Отсюда: автотест владельца «исключение своего тела из пружины» заменяется тестом «пока камера
   проходит сквозь тело напарника, его модель не видна».
+- 2026-12-04 architect: `plan.md` — логика `CameraClipRules` (RefCounted), шесть полей
+  `CameraConfig`, `PlayerCamera` применяет кламп/плечо/near и гасит модели, `Player` отвечает
+  `body_clearance()`/`set_model_visible()`; `player.tscn` и `project.godot` не меняются.
+  **H2 не требуется.** `plan.md` — 468 строк, тесты и задачи для трекера внутри.
