@@ -9,6 +9,13 @@ extends Node
 const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
 const CARRY_CONFIG := preload("res://data/carry_pose_config.tres")
 const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Jump"]
+## Поза-заглушка действия «положить» (DIA-58): присед и наклон поверх позы несения.
+## Заменяется настоящей анимацией без правок логики действий.
+const ACTION_ENTER_SECONDS := 0.12
+const ACTION_EXIT_SECONDS := 0.2
+const ACTION_CROUCH_DEPTH := 0.14
+const ACTION_LEAN_DEGREES := 6.0
+const ACTION_SPINE_BEND_DEGREES := 14.0
 ## Кости, которым добавляется поза несения (DIA-65).
 const CARRY_BONES: Array[String] = [
 	"DEF-upper_arm.L", "DEF-upper_arm.R",
@@ -28,6 +35,8 @@ var _skeleton: Skeleton3D
 var _current := ""
 var _carry_weight := 0.0
 var _pair_weight := 0.0
+var _action_weight := 0.0
+var _action_target := 0.0
 var _bones := {}
 
 
@@ -41,6 +50,11 @@ func _ready() -> void:
 	# Поза накладывается после AnimationPlayer: его приоритет по умолчанию 0.
 	process_priority = 100
 	_load_clips(LOCOMOTION_CLIPS)
+	# Действия (DIA-58): поза читает тот же снимок, что HUD, — без правок машины.
+	var actions := player.get_node_or_null("Actions")
+	if actions != null:
+		actions.connect(&"action_changed", _on_action_changed)
+		_on_action_changed(actions.call(&"snapshot") as ActionSnapshot)
 
 
 func _physics_process(_delta: float) -> void:
@@ -53,6 +67,7 @@ func _physics_process(_delta: float) -> void:
 
 
 ## Слой позы несения (DIA-65): вес входа/выхода и режим SOLO/PAIR, поверх анимации ног.
+## Слой действия (DIA-58) добавляется поверх и возвращается по finished/cancelled.
 func _process(delta: float) -> void:
 	if _skeleton == null or player == null or player.carry == null:
 		return
@@ -62,9 +77,33 @@ func _process(delta: float) -> void:
 		carry_config.enter_seconds, carry_config.exit_seconds)
 	_pair_weight = CarryPoseRules.approach(_pair_weight, 1.0 if coop else 0.0, delta,
 		carry_config.enter_seconds, carry_config.exit_seconds)
-	if _carry_weight <= 0.001:
+	_action_weight = CarryPoseRules.approach(_action_weight, _action_target, delta,
+		ACTION_ENTER_SECONDS, ACTION_EXIT_SECONDS)
+	_apply_action_crouch()
+	if _carry_weight > 0.001:
+		_apply_carry_pose()
+	if _action_weight > 0.001:
+		_apply_action_pose()
+
+
+## Снимок действия изменился: «положить» наклоняет позу, всё остальное — нет.
+func _on_action_changed(snapshot: ActionSnapshot) -> void:
+	if snapshot == null:
 		return
-	_apply_carry_pose()
+	_action_target = 1.0 if snapshot.active and snapshot.action_id == &"put_down" else 0.0
+
+
+## Присед и наклон всей модели (Body/Pose, не Body): поворот тела реплицируется (план, «Риски»).
+func _apply_action_crouch() -> void:
+	var weight := clampf(_action_weight, 0.0, 1.0)
+	player.pose.position = Vector3(0.0, -ACTION_CROUCH_DEPTH * weight, 0.0)
+	player.pose.rotation = Vector3(deg_to_rad(ACTION_LEAN_DEGREES) * weight, 0.0, 0.0)
+
+
+func _apply_action_pose() -> void:
+	var weight := clampf(_action_weight, 0.0, 1.0)
+	_pose_spine_weighted("DEF-spine.002", ACTION_SPINE_BEND_DEGREES * 0.5, 0.0, weight)
+	_pose_spine_weighted("DEF-spine.003", ACTION_SPINE_BEND_DEGREES * 0.5, 0.0, weight)
 
 
 func _apply_carry_pose() -> void:
@@ -98,23 +137,28 @@ func _pose_upper_arm(bone: String, lift_deg: float, inward_deg: float) -> void:
 		return
 	var offset := _quat(index, Vector3.LEFT, lift_deg) \
 		* _quat(index, Vector3.BACK, inward_deg)
-	_blend_bone(index, offset)
+	_blend_bone(index, offset, _carry_weight)
 
 
 func _pose_forearm(bone: String, bend_deg: float) -> void:
 	var index := bone_index(bone)
 	if index < 0:
 		return
-	_blend_bone(index, _quat(index, Vector3.RIGHT, bend_deg))
+	_blend_bone(index, _quat(index, Vector3.RIGHT, bend_deg), _carry_weight)
 
 
 func _pose_spine(bone: String, lean_deg: float, roll_deg: float) -> void:
+	_pose_spine_weighted(bone, lean_deg, roll_deg, _carry_weight)
+
+
+func _pose_spine_weighted(bone: String, lean_deg: float, roll_deg: float,
+		weight: float) -> void:
 	var index := bone_index(bone)
 	if index < 0:
 		return
 	var offset := _quat(index, Vector3.RIGHT, lean_deg) \
 		* _quat(index, Vector3.BACK, roll_deg)
-	_blend_bone(index, offset)
+	_blend_bone(index, offset, weight)
 
 
 ## Поворот вокруг мировой оси в системе кости.
@@ -126,14 +170,14 @@ func _quat(index: int, world_axis: Vector3, degrees: float) -> Quaternion:
 
 
 ## Зафиксировать кость в позе: rest * offset, с весом входа/выхода (0 — анимация как есть).
-func _blend_bone(index: int, offset: Quaternion) -> void:
-	var weight := clampf(_carry_weight, 0.0, 1.0)
-	if weight <= 0.001:
+func _blend_bone(index: int, offset: Quaternion, weight: float) -> void:
+	var clamped := clampf(weight, 0.0, 1.0)
+	if clamped <= 0.001:
 		return
 	var rest := _skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
 	var target := (rest * offset).normalized()
 	var current := _skeleton.get_bone_pose_rotation(index)
-	_skeleton.set_bone_pose_rotation(index, current.slerp(target, weight))
+	_skeleton.set_bone_pose_rotation(index, current.slerp(target, clamped))
 
 
 ## Ось в системе кости: rest-базис переводит мировую ось в локальную.

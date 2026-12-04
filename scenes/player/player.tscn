@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Resource" path="res://data/movement_config.tres" id="2_movement"]
@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://scripts/player/player_animator.gd" id="10_animator"]
 [ext_resource type="Script" path="res://scripts/player/player_ragdoll.gd" id="11_ragdoll"]
 [ext_resource type="Resource" path="res://data/caught_feedback_config.tres" id="12_caught_cfg"]
+[ext_resource type="Script" path="res://scripts/player/player_actions.gd" id="13_actions"]
+[ext_resource type="Resource" path="res://data/action_config.tres" id="14_action_config"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -80,6 +82,10 @@ config = ExtResource("4_carry_config")
 [node name="Movement" type="Node" parent="."]
 script = ExtResource("6_movement")
 config = ExtResource("2_movement")
+
+[node name="Actions" type="Node" parent="."]
+script = ExtResource("13_actions")
+config = ExtResource("14_action_config")
 
 [node name="Animator" type="Node" parent="."]
 script = ExtResource("10_animator")

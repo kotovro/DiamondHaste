@@ -1,0 +1,140 @@
+class_name PlayerActions
+extends Node
+## Компонент персонажа: действия (DIA-58, T-47) — тонкий адаптер вокруг машины `ActionState`.
+##
+## Переводит мир Godot в вызовы логики: нажатия движения/прыжка, блок управления тревогой
+## (T-20) и потерю алмаза — в отмену, а время — в тик машины. Стартуют действия снаружи
+## (`PlayerCarry` по E: «взять»/«положить»), потому ввод действий остаётся в одном месте.
+## Машина работает только у владельца персонажа: у напарника своя, его действие локально.
+##
+## Наблюдатели (поза `PlayerAnimator`, подсказка `Hud`) подписываются на снимок
+## `ActionSnapshot` по контракту T-31: сигнал `action_changed(snapshot)` и метод `snapshot()`.
+
+## Состояние действия изменилось (старт, завершение, отмена).
+signal action_changed(snapshot: ActionSnapshot)
+## Действие доиграло до конца — точка для эффекта в конце (сейчас мапит `PlayerCarry`).
+signal action_finished(action_id: StringName)
+## Действие сорвано — эффекта нет, хост не уведомлён.
+signal action_cancelled(action_id: StringName, reason: int)
+
+const MOVE_ACTIONS: Array[StringName] = [
+	&"move_forward", &"move_back", &"move_left", &"move_right",
+]
+
+## Правила и длительности действий; правятся в `data/action_config.tres` (T-49).
+@export var config: ActionConfig:
+	set(value):
+		config = value
+		if _state != null:
+			_rebuild_state()
+
+var _state: ActionState
+var _carry: Node
+var _carrying := false
+var _started_carrying := false
+
+@onready var player: Player = get_parent()
+
+
+func _ready() -> void:
+	if config == null:
+		config = ActionConfig.new()
+	_rebuild_state()
+	# Потеря алмаза (сигнал компонента переноса) — правило отмены, без опроса состояния.
+	_carry = get_parent().get_node_or_null("Carry")
+	if _carry != null:
+		_carry.connect(&"carrying_changed", _on_carrying_changed)
+	# У не-владельца нет ни ввода, ни локальной машины действий.
+	set_physics_process(is_multiplayer_authority())
+
+
+## Начать действие: false — машина занята (К2) или действие неизвестно.
+func start(action_id: StringName) -> bool:
+	return _state.start(action_id) if _state != null else false
+
+
+func is_busy() -> bool:
+	return _state != null and _state.is_busy()
+
+
+func current() -> StringName:
+	return _state.current() if _state != null else &""
+
+
+func progress() -> float:
+	return _state.progress() if _state != null else 0.0
+
+
+## Снимок для наблюдателей (контракт T-31, как `CarryStatus` в DIA-56).
+func snapshot() -> ActionSnapshot:
+	if _state == null:
+		return ActionSnapshot.of(&"", false, 0.0)
+	return _state.snapshot()
+
+
+func _physics_process(delta: float) -> void:
+	if _state == null or not _state.is_busy():
+		return
+	var reason := _cancel_reason()
+	if reason >= 0:
+		_state.cancel(reason)
+		return
+	_state.update(delta)
+
+
+## Первое сработавшее правило отмены или -1, если действие продолжается.
+func _cancel_reason() -> int:
+	if config == null:
+		return -1
+	if config.cancel_on_move and _movement_pressed():
+		return ActionState.CancelReason.MOVE
+	if config.cancel_on_jump and Input.is_action_pressed(&"jump"):
+		return ActionState.CancelReason.JUMP
+	if config.cancel_on_controls_locked and player != null and player.is_controls_locked():
+		return ActionState.CancelReason.LOCKED
+	if config.cancel_on_lost_item and _started_carrying and not _carrying:
+		return ActionState.CancelReason.LOST_ITEM
+	return -1
+
+
+func _movement_pressed() -> bool:
+	for action: StringName in MOVE_ACTIONS:
+		if Input.is_action_pressed(action):
+			return true
+	return false
+
+
+func _on_carrying_changed(carrying: bool) -> void:
+	_carrying = carrying
+
+
+func _on_state_started(_action_id: StringName) -> void:
+	_started_carrying = _carrying
+	action_changed.emit(_state.snapshot())
+
+
+func _on_state_finished(action_id: StringName) -> void:
+	_started_carrying = false
+	action_finished.emit(action_id)
+	action_changed.emit(_state.snapshot())
+
+
+func _on_state_cancelled(action_id: StringName, reason: int) -> void:
+	_started_carrying = false
+	action_cancelled.emit(action_id, reason)
+	action_changed.emit(_state.snapshot())
+
+
+## Пересобрать машину под новый конфиг (числа и правила правятся в данных, T-49).
+func _rebuild_state() -> void:
+	if _state != null:
+		if _state.started.is_connected(_on_state_started):
+			_state.started.disconnect(_on_state_started)
+		if _state.finished.is_connected(_on_state_finished):
+			_state.finished.disconnect(_on_state_finished)
+		if _state.cancelled.is_connected(_on_state_cancelled):
+			_state.cancelled.disconnect(_on_state_cancelled)
+	_state = ActionState.new(config)
+	_state.started.connect(_on_state_started)
+	_state.finished.connect(_on_state_finished)
+	_state.cancelled.connect(_on_state_cancelled)

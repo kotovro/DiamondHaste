@@ -10,6 +10,10 @@ extends Node
 ## Состояние переноса и выносливости — событийный снимок CarryStatus (DIA-56): сигнал
 ## status_changed(status) и метод status() для начального снимка. Подписчики (HUD, звук,
 ## подсказки) берут данные из payload и не читают stamina/config/components напрямую.
+##
+## Ввод действий (E/Q/F) остаётся здесь: «взять» и «положить» идут через машину
+## `PlayerActions` (DIA-58, К2), а эффект по её завершении — существующие
+## `Diamond.request_pick_up`/`request_put_down`. Пока действие идёт, другие не стартуют.
 
 ## Персонаж взял алмаз или перестал его нести.
 signal carrying_changed(carrying: bool)
@@ -22,6 +26,7 @@ var stamina: Stamina
 
 var _diamond: Diamond
 var _carrying := false
+var _actions: Node
 
 @onready var player: Player = get_parent()
 
@@ -34,6 +39,10 @@ func _ready() -> void:
 	stamina = Stamina.from_config(config)
 	stamina.depleted.connect(_on_stamina_depleted)
 	stamina.changed.connect(_on_stamina_changed)
+	# Машина действий живёт рядом: по её завершении применяется эффект (DIA-58).
+	_actions = get_parent().get_node_or_null("Actions")
+	if _actions != null:
+		_actions.connect(&"action_finished", _on_action_finished)
 	_emit_status()
 
 
@@ -134,12 +143,17 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_controls_locked():
 		return
+	# Пока действие идёт, другие не стартуют и не копятся в очередь (К2).
+	if _action_busy():
+		return
 	if event.is_action_pressed("interact"):
 		if _carrying:
-			put_down()
+			_start_action(&"put_down")
 		elif _diamond != null and _diamond.carrier_id != 0:
 			join_carry()
 		else:
+			# «Взять» по решению 01 = C мгновенное: у него нет позы и нет отмены, поэтому
+			# эффект применяется сразу, а не через машину (К1: алмаз в руках в тот же кадр).
 			pick_up()
 	elif event.is_action_pressed("pass_diamond"):
 		pass_diamond()
@@ -148,6 +162,34 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("level_balance"):
 		if is_coop():
 			_diamond.request_level.rpc_id(1)
+
+
+## Действие идёт: ввод действий заблокирован (К2).
+func _action_busy() -> bool:
+	return _actions != null and bool(_actions.call(&"is_busy"))
+
+
+## Старт действия через машину: эффект применит _apply_action по её завершении (DIA-58).
+func _start_action(action_id: StringName) -> void:
+	if _actions == null:
+		_apply_action(action_id)
+		return
+	# busy/неизвестное действие — false, эффекта нет; без очереди и без повтора (К2).
+	_actions.call(&"start", action_id)
+
+
+## Маппинг «идентификатор действия → эффект» в одном месте (plan.md, «Порядок отмены», п. 4).
+func _apply_action(action_id: StringName) -> void:
+	match action_id:
+		&"pick_up":
+			pick_up()
+		&"put_down":
+			put_down()
+
+
+## Действие доиграло: применяем его эффект существующими запросами к хосту.
+func _on_action_finished(action_id: StringName) -> void:
+	_apply_action(action_id)
 
 
 func _on_carrier_changed(carrier_id: int) -> void:
