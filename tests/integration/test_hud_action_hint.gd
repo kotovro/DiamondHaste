@@ -115,9 +115,9 @@ func _bind() -> bool:
 		.override_failure_message("нет %s" % HUD_SCRIPT_PATH).is_not_null()
 	if hud_script == null:
 		return false
-	assert_bool(hud_script.has_method(&"bind_actions")) \
+	assert_bool(_script_has_method(hud_script, &"bind_actions")) \
 		.override_failure_message("у Hud нет bind_actions(source): контракт снимка T-31 (plan.md)").is_true()
-	if not hud_script.has_method(&"bind_actions"):
+	if not _script_has_method(hud_script, &"bind_actions"):
 		return false
 	var script := _load_script(ACTION_SNAPSHOT_PATH)
 	assert_object(script) \
@@ -202,3 +202,12 @@ func _load_script(path: String) -> GDScript:
 	if not FileAccess.file_exists(path):
 		return null
 	return load(path) as GDScript
+
+
+## Есть ли у скрипта метод (в том числе instance-метод): в Godot 4.7
+## Script.has_method() истинен только для static/встроенных, поэтому смотрим список методов.
+func _script_has_method(script: Script, method: StringName) -> bool:
+	for entry: Dictionary in script.get_script_method_list():
+		if StringName(entry.get("name", "")) == method:
+			return true
+	return false
