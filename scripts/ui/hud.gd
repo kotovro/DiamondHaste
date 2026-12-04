@@ -17,6 +17,7 @@ extends Control
 @onready var stamina_bar: ProgressBar = %StaminaBar
 @onready var stamina_hint: Label = %StaminaHint
 @onready var event_label: Label = %EventLabel
+@onready var action_hint: Label = %ActionHint
 @onready var reset_fade: ColorRect = %ResetFade
 @onready var balance_panel: Control = %BalancePanel
 @onready var balance_bar: ProgressBar = %BalanceBar
@@ -25,6 +26,7 @@ var _event_tween: Tween
 var _fade_tween: Tween
 var _formatter: HudFormatter
 var _status_source: Node
+var _actions_source: Node
 var _level_source: Node
 var _progress_source: Node
 var _last_status: CarryStatus
@@ -42,6 +44,8 @@ func _ready() -> void:
 	stamina_panel.hide()
 	balance_panel.hide()
 	event_label.text = ""
+	action_hint.text = ""
+	action_hint.hide()
 	reset_fade.modulate.a = 0.0
 	reset_fade.hide()
 
@@ -82,6 +86,21 @@ func bind_status_source(source: Node) -> void:
 	_status_source = source
 	source.connect(&"status_changed", _on_status_changed)
 	_on_status_changed(source.call(&"status") as CarryStatus)
+
+
+## Подписка на источник действий персонажа (DIA-58, контракт снимка T-31): сигнал
+## action_changed(snapshot: ActionSnapshot) и метод snapshot() для начального состояния.
+## Подключён только к своему персонажу (Main): подсказка — локальному игроку.
+func bind_actions(source: Node) -> void:
+	if _actions_source != null and is_instance_valid(_actions_source) \
+			and _actions_source.is_connected(&"action_changed", _on_action_changed):
+		_actions_source.disconnect(&"action_changed", _on_action_changed)
+	_actions_source = source
+	if source == null:
+		_on_action_changed(null)
+		return
+	source.connect(&"action_changed", _on_action_changed)
+	_on_action_changed(source.call(&"snapshot") as ActionSnapshot)
 
 
 ## Подписка на события уровня (DIA-12): reset_scheduled(delay) — тайминг презентации,
@@ -134,6 +153,24 @@ func _on_status_changed(status: CarryStatus) -> void:
 	stamina_bar.modulate = config.low_color if status.stamina_ratio < config.low_stamina_ratio \
 		else config.normal_color
 	_refresh_stamina_hint()
+
+
+## Состояние действия из снимка: «кладёшь…» — только пока укладка идёт; отмена и
+## завершение убирают подсказку, мгновенное «взять» её не показывает (DIA-58, К3).
+func _on_action_changed(snapshot: ActionSnapshot) -> void:
+	if snapshot == null:
+		_show_action_hint(null)
+		return
+	_show_action_hint(_formatter.action_hint(snapshot.action_id, snapshot.active))
+
+
+func _show_action_hint(message: HudMessage) -> void:
+	if message == null:
+		action_hint.text = ""
+		action_hint.hide()
+		return
+	action_hint.text = _text(message)
+	action_hint.show()
 
 
 ## Подсказка выносливости зависит от того, несём ли вдвоём (DIA-50).

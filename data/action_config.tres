@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ActionConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/action_config.gd" id="1_action_config"]
+
+[resource]
+script = ExtResource("1_action_config")
+pick_up_seconds = 0.0
+put_down_seconds = 0.45
+cancel_on_move = true
+cancel_on_jump = true
+cancel_on_controls_locked = true
+cancel_on_lost_item = true
+block_other_actions = true
+move_speed_multiplier = 1.0

@@ -52,6 +52,18 @@ func stamina_hint(carrying: bool, ratio: float, min_ratio_to_pick_up: float, coo
 	return HudMessage.of(&"hud.stamina.resting", [], HudMessage.Channel.HINT)
 
 
+# --- Подсказка действия (DIA-58) ----------------------------------------------
+
+## Подсказка о действии, которое сейчас идёт у игрока; null — показывать нечего.
+## Мгновенное «взять» (0 с) подсказки не получает: укладка — единственное длинное действие.
+func action_hint(action_id: StringName, active: bool) -> HudMessage:
+	if not active:
+		return null
+	if action_id == &"put_down":
+		return HudMessage.of(&"hud.action.putting_down", [], HudMessage.Channel.HINT)
+	return null
+
+
 # --- Прочность -----------------------------------------------------------------
 
 func durability(current: float, maximum: float) -> HudMessage:

@@ -112,6 +112,10 @@ func _on_player_ready(player: Player) -> void:
 	if player.is_multiplayer_authority():
 		player.view.set_active(true)
 		hud.bind_status_source(player.carry)
+		# Подсказка действия — только своему игроку: источник снимка его компонент Actions.
+		var actions := player.get_node_or_null("Actions")
+		if actions != null:
+			hud.bind_actions(actions)
 
 
 ## Запись прогресса не удалась после повторов (DIA-69): игра идёт, повторим на следующем

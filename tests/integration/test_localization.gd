@@ -33,6 +33,11 @@ const HUD_VIEW_DYNAMIC_ARGS := ["message.key", "arg"]
 const OVERLAY_VIEW_PATH := "res://scripts/ui/session_overlay.gd"
 const OVERLAY_VIEW_DYNAMIC_ARGS := ["key"]
 
+## Ключи фичи DIA-58: подсказка действия в HUD (plan.md, «Файлы»; decision-04 = C).
+## Список явный, потому что до реализации hud.gd ключ ещё не упоминает, и общий
+## инвариантный тест ниже его не увидит.
+const ACTION_HINT_KEYS := ["hud.action.putting_down"]
+
 ## Свойства сцены, которые видит игрок. Имена узлов и служебные свойства не проверяются.
 const PLAYER_TEXT_PROPERTIES := ["text", "title", "placeholder_text", "tooltip_text"]
 ## Значения этих свойств сцены — ключи .po, а не готовый текст.
@@ -62,6 +67,24 @@ func test_locale_file_has_entries() -> void:
 	assert_array(entries.keys()) \
 		.override_failure_message("%s пуст: в нём нет ни одной пары msgid/msgstr" % PO_PATH) \
 		.is_not_empty()
+
+
+func test_action_hint_keys_are_translated() -> void:
+	var translations := _read_po()
+	var missing: Array = []
+	var empty: Array = []
+	for key: String in ACTION_HINT_KEYS:
+		if not translations.has(key):
+			missing.append(key)
+			continue
+		if str(translations[key]).strip_edges().is_empty():
+			empty.append(key)
+	assert_array(missing) \
+		.override_failure_message("ключи подсказки действия из plan.md DIA-58 отсутствуют в %s:\n%s" % [PO_PATH, _lines(missing)]) \
+		.is_empty()
+	assert_array(empty) \
+		.override_failure_message("у ключей подсказки действия пустой msgstr в %s:\n%s" % [PO_PATH, _lines(empty)]) \
+		.is_empty()
 
 
 func test_all_tr_keys_are_translated() -> void:
