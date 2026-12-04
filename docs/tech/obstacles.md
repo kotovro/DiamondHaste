@@ -8,7 +8,7 @@ DIA-5: T-23, T-25, T-34…T-36). Журнал — `00-index.md`.
 ## 1. Препятствие
 
 **Состав.** Сцена в `scenes/props/<имя>.tscn` (работает без уровня) + `<Имя>Config` в
-`scripts/obstacles/` с `.tres` в `data/` + класс логики `RefCounted`. Общий базовый класс
+`scripts/props/obstacles/` с `.tres` в `data/` + класс логики `RefCounted`. Общий базовый класс
 узлов не заводим (`ARCHITECTURE.md`, «Композиция»): общий набор — утиный контракт ниже,
 его проверяет контрактный тест `tests/integration/test_obstacle_contract.gd`.
 

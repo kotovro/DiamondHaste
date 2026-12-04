@@ -36,6 +36,10 @@ desktop.ini
 .vscode/
 .idea/
 
+# Python (tools/run_tests.py, tools/lag_proxy.py)
+__pycache__/
+*.pyc
+
 # GdUnit4 test reports
 /reports/
 

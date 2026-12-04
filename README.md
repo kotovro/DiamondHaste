@@ -59,10 +59,13 @@ Q — передать, F — бросить, Esc — отпустить кур�
 
 ## Разработка
 
-- Проверка перед любым слиянием: `tools\run_tests.cmd` должен закончиться `VALIDATION OK`.
+- Проверка перед любым слиянием: `tools\run_tests.cmd` (Windows) или `make test`
+  (Linux/macOS) должен закончиться `VALIDATION OK`. Обе команды вызывают один
+  кросс-платформенный `tools/run_tests.py` (нужен Python 3): импорт, все тесты, скан лога.
   Один файл: `tools\run_tests.cmd res://tests/unit/test_stamina.gd`.
 - Тесты — GdUnit4 (`addons/gdUnit4`), в `tests/unit` и `tests/integration`.
-  CI гоняет их на каждый push и pull request (`.github/workflows/tests.yml`).
+  CI гоняет их на Windows и Linux на каждый push и pull request
+  (`.github/workflows/tests.yml`).
 - Правила кода — [`ARCHITECTURE.md`](ARCHITECTURE.md).
 - Справочник классов Godot именно нашей версии: `tools\gen_class_ref.cmd` выгружает его в
   `.godot\class_ref\` (XML по классу на файл, в git не попадает).
@@ -99,7 +102,8 @@ CI (`.github/workflows/release.yml`) прогонит тесты, соберёт
 ## Структура
 
 ```
-scripts/   код по фичам: diamond, player, net, ui
+scripts/   код по модулям: player, components, game_state, props/{diamond,obstacles},
+           level, save, net, ui (карта — ARCHITECTURE.md, детали — README.md папки)
 scenes/    сцены: уровень, персонаж, алмаз, интерфейс
 data/      конфиги баланса (.tres)
 assets/    материалы и модели (модели — из хранилища)

@@ -1,10 +1,10 @@
 [gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/props/training_crate.gd" id="1_script"]
-[ext_resource type="Script" path="res://scripts/durability/durability_component.gd" id="2_comp"]
+[ext_resource type="Script" path="res://scripts/components/durability/durability_component.gd" id="2_comp"]
 [ext_resource type="Resource" path="res://data/training_crate_durability.tres" id="3_cfg"]
-[ext_resource type="Script" path="res://scripts/durability/durability_look.gd" id="4_look"]
-[ext_resource type="Script" path="res://scripts/durability/durability_audio.gd" id="5_audio"]
+[ext_resource type="Script" path="res://scripts/components/durability/durability_look.gd" id="4_look"]
+[ext_resource type="Script" path="res://scripts/components/durability/durability_audio.gd" id="5_audio"]
 [ext_resource type="Resource" path="res://data/durability_audio_config.tres" id="6_audio_cfg"]
 [ext_resource type="AudioStreamWAV" path="res://audio/sfx/durability/durability_damaged_01.wav" id="7_damaged"]
 [ext_resource type="AudioStreamWAV" path="res://audio/sfx/durability/durability_destroyed_01.wav" id="8_destroyed"]
