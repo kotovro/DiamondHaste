@@ -7,12 +7,12 @@ extends Control
 ## (DIA-56), тайминг затемнения — событием reset_scheduled(delay) секции. HUD не читает
 ## потроха Player/PlayerCarry/SectionConfig: только сигналы и снимок status().
 ## Что показать решает HudFormatter, числа и цвета — HudConfig. Main подключает алмаз
-## (bind_diamond), источник статуса (bind_status_source), источник действий (bind_actions)
-## и секцию (bind_section).
+## (bind_diamond), источник статуса (bind_status_source) и секцию (bind_section).
+## Прочность алмаза показывает HudDurabilityScale: значок и шкала (DIA-71).
 
 @export var config: HudConfig
 
-@onready var durability_label: Label = %DurabilityLabel
+@onready var durability_scale: HudDurabilityScale = %DurabilityScale
 @onready var stamina_panel: Control = %StaminaPanel
 @onready var stamina_bar: ProgressBar = %StaminaBar
 @onready var stamina_hint: Label = %StaminaHint
@@ -37,6 +37,7 @@ func _ready() -> void:
 	if config == null:
 		config = HudConfig.new()
 	_formatter = HudFormatter.from_config(config, multiplayer.get_unique_id())
+	durability_scale.setup(config)
 	# До подключения свой id у клиента равен 1 (офлайн) — обновляем, когда он станет известен.
 	multiplayer.connected_to_server.connect(_refresh_local_id)
 	multiplayer.peer_connected.connect(_on_peer_connected_local_id)
@@ -132,7 +133,7 @@ func show_event(key: StringName) -> void:
 
 
 func _on_durability_changed(current: float, maximum: float) -> void:
-	durability_label.text = _text(_formatter.durability(current, maximum))
+	durability_scale.show_value(current, maximum)
 
 
 func _on_damaged(amount: float, current: float, maximum: float) -> void:
