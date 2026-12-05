@@ -409,6 +409,304 @@ func test_aim_azimuth_comes_from_body_and_not_from_view_pitch() -> void:
 	await TestWorld.physics_frames(self, 2)
 
 
+# --- Заморозка прицела правой кнопкой мыши (решение владельца 2026-12-05) -------
+#
+# ПКМ при идущем прицеле фиксирует направление броска и разворот корпуса: камеру можно
+# вести, а дуга и точка падения остаются на месте. Отпускание ПКМ возвращает слежение,
+# конец прицела снимает заморозку сам.
+
+
+func test_aim_lock_freezes_direction_and_path() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var frozen := _aim_direction(host_player)
+	var before_path: Variant = _aim_path(aim)
+	if before_path == null:
+		return
+	var before_points := _points(before_path)
+	assert_int(before_points.size()) \
+		.override_failure_message("подготовка: у линии есть ≥2 точки — точку обрыва сравнивать есть с чем") \
+		.is_greater_equal(2)
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("ПКМ при идущем прицеле замораживает направление броска") \
+		.is_true()
+	_set_yaw(host_player, deg_to_rad(40.0))
+	_set_pitch(host_player, deg_to_rad(10.0))
+	await TestWorld.physics_frames(self, 3)
+	assert_vector(_aim_direction(host_player)) \
+		.override_failure_message("при заморозке aim_direction() не меняется после поворота вида") \
+		.is_equal_approx(frozen, Vector3.ONE * 0.001)
+	var after_path: Variant = _aim_path(aim)
+	if after_path == null:
+		return
+	var after_points := _points(after_path)
+	assert_int(after_points.size()) \
+		.override_failure_message("при заморозке path() тот же: число точек не изменилось") \
+		.is_equal(before_points.size())
+	if after_points.is_empty() or before_points.is_empty():
+		return
+	assert_vector(after_points[after_points.size() - 1]) \
+		.override_failure_message("при заморозке точка обрыва линии не поехала за камерой") \
+		.is_equal_approx(before_points[before_points.size() - 1], Vector3.ONE * 0.001)
+	_release_aim_lock()
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+func test_body_stays_while_aim_locked_and_turns_after_release() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()).is_true()
+	var before_body := host_player.body.rotation.y
+	_set_yaw(host_player, deg_to_rad(40.0))
+	await TestWorld.physics_frames(self, _frames(0.8))
+	assert_float(absf(angle_difference(host_player.body.rotation.y, before_body))) \
+		.override_failure_message("пока прицел заморожен, корпус не доворачивает за камерой (%.2f против %.2f)" \
+			% [host_player.body.rotation.y, before_body]) \
+		.is_less(0.01)
+	_release_aim_lock()
+	await TestWorld.physics_frames(self, _frames(0.8))
+	assert_float(absf(angle_difference(host_player.body.rotation.y, host_player.view.yaw()))) \
+		.override_failure_message("после отпускания ПКМ корпус снова доворачивается к виду (%.2f против yaw %.2f)" \
+			% [host_player.body.rotation.y, host_player.view.yaw()]) \
+		.is_less(0.05)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+func test_release_aim_lock_resumes_tracking() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var frozen := _aim_direction(host_player)
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()).is_true()
+	_set_yaw(host_player, deg_to_rad(40.0))
+	await TestWorld.physics_frames(self, _frames(0.8))
+	assert_float(_flat(frozen).dot(_flat(_aim_direction(host_player)))) \
+		.override_failure_message("до отпускания ПКМ направление всё ещё заморожено") \
+		.is_greater(0.999)
+	_release_aim_lock()
+	await TestWorld.physics_frames(self, _frames(0.8))
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("отпускание ПКМ снимает заморозку") \
+		.is_false()
+	var resumed := _aim_direction(host_player)
+	assert_float(_flat(resumed).dot(_flat(host_player.facing_direction()))) \
+		.override_failure_message("после отпускания ПКМ aim_direction() снова идёт от корпуса (dot ≈ 1)") \
+		.is_greater(0.999)
+	assert_float(_flat(resumed).dot(_flat(frozen))) \
+		.override_failure_message("после отпускания ПКМ направление ушло за новым видом") \
+		.is_less(0.9)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+func test_throw_uses_locked_direction() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var frozen := _aim_direction(host_player)
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()).is_true()
+	_set_yaw(host_player, deg_to_rad(40.0))
+	_set_pitch(host_player, deg_to_rad(10.0))
+	await TestWorld.physics_frames(self, 3)
+	assert_vector(_aim_direction(host_player)) \
+		.override_failure_message("подготовка: направление осталось замороженным") \
+		.is_equal_approx(frozen, Vector3.ONE * 0.001)
+	_release_throw()
+	assert_int(diamond_signals.count("thrown")) \
+		.override_failure_message("К3: отпускание F бросает алмаз") \
+		.is_equal(1)
+	var expected := frozen * diamond.config.throw_speed + Vector3.UP * diamond.config.throw_lift
+	assert_vector(diamond.linear_velocity) \
+		.override_failure_message("бросок идёт по замороженному направлению, а не по новому виду") \
+		.is_equal_approx(expected, Vector3.ONE * SPEED_TOLERANCE)
+	await TestWorld.physics_frames(self, 2)
+
+
+func test_aim_lock_clears_when_aim_ends() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()).is_true()
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("отпускание F (бросок) снимает заморозку") \
+		.is_false()
+	# Новый прицел не наследует старую заморозку.
+	diamond.reset_to_start()
+	await TestWorld.physics_frames(self, 2)
+	host_player.carry.pick_up()
+	await TestWorld.physics_frames(self, 3)
+	assert_int(diamond.carrier_id) \
+		.override_failure_message("подготовка: алмаз снова в руках") \
+		.is_equal(1)
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("новый прицел начинается без заморозки") \
+		.is_false()
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+func test_aim_lock_ignored_outside_aim() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	# Без прицела заморозка не включается.
+	host_player.set_aim_lock(true)
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("set_aim_lock(true) без прицела не включается") \
+		.is_false()
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("ПКМ без прицела ничего не морозит") \
+		.is_false()
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, false)
+	await TestWorld.physics_frames(self, 1)
+	# ПКМ во время «положить» не ломает действие.
+	await _pick_up()
+	_push_action("interact")
+	await TestWorld.physics_frames(self, 2)
+	assert_str(String(actions.call(&"current"))) \
+		.override_failure_message("подготовка: идёт «положить»") \
+		.is_equal("put_down")
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 2)
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("ПКМ во время «положить» не включает заморозку") \
+		.is_false()
+	assert_str(String(actions.call(&"current"))) \
+		.override_failure_message("ПКМ во время «положить» не срывает действие") \
+		.is_equal("put_down")
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, false)
+	await TestWorld.physics_frames(self, _frames_for_put_down() + 8)
+	assert_int(diamond_signals.count("put_down")) \
+		.override_failure_message("«положить» доходит до конца") \
+		.is_equal(1)
+	assert_int(diamond_signals.count("thrown")) \
+		.override_failure_message("ПКМ во время «положить» ничего не бросает") \
+		.is_equal(0)
+
+
+## Замороженный прицел держит корпус совсем — даже когда игрок идёт: шаг вбок не должен
+## менять только что зафиксированное направление броска. После отпускания ПКМ корпус снова
+## доворачивается (в прицеле — к виду).
+func test_aim_lock_holds_body_while_moving() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()).is_true()
+	var before_body := host_player.body.rotation.y
+	Input.action_press("move_left")
+	await TestWorld.physics_frames(self, _frames(0.5))
+	assert_float(absf(angle_difference(host_player.body.rotation.y, before_body))) \
+		.override_failure_message("пока прицел заморожен, корпус не доворачивает и к движению (%.2f против %.2f)" \
+			% [host_player.body.rotation.y, before_body]) \
+		.is_less(0.001)
+	# Вид уводим, пока корпус ещё заморожен: после отпускания ПКМ ему есть куда довернуться.
+	_set_yaw(host_player, deg_to_rad(40.0))
+	await TestWorld.physics_frames(self, 3)
+	assert_float(absf(angle_difference(host_player.body.rotation.y, before_body))) \
+		.override_failure_message("поворот вида не размораживает корпус") \
+		.is_less(0.001)
+	_release_aim_lock()
+	await TestWorld.physics_frames(self, _frames(0.8))
+	assert_float(absf(angle_difference(host_player.body.rotation.y, before_body))) \
+		.override_failure_message("после отпускания ПКМ корпус снова доворачивается (%.2f против %.2f)" \
+			% [host_player.body.rotation.y, before_body]) \
+		.is_greater(0.05)
+	Input.action_release("move_left")
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+func test_aim_lock_clears_on_lost_item() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()).is_true()
+	diamond.request_pass()
+	await TestWorld.physics_frames(self, 3)
+	assert_int(diamond.carrier_id) \
+		.override_failure_message("подготовка: алмаз у напарника") \
+		.is_equal(2)
+	assert_bool(_is_aiming(host_player)) \
+		.override_failure_message("К6: потеря алмаза снимает прицел") \
+		.is_false()
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("потеря алмаза снимает и заморозку прицела") \
+		.is_false()
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+func test_aim_lock_clears_on_controls_lock() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, true)
+	await TestWorld.physics_frames(self, 1)
+	assert_bool(host_player.is_aim_locked()).is_true()
+	host_player.set_controls_locked(true)
+	await TestWorld.physics_frames(self, 3)
+	assert_bool(_is_aiming(host_player)) \
+		.override_failure_message("К6/T-20: блок управления снимает прицел") \
+		.is_false()
+	assert_bool(host_player.is_aim_locked()) \
+		.override_failure_message("блок управления снимает и заморозку прицела") \
+		.is_false()
+	host_player.set_controls_locked(false)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
 # --- К2: линия совпадает с фактическим полётом ----------------------------------
 
 
@@ -1231,6 +1529,20 @@ func _push_action(action_name: String) -> void:
 	event.action = action_name
 	event.pressed = true
 	get_viewport().push_input(event)
+
+
+## Правая кнопка мыши: настоящее событие ввода через viewport (действия в project.godot нет —
+## владелец решил обрабатывать её событием, не InputMap).
+func _push_mouse_button(button: MouseButton, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	event.position = get_viewport().get_visible_rect().size * 0.5
+	get_viewport().push_input(event)
+
+
+func _release_aim_lock() -> void:
+	_push_mouse_button(MOUSE_BUTTON_RIGHT, false)
 
 
 # --- Помощники: сцена и ввод ----------------------------------------------------

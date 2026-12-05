@@ -95,7 +95,7 @@ msgid "hud.action.putting_down"
 msgstr "Кладёшь алмаз…"
 
 msgid "hud.action.aiming"
-msgstr "Прицел: отпусти F — бросок"
+msgstr "Прицел: отпусти F — бросок · ПКМ — зафиксировать"
 
 msgid "hud.event.picked_up"
 msgstr "%s взял алмаз"
