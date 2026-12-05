@@ -14,14 +14,17 @@ extends CharacterBody3D
 ## Высота центра положенного алмаза над ступнями, м.
 const DROP_HEIGHT := 0.25
 
-const HOST_COLOR := Color(0.95, 0.55, 0.2)
-const CLIENT_COLOR := Color(0.25, 0.55, 0.95)
+## Каталог скинов по роли игрока (хост/клиент); переопределяется в тестах и редакторе.
+const SKIN_CATALOG_PATH := "res://data/skins/catalog.tres"
 
 @export var movement: MovementConfig
+@export var skin_catalog: SkinCatalog
 
 @onready var body: Node3D = $Body
 ## Визуальная поза модели: локальна на каждом пире, синхронизатор её не трогает.
 @onready var pose: Node3D = $Body/Pose
+## Перекраска модели под скин роли (DIA-XX): две цвет-слота — маска и акцент полос.
+@onready var skin_applier: CharacterSkinApplier = $Body/Pose/Skin
 @onready var hold_point: Marker3D = $Body/HoldPoint
 @onready var name_label: Label3D = $NameLabel
 @onready var carry: PlayerCarry = $Carry
@@ -45,14 +48,35 @@ func _ready() -> void:
 	var is_host_player := owner_id == 1
 	name_label.text = tr("ui.role.host") if is_host_player else tr("ui.role.player_2")
 
-	# TODO (палитра): перекрасить туловище персонажа в цвет слота игрока
-	# (HOST_COLOR/CLIENT_COLOR) — общая текстура-палитра, а не капсула.
+	_apply_role_skin(owner_id)
 
 	if is_multiplayer_authority():
 		name_label.hide()
 		_move_to_spawn()
 
 	print("[Player] %s готов: владелец=%d, локальный id=%d" % [name, owner_id, multiplayer.get_unique_id()])
+
+
+## Скин по роли: хост и клиент различаются цвет-слотом полос (REFERENCES.md, §4).
+func _apply_role_skin(owner_id: int) -> void:
+	if skin_catalog == null:
+		skin_catalog = load(SKIN_CATALOG_PATH) as SkinCatalog
+	if skin_catalog == null:
+		push_warning("[Player] нет каталога скинов %s" % SKIN_CATALOG_PATH)
+		return
+	apply_skin(skin_catalog.for_peer(owner_id))
+
+
+## Наложить скин на модель; меню выбора скина тоже ходит сюда.
+func apply_skin(character_skin: CharacterSkin) -> void:
+	if character_skin == null or skin_applier == null:
+		return
+	skin_applier.apply(character_skin)
+
+
+## Текущий скин персонажа (для интерфейса и тестов).
+func character_skin() -> CharacterSkin:
+	return skin_applier.current() if skin_applier != null else null
 
 
 ## Где держится алмаз.

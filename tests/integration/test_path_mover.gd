@@ -35,8 +35,15 @@ func test_scene_without_section_moves_on_own_clock() -> void:
 	var scene := auto_free(MOVING.instantiate()) as Node3D
 	add_child(scene)
 	var beam := scene.get_node("LaserBeam") as Node3D
+	var mover := scene.get_node("PathMover") as PathMover
+	var clock := mover.clock()
+	assert_object(clock).override_failure_message("без секции у мувера свои часы").is_not_null()
+	assert_bool(clock.is_running()).override_failure_message("часы сцены без секции идут").is_true()
 	var before := beam.position
-	await TestWorld.physics_frames(self, 4)
+	# Время двигаем сами: от реальных кадров зависит, сколько успеет пройти за 4 физических
+	# кадра (на быстрой машине это ~40 мс), и тест был бы плавающим.
+	clock.set_elapsed(1.0, Time.get_ticks_usec())
+	mover._physics_process(0.0)
 	assert_float(beam.position.distance_to(before)).override_failure_message(
 		"без секции луч едет от собственных часов").is_greater(0.001)
 

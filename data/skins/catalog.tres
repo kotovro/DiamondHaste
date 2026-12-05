@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SkinCatalog" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/skin_catalog.gd" id="1_catalog"]
+[ext_resource type="Resource" path="res://data/skins/host.tres" id="2_host"]
+[ext_resource type="Resource" path="res://data/skins/client.tres" id="3_client"]
+
+[resource]
+script = ExtResource("1_catalog")
+host = ExtResource("2_host")
+client = ExtResource("3_client")

@@ -12,7 +12,9 @@ var _level: Node
 var _showing := false
 var _blink: Tween
 var _pose_rotation_z := 0.0
-var _blink_material: StandardMaterial3D
+
+## Пик свечения «поимки»: скин под ним остаётся виден (это пульс, не перекраска).
+const BLINK_GLOW_ENERGY := 0.25
 
 @onready var player: Player = get_parent() as Player
 
@@ -48,15 +50,14 @@ func _on_alarm_started(cause: int, actor_id: int) -> void:
 	_showing = true
 	_pose_rotation_z = player.pose.rotation.z
 	player.pose.rotation.z = _pose_rotation_z + deg_to_rad(config.tilt_degrees)
-	# Мигание: весь персонаж (все его меши) перекрывается общим мигающим материалом.
-	_blink_material = StandardMaterial3D.new()
-	_blink_material.albedo_color = config.blink_color
-	for mesh: MeshInstance3D in _meshes():
-		mesh.material_override = _blink_material
+	# Мигание — свечением поверх скина: скин остаётся узнаваемым (маска, полосы, перчатки),
+	# а не закрашивается одним материалом.
 	var half_period := 0.5 / maxf(config.blink_hz, 0.01)
+	_apply_blink(0.0)
+	# Пульс: от обычного вида к свечению и обратно, чтобы скин половину времени был чистым.
 	_blink = create_tween().set_loops()
-	_blink.tween_property(_blink_material, "albedo_color", config.blink_low, half_period)
-	_blink.tween_property(_blink_material, "albedo_color", config.blink_color, half_period)
+	_blink.tween_method(_apply_blink, 0.0, BLINK_GLOW_ENERGY, half_period)
+	_blink.tween_method(_apply_blink, BLINK_GLOW_ENERGY, 0.0, half_period)
 
 
 func _on_section_reset(_section_id: String) -> void:
@@ -67,9 +68,14 @@ func _on_section_reset(_section_id: String) -> void:
 		_blink.kill()
 		_blink = null
 	player.pose.rotation.z = _pose_rotation_z
-	for mesh: MeshInstance3D in _meshes():
-		if mesh.material_override == _blink_material:
-			mesh.material_override = null
+	if player.skin_applier != null:
+		player.skin_applier.clear_flash()
+
+
+## Вспышка «пойман»: свечение поверх скина, цвета модели не меняются.
+func _apply_blink(energy: float) -> void:
+	if player.skin_applier != null:
+		player.skin_applier.set_flash(config.blink_color, energy)
 
 
 func _meshes() -> Array[MeshInstance3D]:

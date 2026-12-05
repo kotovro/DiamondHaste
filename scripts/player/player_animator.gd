@@ -9,6 +9,8 @@ extends Node
 const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
 const CARRY_CONFIG := preload("res://data/carry_pose_config.tres")
 const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Jump"]
+## Разница rest-поз кости меньше этого угла — считаем риги совпадающими, трек не добавляем.
+const REST_EPSILON_DEG := 0.5
 ## Поза-заглушка действия «положить» (DIA-58): присед и наклон поверх позы несения.
 ## Заменяется настоящей анимацией без правок логики действий.
 const ACTION_ENTER_SECONDS := 0.12
@@ -237,6 +239,7 @@ func _load_clips(names: Array[String]) -> void:
 	for clip_name: String in names:
 		var clip: Animation = source.get_animation(clip_name).duplicate()
 		var remove: Array[int] = []
+		var animated: Dictionary = {}
 		for i in clip.get_track_count():
 			var type: int = clip.track_get_type(i)
 			if type == Animation.TYPE_POSITION_3D or type == Animation.TYPE_SCALE_3D:
@@ -247,19 +250,35 @@ func _load_clips(names: Array[String]) -> void:
 			if subname == "":
 				continue
 			clip.track_set_path(i, NodePath("%s:%s" % [str(relative), subname]))
-			if type == Animation.TYPE_ROTATION_3D and corrections.has(subname):
-				var corr: Quaternion = corrections[subname]
-				for k in clip.track_get_key_count(i):
-					var q: Quaternion = clip.track_get_key_value(i, k)
-					clip.track_set_key_value(i, k, corr * q)
+			if type == Animation.TYPE_ROTATION_3D:
+				animated[subname] = true
+				if corrections.has(subname):
+					var corr: Quaternion = corrections[subname]
+					for k in clip.track_get_key_count(i):
+						var q: Quaternion = clip.track_get_key_value(i, k)
+						clip.track_set_key_value(i, k, corr * q)
 		for j in range(remove.size() - 1, -1, -1):
 			clip.remove_track(remove[j])
+		# Кость, которую клип не анимирует, стоит в своей rest-позе. Если rest-позы
+		# источника и цели разные, тело перекашивается на разницу — так персонаж «ложился»
+		# на 90° (у UAL корневая кость развёрнута, а клип её не трогает). Дописываем
+		# поправку отдельным треком: поза кости становится как в источнике.
+		for bone_name: String in corrections:
+			if animated.has(bone_name):
+				continue
+			var corr: Quaternion = corrections[bone_name]
+			if rad_to_deg(corr.get_angle()) < REST_EPSILON_DEG:
+				continue
+			var index := clip.add_track(Animation.TYPE_ROTATION_3D)
+			clip.track_set_path(index, NodePath("%s:%s" % [str(relative), bone_name]))
+			clip.track_insert_key(index, 0.0, corr)
 		library.add_animation(clip_name, clip)
 	_player.add_animation_library("", library)
 	lib_root.free()
 
 
 ## Поправка поворота на кость: разница мировых rest-поз источника и цели.
+## Меньше REST_EPSILON_DEG считаем совпадением (риг и анимации подогнаны).
 func _rest_corrections(source: Skeleton3D, target: Skeleton3D) -> Dictionary:
 	var out := {}
 	if source == null:

@@ -4,8 +4,11 @@ extends Node3D
 ## Quaternius UAL (риг совпадает с нашим, поэтому треки просто переадресуются на наш скелет).
 ## Не игровой контент — инструмент для итерации по ассету.
 
-const CHARACTER := preload("res://assets/models/character_prototype.glb")
+const CHARACTER := preload("res://assets/models/character_thief.glb")
 const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
+const SKIN_CATALOG := preload("res://data/skins/catalog.tres")
+## Какой скин показывать в превью: 1 — хост (оранжевый), 2 — клиент (синий).
+@export var preview_peer: int = 2
 
 @onready var character: Node3D
 
@@ -30,6 +33,12 @@ func _ready() -> void:
 	character = CHARACTER.instantiate()
 	character.position = Vector3.ZERO
 	add_child(character)
+
+	var applier := CharacterSkinApplier.new()
+	applier.model = character
+	add_child(applier)
+	applier.apply(SKIN_CATALOG.for_peer(preview_peer))
+
 	_apply_animation("Idle")
 
 	var sun := DirectionalLight3D.new()
