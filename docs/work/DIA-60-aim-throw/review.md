@@ -128,3 +128,63 @@ VALIDATION OK
 - **архитектор:** поправить в плане формулировку про 24 точки/0,35 м (та же, что в замечании 4); строка `plan.md:398` «Esc → снятие без броска» расходится с `decision-02` A («Esc по-прежнему только отпускает курсор») и с кодом — уточнить, что именно ожидается на H3; если групповой запасной путь остаётся — внести его в план/`README` как осознанное исключение.
 - **ведущий:** обновить `STATUS.md` (сейчас говорит «следующий шаг — тесты»), закоммитить `CHANGELOG`; после правок — круг 2 (не больше двух), затем PR в `dev` по зелёному CI.
 - **владелец:** H3 по `qa-manual.md` — два окна, 150 мс, читаемость линии и позы.
+
+## Круг 2 (2026-12-05, коммит `35db4b7`)
+
+Вердикт: **одобрено**. Все пять замечаний круга 1 закрыты; новых блокирующих и новых
+неблокирующих замечаний нет. `CHANGELOG.md` и `STATUS.md` из «Дальше» круга 1 тоже обновлены.
+
+### Что закрыто по замечаниям круга 1
+
+| # | Замечание | Закрыто | Чем проверено |
+|---|---|---|---|
+| 1 | Групповой запасной путь алмаза в `PlayerAim` | да | `scripts/player/player_aim.gd:54-66` — `_diamond` ставится только `bind_diamond()`; `_resolve_diamond()` и его вызовы удалены. Поиск по `scripts/**` подтверждает: `get_first_node_in_group("diamond")` остался только в точке сборки `scripts/main.gd:28`, в `PlayerAim` его нет. Без связи `is_showing()` → `false`, линия не строится. `plan.md` (283-288) и `scripts/player/README.md` описывают только этот маршрут; `components.md` §12 ему не противоречит. |
+| 2 | Тесты не звали `aim.bind_diamond` | да | `tests/integration/test_player_aim.gd:67-68` — `_bind_aim(host_player, diamond)` и `_bind_aim(partner, diamond)` в `before_test`, ровно как `Main._on_player_ready()`. Helper `:1018-1033` падает с внятным сообщением, если нет узла `Aim` или метода `bind_diamond`; все 20 тестов сьюта зелёные без запасного пути. |
+| 3 | `return`-заглушки в K4/K5 | да | Перед пятью guard-ветками добавлен `assert_int(...).is_greater_equal(2)` с сообщением критерия: `test_player_aim.gd:269-270` (K4, горизонталь), `:285-286` (вверх), `:307-308` (вниз), `:405-406` (K5, без стены), `:427-428` (K5, со стеной). Ранний `return` остался только страховкой от падения на индексах после уже зафиксированного провала. |
+| 4 | Комментарий к `points` | да | `scripts/player/aim_config.gd:13-16` — точки распределяются по `prediction_seconds` (24 на 2 с ≈0,087 с), при обрыве по `line_length` 8 м в линии ≈14 точек с шагом ≈0,6 м. Та же формулировка исправлена в `plan.md:114-120`; таблица «Поля конфига `AimConfig`» больше не обещает 0,35 м на точку. |
+| 5 | Esc / потеря фокуса в плане | да | `plan.md:415-416` разводит два случая: Esc (`ui_cancel`) отпускает только курсор, прицел живёт; пропавшее без события отпускания удержание (Alt-Tab/потеря фокуса) снимается страховкой `RESET` без броска. Оба случая добавлены в H3-чеклист `plan.md:778-781`. Код не менялся — он и раньше следовал `decision-02` A. |
+| — | `CHANGELOG.md` | да | `[Unreleased]`: «Изменено» — направление броска с вертикалью из вида и проверка на хосте; «Добавлено» — прицел по удержанию F, линия, поза напарнику (DIA-60). |
+| — | `STATUS.md` | да | Фаза «реализовано, круг 2 ревью»; `review.md` в таблице артефактов; журнал и «Что дальше» дополнены. |
+
+### Проверка запуском (круг 2)
+
+Запускал сам на `35db4b7`, рабочее дерево чистое.
+
+```
+> tools\run_tests.cmd
+Overall Summary: 602 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |
+Executed test suites: (73/73)
+Executed test cases : (602/602)
+Exit code: 0
+Run dispose test resources
+VALIDATION OK
+```
+
+```
+> tools\run_tests.cmd res://tests/integration/test_player_aim.gd
+Statistics: 20 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans | PASSED
+Executed test suites: (1/1)
+Executed test cases : (20/20)
+Exit code: 0
+VALIDATION OK
+```
+
+```
+> tools\run_tests.cmd res://tests/unit/test_aim_rules.gd
+Statistics: 22 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans | PASSED
+Executed test suites: (1/1)
+Executed test cases : (22/22)
+Exit code: 0
+VALIDATION OK
+```
+
+### Что осталось
+
+- **H3 — владелец, не агент:** `tools\run_local_coop.cmd 150`, два окна; отзывчивость линии и
+  позы, читаемость, Esc как «курсор отпущен, прицел живёт», Alt-Tab (снятие без броска),
+  подключение во время чужого прицела, ощущение дальности и высоты. Это по-прежнему вне
+  авто-проверки, как и в круге 1.
+- **Новых находок нет.** Изменения коммита `35db4b7` — только правки по замечаниям:
+  `player_aim.gd` (минус запасной путь), `test_player_aim.gd` (явный bind + assert),
+  комментарий `aim_config.gd`, `plan.md`, `README.md`, `CHANGELOG.md`, `STATUS.md`; данные,
+  сцена, `project.godot`, `DESIGN.md` и остальной код не тронуты.
