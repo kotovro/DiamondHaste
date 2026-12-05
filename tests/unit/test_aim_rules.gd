@@ -1,5 +1,6 @@
 extends GdUnitTestSuite
-## Прицел и траектория броска (DIA-60, plan.md, «Контракты» → AimRules и ThrowPath).
+## Прицел и траектория броска (DIA-60, plan.md, «Контракты» → AimRules и ThrowPath;
+## направление броска — решение 04 владельца от 2026-12-05).
 ##
 ## Тест написан до реализации: scripts/player/aim_rules.gd и throw_path.gd ещё не созданы,
 ## поэтому скрипты грузятся по пути и проверяются на существование — красный по понятной
@@ -9,6 +10,9 @@ extends GdUnitTestSuite
 ## аргументами (plan.md: AimRules не знает ни ProjectSettings, ни алмаза). Эталон модели
 ## зафиксирован «Тестами» плана: полушаговый Эйлер, порядок операций
 ## «v += g*step; v *= 1 - damp*step; p += v*step».
+##
+## `throw_direction` после решения 04 принимает не вектор взгляда, а горизонтальное
+## направление корпуса и отдельно наклон вида: азимут больше не склеен с высотой.
 
 const AIM_RULES_PATH := "res://scripts/player/aim_rules.gd"
 const THROW_PATH_PATH := "res://scripts/player/throw_path.gd"
@@ -23,6 +27,12 @@ const MAX_SECONDS := 2.0
 ## Сорок одна точка на 2,0 с — шаг 0,05 с: [0] в нуле, при пределе 1,0 с последняя точка
 ## ровно на t = 1,0 с (эталон модели ниже).
 const POINT_COUNT := 41
+## Поправка и границы угла броска (решение 04): те же числа, что в data/aim_config.tres.
+## Здесь они нужны как аргументы `AimRules.throw_direction`; связь самих чисел конфига
+## проверяет tests/unit/test_aim_config.gd.
+const THROW_OFFSET_DEG := 25.0
+const THROW_MIN_DEG := -50.0
+const THROW_MAX_DEG := 50.0
 
 ## Эталон модели для t = 1,0 с: start = ZERO, direction = (0,0,-1), speed = 7, lift = 3,
 ## gravity = 9,8, damp = 0,1, step = 1/60. Посчитан вручную по формуле из «Контрактов»:
@@ -40,69 +50,157 @@ const TIME_TOLERANCE := STEP + 0.001
 # --- throw_direction -----------------------------------------------------------
 
 
-func test_throw_direction_keeps_normalized_view() -> void:
+## Азимут берётся из плоского направления корпуса; вертикаль входа (`y`) не участвует:
+## иначе наклон вида снова склеился бы с направлением броска (решение 04).
+func test_throw_direction_takes_azimuth_from_flat_forward() -> void:
 	var rules := _rules_for(&"throw_direction")
 	if rules == null:
 		return
-	var fallback := Vector3(0.0, 0.0, 1.0)
-	var view := Vector3(0.0, 0.0, -1.0)
-	var result: Vector3 = rules.call(&"throw_direction", view, fallback)
-	assert_vector(result) \
-		.override_failure_message("Д3/К4: нормализованный вид возвращается как есть") \
-		.is_equal_approx(view, Vector3(0.0001, 0.0001, 0.0001))
+	var flat := _throw_direction(rules, Vector3(2.0, 0.0, -1.0), 0.0, 0.0,
+			THROW_MIN_DEG, THROW_MAX_DEG)
+	assert_float(flat.x) \
+		.override_failure_message("азимут броска — вдоль горизонтали flat_forward (+X)") \
+		.is_greater(0.8)
+	assert_float(flat.z) \
+		.override_failure_message("азимут броска — вдоль горизонтали flat_forward (−Z)") \
+		.is_less(-0.3)
+	var with_height := _throw_direction(rules, Vector3(2.0, 9.0, -1.0), 0.0, 0.0,
+			THROW_MIN_DEG, THROW_MAX_DEG)
+	assert_vector(with_height) \
+		.override_failure_message("вертикаль входа (y = 9) игнорируется: направление не зависит от y") \
+		.is_equal_approx(flat, Vector3.ONE * 0.0001)
 
 
-func test_throw_direction_preserves_view_pitch() -> void:
+## Ключевая проверка решения 04: смотрю вниз (−15°), а кидаю чуть вверх (+25° поправки).
+func test_throw_direction_down_view_with_offset_goes_up() -> void:
 	var rules := _rules_for(&"throw_direction")
 	if rules == null:
 		return
-	var view := Vector3(0.0, -0.3, -1.0).normalized()
-	var result: Vector3 = rules.call(&"throw_direction", view, Vector3(0.0, 0.0, 1.0))
-	assert_vector(result) \
-		.override_failure_message("Д3/К4: наклон вида сохраняется — вертикаль входит в направление броска") \
-		.is_equal_approx(view, Vector3(0.0001, 0.0001, 0.0001))
-	assert_float(result.y) \
-		.override_failure_message("Д3: вид вниз (y < 0) даёт бросок вниз, а не горизонталь") \
-		.is_less(0.0)
+	var direction := _throw_direction(rules, Vector3(0.0, 0.0, -1.0), deg_to_rad(-15.0),
+			THROW_OFFSET_DEG, THROW_MIN_DEG, THROW_MAX_DEG)
+	var expected_elevation := deg_to_rad(-15.0 + THROW_OFFSET_DEG)
+	assert_float(direction.y) \
+		.override_failure_message("наклон −15° + поправка +25° даёт подъём sin(10°) ≈ 0,174 (допуск 0,01)") \
+		.is_equal_approx(sin(expected_elevation), 0.01)
+	assert_float(direction.y) \
+		.override_failure_message("«смотрю вниз, а кидаю чуть вверх»: вертикаль броска положительна") \
+		.is_greater(0.0)
+	assert_float(Vector2(direction.x, direction.z).length()) \
+		.override_failure_message("горизонталь броска — cos(10°) ≈ 0,985") \
+		.is_equal_approx(cos(expected_elevation), 0.01)
 
 
-func test_throw_direction_uses_fallback_for_degenerate_and_non_finite_input() -> void:
+func test_throw_direction_zero_pitch_and_zero_offset_is_horizontal() -> void:
 	var rules := _rules_for(&"throw_direction")
 	if rules == null:
 		return
-	var fallback := Vector3(1.0, 0.0, 0.0)
+	var direction := _throw_direction(rules, Vector3(0.0, 0.0, -1.0), 0.0, 0.0,
+			THROW_MIN_DEG, THROW_MAX_DEG)
+	assert_float(absf(direction.y)) \
+		.override_failure_message("pitch = 0 и offset = 0 — бросок горизонтален (y ≈ 0)") \
+		.is_less(0.0001)
+	assert_float(Vector2(direction.x, direction.z).length()) \
+		.override_failure_message("горизонтальная часть единичная") \
+		.is_equal_approx(1.0, 0.0001)
+
+
+func test_throw_direction_clamps_elevation_to_limits() -> void:
+	var rules := _rules_for(&"throw_direction")
+	if rules == null:
+		return
+	# Нижняя граница: вид −80° даже без поправки не опускает бросок ниже −50°.
+	var below := _throw_direction(rules, Vector3.FORWARD, deg_to_rad(-80.0), 0.0,
+			THROW_MIN_DEG, THROW_MAX_DEG)
+	assert_float(below.y) \
+		.override_failure_message("pitch = −80° упирается в нижнюю границу −50°: sin(−50°)") \
+		.is_equal_approx(sin(deg_to_rad(THROW_MIN_DEG)), 0.01)
+	assert_float(below.y) \
+		.override_failure_message("ниже throw_pitch_min_deg бросок не уходит") \
+		.is_greater_equal(sin(deg_to_rad(THROW_MIN_DEG)) - 0.0001)
+	# Законный край: −70° вида + 25° поправки = −45°, внутри границ, без подрезки.
+	var legal := _throw_direction(rules, Vector3.FORWARD, deg_to_rad(-70.0), THROW_OFFSET_DEG,
+			THROW_MIN_DEG, THROW_MAX_DEG)
+	assert_float(legal.y) \
+		.override_failure_message("законный наклон −70° с поправкой −45° не ниже min_deg") \
+		.is_greater_equal(sin(deg_to_rad(THROW_MIN_DEG)) - 0.0001)
+	# Верхняя граница: +25° вида + 25° поправки = ровно +50°.
+	var top := _throw_direction(rules, Vector3.FORWARD, deg_to_rad(25.0), THROW_OFFSET_DEG,
+			THROW_MIN_DEG, THROW_MAX_DEG)
+	assert_float(top.y) \
+		.override_failure_message("законный наклон +25° с поправкой даёт верхнюю границу sin(50°)") \
+		.is_equal_approx(sin(deg_to_rad(THROW_MAX_DEG)), 0.01)
+	assert_float(top.y) \
+		.override_failure_message("выше throw_pitch_max_deg бросок не уходит") \
+		.is_less_equal(sin(deg_to_rad(THROW_MAX_DEG)) + 0.0001)
+	# Выше границы не пускает: +40° + 25° = 65° упирается в 50°.
+	var above := _throw_direction(rules, Vector3.FORWARD, deg_to_rad(40.0), THROW_OFFSET_DEG,
+			THROW_MIN_DEG, THROW_MAX_DEG)
+	assert_vector(above) \
+		.override_failure_message("pitch +40° с поправкой подрезан до верхней границы") \
+		.is_equal_approx(top, Vector3.ONE * 0.0001)
+
+
+func test_throw_direction_degenerate_flat_forward_is_forward() -> void:
+	var rules := _rules_for(&"throw_direction")
+	if rules == null:
+		return
 	var bad_inputs: Array[Vector3] = [
 		Vector3.ZERO,
 		Vector3(NAN, 0.0, -1.0),
 		Vector3(INF, 0.0, 0.0),
 	]
-	for direction: Vector3 in bad_inputs:
-		var result: Vector3 = rules.call(&"throw_direction", direction, fallback)
+	for flat_forward: Vector3 in bad_inputs:
+		var result := _throw_direction(rules, flat_forward, 0.0, 0.0,
+				THROW_MIN_DEG, THROW_MAX_DEG)
 		assert_vector(result) \
-			.override_failure_message("вырожденный или нечисловой вид %s заменяется запасным горизонтальным направлением персонажа" % direction) \
-			.is_equal_approx(fallback, Vector3(0.0001, 0.0001, 0.0001))
+			.override_failure_message("вырожденный или нечисловой flat_forward %s заменяется запасным Vector3.FORWARD" % flat_forward) \
+			.is_equal_approx(Vector3.FORWARD, Vector3.ONE * 0.0001)
+
+
+## NAN в наклоне не роняет расчёт: направление остаётся конечным, единичным и
+## горизонтальным (запасная высота), азимут — из flat_forward.
+func test_throw_direction_non_finite_pitch_does_not_break() -> void:
+	var rules := _rules_for(&"throw_direction")
+	if rules == null:
+		return
+	var direction := _throw_direction(rules, Vector3(0.0, 0.0, -1.0), NAN, THROW_OFFSET_DEG,
+			THROW_MIN_DEG, THROW_MAX_DEG)
+	assert_bool(direction.is_finite()) \
+		.override_failure_message("NAN в pitch не даёт NAN/INF в направлении броска") \
+		.is_true()
+	assert_float(direction.length()) \
+		.override_failure_message("направление с NAN в pitch остаётся единичным") \
+		.is_equal_approx(1.0, 0.0001)
+	assert_float(Vector2(direction.x, direction.z).length()) \
+		.override_failure_message("запасная высота при NAN в pitch — горизонталь, азимут сохранён") \
+		.is_greater(0.99)
 
 
 func test_throw_direction_is_always_unit_length() -> void:
 	var rules := _rules_for(&"throw_direction")
 	if rules == null:
 		return
-	var fallback := Vector3(0.0, 0.0, 1.0)
-	var inputs: Array[Vector3] = [
+	var flat_inputs: Array[Vector3] = [
 		Vector3(0.0, 0.0, -1.0),
-		Vector3(0.0, -0.3, -1.0).normalized(),
-		Vector3(0.0, 2.0, -1.0),
+		Vector3(0.0, 0.0, 1.0),
 		Vector3(0.001, 0.0, -0.002),
 		Vector3(100.0, 0.0, -100.0),
 		Vector3.ZERO,
+		Vector3(NAN, 0.0, -1.0),
+		Vector3(INF, 0.0, 0.0),
 	]
-	for direction: Vector3 in inputs:
-		var result: Vector3 = rules.call(&"throw_direction", direction, fallback)
-		assert_bool(result.is_finite()) \
-			.override_failure_message("направление броска из %s — конечные числа" % direction).is_true()
-		assert_float(result.length()) \
-			.override_failure_message("направление броска из %s единичной длины (plan.md, «Контракты»)" % direction) \
-			.is_equal_approx(1.0, 0.0001)
+	var pitches: Array[float] = [-90.0, -70.0, -15.0, 0.0, 25.0, 90.0, NAN]
+	for flat_forward: Vector3 in flat_inputs:
+		for pitch_deg: float in pitches:
+			var result := _throw_direction(rules, flat_forward, deg_to_rad(pitch_deg),
+					THROW_OFFSET_DEG, THROW_MIN_DEG, THROW_MAX_DEG)
+			assert_bool(result.is_finite()) \
+				.override_failure_message("направление броска из %s при pitch %.1f° — конечные числа" \
+					% [flat_forward, pitch_deg]).is_true()
+			assert_float(result.length()) \
+				.override_failure_message("направление броска из %s при pitch %.1f° единичной длины" \
+					% [flat_forward, pitch_deg]) \
+				.is_equal_approx(1.0, 0.0001)
 
 
 # --- predict -------------------------------------------------------------------
@@ -473,6 +571,20 @@ func _rules_for(method: StringName) -> GDScript:
 	if not script.has_method(method):
 		return null
 	return script
+
+
+## Вызов нового контракта решения 04: азимут, наклон, поправка и границы — отдельными
+## аргументами. До реализации сигнатура другая, и `call` вернёт null — тест красный.
+func _throw_direction(rules: GDScript, flat_forward: Vector3, pitch: float,
+		offset_deg: float, min_deg: float, max_deg: float) -> Vector3:
+	var result: Variant = rules.call(&"throw_direction", flat_forward, pitch, offset_deg,
+			min_deg, max_deg)
+	assert_bool(result is Vector3) \
+		.override_failure_message("AimRules.throw_direction(flat_forward, pitch, offset_deg, min_deg, max_deg) -> Vector3 (решение 04)") \
+		.is_true()
+	if not (result is Vector3):
+		return Vector3.ZERO
+	return result
 
 
 func _throw_path_script() -> GDScript:

@@ -27,6 +27,8 @@ const FALLBACK_EYE_HEIGHT := 1.5
 const DEFAULT_LINEAR_DAMP := 0.1
 ## Запасная гравитация проекта, если настройки нет, м/с².
 const DEFAULT_GRAVITY := 9.8
+## Длина пробного предсказания для кольца точки падения, м: заведомо больше любого броска.
+const MARKER_PROBE_LENGTH := 40.0
 
 ## Числа линии и предсказания; правится в `data/aim_config.tres` (T-55).
 @export var config: AimConfig
@@ -35,6 +37,12 @@ var _diamond: Diamond
 var _path: ThrowPath
 var _mesh: ImmediateMesh
 var _material: StandardMaterial3D
+## Кольцо в точке падения (DIA-60, решение 04): отвечает на вопрос «куда», даже когда дуга
+## коротка на экране. Живёт ребёнком узла `Aim`, видно только при попадании в мир.
+var _marker: MeshInstance3D
+var _marker_radius := -1.0
+## Нормаль поверхности в точке попадания: кольцо кладётся на неё, а не всегда горизонтально.
+var _hit_normal := Vector3.UP
 
 @onready var player: Player = get_parent() as Player
 
@@ -46,11 +54,27 @@ func _ready() -> void:
 	mesh = _mesh
 	_material = _build_material()
 	material_override = _material
+	_marker = MeshInstance3D.new()
+	_marker.name = "LandingMarker"
+	_marker.visible = false
+	add_child(_marker)
 	# После камеры (приоритет 100): луч и лента строятся по уже поправленному кадру вида.
 	process_physics_priority = 110
 	visible = false
 	# Линия локальна: у не-владельца узел не обрабатывает кадр и не виден (T-48).
 	set_physics_process(player != null and player.is_multiplayer_authority())
+
+
+## Видно ли кольцо точки падения — запрос для тестов.
+func marker_visible() -> bool:
+	return _marker != null and _marker.visible
+
+
+## Где стоит кольцо в мире (обычно точка обрыва дуги) — запрос для тестов.
+func marker_position() -> Vector3:
+	if _marker == null or not _marker.visible:
+		return Vector3.ZERO
+	return _marker.global_position
 
 
 ## Алмаз даёт числа полёта (скорость, подъём, гравитацию тела и его затухание); связывает
@@ -95,6 +119,7 @@ func rebuild() -> void:
 	if hit.is_finite():
 		_path = AimRules.truncate(_path, hit)
 	_draw(_path)
+	_place_marker(diamond, step)
 
 
 func _physics_process(_delta: float) -> void:
@@ -146,6 +171,7 @@ func _physics_step() -> float:
 ## если попадания нет. Луч идёт по кускам дуги, а не одной хордой: линия обрывается там, где
 ## её действительно встретит мир (К5).
 func _first_hit(points: PackedVector3Array) -> Vector3:
+	_hit_normal = Vector3.UP
 	if points.size() < 2 or not Engine.is_in_physics_frame():
 		return Vector3.INF
 	var space := get_world_3d().direct_space_state
@@ -154,6 +180,7 @@ func _first_hit(points: PackedVector3Array) -> Vector3:
 		var hit := space.intersect_ray(query)
 		if not hit.is_empty():
 			var position: Vector3 = hit.get("position", Vector3.ZERO)
+			_hit_normal = (hit.get("normal", Vector3.UP) as Vector3).normalized()
 			return position
 	return Vector3.INF
 
@@ -163,6 +190,7 @@ func _draw(path: ThrowPath) -> void:
 	_mesh.clear_surfaces()
 	if path == null or path.points.size() < 2:
 		visible = false
+		_hide_marker()
 		return
 	var ribbon := AimRules.ribbon(path.points, _eye_position(path.points[0]), config.width)
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _material)
@@ -170,6 +198,70 @@ func _draw(path: ThrowPath) -> void:
 		_mesh.surface_add_vertex(to_local(vertex))
 	_mesh.surface_end()
 	visible = true
+
+
+## Кольцо в точке падения: только когда дуга оборвалась попаданием в мир. При обрыве по
+## длине или времени бросок кончается в воздухе — точки падения нет, и кольцо врало бы.
+## Кольцо точки падения считается по **полному** предсказанию, а не по нарисованной линии:
+## линия обрывается на `line_length` (К1), и у крутого переброса она кончается в воздухе,
+## хотя алмаз всё равно упадёт на пол — кольцо обязано показать, куда.
+func _place_marker(diamond: Diamond, step: float) -> void:
+	if _marker == null or config == null:
+		_hide_marker()
+		return
+	var full := AimRules.predict(player.get_hold_transform().origin, player.aim_direction(),
+			diamond.config.throw_speed, diamond.config.throw_lift, _gravity(diamond),
+			_linear_damp(diamond), step, MARKER_PROBE_LENGTH, config.prediction_seconds,
+			config.points)
+	var hit := _first_hit(full.points)
+	if not hit.is_finite():
+		_hide_marker()
+		return
+	_ensure_marker_mesh()
+	_marker.global_transform = _marker_transform(hit)
+	_marker.visible = true
+
+
+## Кольцо лежит на поверхности попадания: ось кольца (локальная Y) направлена по нормали,
+## поэтому на стене оно висит на стене, а не тонет в ней. Отступ 2 см — чтобы не мерцало.
+func _marker_transform(hit: Vector3) -> Transform3D:
+	var normal := _hit_normal if _hit_normal.length() > 0.001 else Vector3.UP
+	var up := normal.normalized()
+	var helper := Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
+	var right := helper.cross(up).normalized()
+	var back := right.cross(up).normalized()
+	return Transform3D(Basis(right, up, back), hit + up * 0.02)
+
+
+## Меш кольца — плоский тор радиусом `config.marker_radius`; пересобирается, если радиус
+## в конфиге поменяли (числа подбираются на H3 без правок кода).
+func _ensure_marker_mesh() -> void:
+	if is_equal_approx(_marker_radius, config.marker_radius) and _marker.mesh != null:
+		return
+	_marker_radius = config.marker_radius
+	var ring := TorusMesh.new()
+	ring.inner_radius = config.marker_radius * 0.75
+	ring.outer_radius = config.marker_radius
+	ring.rings = 32
+	ring.ring_segments = 6
+	_marker.mesh = ring
+	_marker.material_override = _marker_material()
+
+
+## Материал кольца: без освещения, полупрозрачный; цвет — тот же, что у линии.
+func _marker_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Кольцо тоже поверх персонажа: точка падения часто попадает ровно за силуэт.
+	material.no_depth_test = true
+	material.albedo_color = Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.8)
+	return material
+
+
+func _hide_marker() -> void:
+	if _marker != null:
+		_marker.visible = false
 
 
 ## Точка обзора для разворота ленты: камера кадра, иначе — над точкой хвата.
@@ -182,5 +274,6 @@ func _eye_position(grip: Vector3) -> Vector3:
 
 func _hide() -> void:
 	visible = false
+	_hide_marker()
 	if _mesh != null:
 		_mesh.clear_surfaces()

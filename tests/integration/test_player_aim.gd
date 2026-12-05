@@ -1,25 +1,29 @@
 extends GdUnitTestSuite
-## Прицел и траектория броска целиком (DIA-60, card.md К1…К7; plan.md, «Тесты» → test_player_aim).
+## Прицел и траектория броска целиком (DIA-60, card.md К1…К7; plan.md, «Тесты» → test_player_aim;
+## направление броска — решение 04 владельца от 2026-12-05).
 ##
 ## Прицел — то же действие персонажа, что и «положить»: удержание F с алмазом начинает
 ## удерживаемое действие &"throw" (ActionState.release()/is_held()), у владельца видна линия
 ## предсказания (узел Aim, PlayerAim), отпускание бросает алмаз по этой линии через
-## существующий Diamond.request_throw. Смена наклона вида меняет дугу, стена слоя world
-## обрывает линию, потеря алмаза и блок управления снимают прицел без броска, а признак
-## прицела у напарника идёт событием Player._apply_aim (decision-03 = B).
+## существующий Diamond.request_throw. Азимут броска — от корпуса (`facing_direction()`),
+## высота — наклон вида плюс поправка AimConfig, поэтому наклон меняет высоту и дальность, а
+## не сторону. Стена слоя world обрывает линию, потеря алмаза и блок управления снимают
+## прицел без броска, а признак прицела у напарника идёт событием Player._apply_aim
+## (decision-03 = B). Кольцо-маркер показывает точку падения, если полное предсказание до неё
+## дотягивается, даже когда нарисованная линия оборвалась раньше (решение владельца).
 ##
 ## Локальный пир (id 1) — хост; персонаж «2» стоит рядом как напарник. Сеть не поднимается:
 ## доставку пакета проверить нечем, поэтому обработчик события зовётся напрямую, а
 ## объявленный режим RPC сторожит отдельный тест (и test_net_replication_config).
 ##
 ## Пол теста — на слое players (2), а не world (1): он держит персонажа, но не обрывает
-## линию. Иначе К4 («вниз — ниже») мерил бы пол: и горизонтальный, и наклонённый вниз луч
-## обрывались бы о пол в точке y = 0, и последняя точка обеих линий совпадала бы. Обрыв
-## о слой world проверяется отдельной стеной (К5), как и требует план.
+## линию, поэтому К2 и К5 меряют дугу, а не пол. Исключение — К4: там пол слоя world
+## добавляется явно, и «дальше» меряется точкой падения, а не концом отрезка в воздухе.
 ##
-## PlayerAim, AimRules, ThrowPath, Player.aim_direction()/is_aiming() и Player._apply_aim
-## ещё не реализованы: тест написан до кода и красный по понятной причине («нет узла Aim»,
-## «нет метода», «нет RPC»), не ломая разбор проекта.
+## Тесты — спецификация решения 04: `AimRules.throw_direction` сменил сигнатуру, у AimConfig
+## появились поля поправки/границ/маркера, у PlayerAim — marker_visible()/marker_position().
+## Пока этих контрактов нет в коде, тесты красные по понятной причине; на момент прогона
+## реализация уже в рабочем дереве, поэтому исход — зелёный (см. отчёт шага).
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
@@ -43,6 +47,10 @@ const WALL_TOLERANCE := 0.15
 const LONG_HOLD_SECONDS := 2.0
 ## Порог «поза изменилась», рад (как в test_player_animator_pose.gd).
 const POSE_EPSILON := 0.01
+## Допуск «маркер стоит в точке обрыва дуги», м (решение 04).
+const MARKER_TOLERANCE := 0.2
+## «Бросок по умолчанию уходит вперёд, а не в пол»: последняя точка не ближе, м по горизонтали.
+const DEFAULT_AIM_MIN_REACH := 4.0
 
 var host_player: Player
 var partner: Player
@@ -247,6 +255,11 @@ func test_throw_speed_does_not_depend_on_hold_time() -> void:
 
 
 # --- К4: наклон вида меняет высоту и дальность ----------------------------------
+#
+# Решение 04: высота броска = наклон вида + поправка +25°, поэтому при наклоне по умолчанию
+# (−15°) дуга идёт вверх, а не в пол. «Дальше» здесь меряется точкой падения: в тесте
+# добавлен пол слоя world, иначе конец линии в воздухе зависел бы от предела длины, а не от
+# наклона. Проверка «вверх выше и дальше, вниз ниже и ближе» — контраст двух наклонов.
 
 
 func test_view_pitch_changes_line_height_and_reach() -> void:
@@ -257,24 +270,39 @@ func test_view_pitch_changes_line_height_and_reach() -> void:
 	if aim == null:
 		return
 	await _pick_up()
-	# Горизонтальный вид — опора для сравнения.
-	_set_pitch(host_player, 0.0)
+	# Пол слоя world: линия обрывается о настоящую поверхность, и «дальше» — точка падения.
+	add_child(auto_free(_make_ground(60.0)))
+	# По умолчанию наклон −15° (data/camera_config.tres), поправка +25° → бросок вверх.
+	assert_float(host_player.view.pitch()) \
+		.override_failure_message("подготовка: наклон вида по умолчанию — start_pitch_deg = −15°") \
+		.is_equal_approx(host_player.view.rules.start_pitch(), 0.0001)
+	assert_float(host_player.view.pitch()) \
+		.override_failure_message("подготовка: наклон по умолчанию смотрит вниз") \
+		.is_less(0.0)
 	_press_throw()
 	await TestWorld.physics_frames(self, 3)
-	var horizontal: Variant = _aim_path(aim)
-	if horizontal == null:
+	var default_path: Variant = _aim_path(aim)
+	if default_path == null:
 		return
-	var horizontal_points := _points(horizontal)
-	assert_int(horizontal_points.size()) \
-		.override_failure_message("К4: линия должна быть из ≥2 точек — иначе высоту и дальность конца сравнивать не на чем") \
+	var default_points := _points(default_path)
+	assert_int(default_points.size()) \
+		.override_failure_message("К4: линия должна быть из ≥2 точек — иначе высоту и дальность сравнивать не на чем") \
 		.is_greater_equal(2)
-	if horizontal_points.size() < 2:
+	if default_points.size() < 2:
 		return
-	var grip: Vector3 = horizontal_points[0]
-	var horizontal_end: Vector3 = horizontal_points[horizontal_points.size() - 1]
-	var horizontal_reach := _flat_distance(grip, horizontal_end)
+	var grip: Vector3 = default_points[0]
+	var default_end: Vector3 = default_points[default_points.size() - 1]
+	var default_reach := _flat_distance(grip, default_end)
+	var default_peak := _peak_height(default_points)
+	assert_float(_aim_direction(host_player).y) \
+		.override_failure_message("К4/решение 04: смотрю вниз (−15°), а кидаю чуть вверх: поправка +25° даёт положительную вертикаль") \
+		.is_greater(0.0)
+	assert_float(default_reach) \
+		.override_failure_message("К4: при наклоне −15° линия не обрывается о пол в первых метрах — последняя точка в %.2f м по горизонтали" \
+			% default_reach) \
+		.is_greater_equal(DEFAULT_AIM_MIN_REACH)
 
-	# Вид вверх: дуга выше, конец линии дальше.
+	# Вид вверх: дуга выше, точка падения дальше.
 	_set_pitch(host_player, deg_to_rad(25.0))
 	await TestWorld.physics_frames(self, 3)
 	var up: Variant = _aim_path(aim)
@@ -282,21 +310,15 @@ func test_view_pitch_changes_line_height_and_reach() -> void:
 		return
 	var up_points := _points(up)
 	assert_int(up_points.size()) \
-		.override_failure_message("К4: линия при взгляде вверх пуста — высоту и дальность конца сравнивать не на чем") \
+		.override_failure_message("К4: линия при взгляде вверх пуста — высоту и дальность сравнивать не на чем") \
 		.is_greater_equal(2)
 	if up_points.size() < 2:
 		return
 	var up_end: Vector3 = up_points[up_points.size() - 1]
-	assert_float(up_end.y) \
-		.override_failure_message("К4: наклон вида вверх поднимает конец линии (%.2f м против %.2f м)" \
-			% [up_end.y, horizontal_end.y]) \
-		.is_greater(horizontal_end.y + 0.1)
-	assert_float(_flat_distance(grip, up_end)) \
-		.override_failure_message("К4: наклон вида вверх уводит конец линии дальше (%.2f м против %.2f м)" \
-			% [_flat_distance(grip, up_end), horizontal_reach]) \
-		.is_greater(horizontal_reach + 0.2)
+	var up_reach := _flat_distance(grip, up_end)
+	var up_peak := _peak_height(up_points)
 
-	# Вид вниз: дуга ниже, конец линии ближе.
+	# Вид вниз: дуга ниже, точка падения ближе.
 	_set_pitch(host_player, deg_to_rad(-60.0))
 	await TestWorld.physics_frames(self, 3)
 	var down: Variant = _aim_path(aim)
@@ -304,19 +326,87 @@ func test_view_pitch_changes_line_height_and_reach() -> void:
 		return
 	var down_points := _points(down)
 	assert_int(down_points.size()) \
-		.override_failure_message("К4: линия при взгляде вниз пуста — высоту и дальность конца сравнивать не на чем") \
+		.override_failure_message("К4: линия при взгляде вниз пуста — высоту и дальность сравнивать не на чем") \
 		.is_greater_equal(2)
 	if down_points.size() < 2:
 		return
 	var down_end: Vector3 = down_points[down_points.size() - 1]
-	assert_float(down_end.y) \
-		.override_failure_message("К4: наклон вида вниз опускает конец линии (%.2f м против %.2f м)" \
-			% [down_end.y, horizontal_end.y]) \
-		.is_less(horizontal_end.y - 0.1)
-	assert_float(_flat_distance(grip, down_end)) \
-		.override_failure_message("К4: наклон вида вниз делает конец линии ближе (%.2f м против %.2f м)" \
-			% [_flat_distance(grip, down_end), horizontal_reach]) \
-		.is_less(horizontal_reach - 0.2)
+	var down_reach := _flat_distance(grip, down_end)
+	var down_peak := _peak_height(down_points)
+
+	assert_float(up_peak) \
+		.override_failure_message("К4: наклон вида вверх поднимает дугу (апекс %.2f м против %.2f м по умолчанию, %.2f м вниз)" \
+			% [up_peak, default_peak, down_peak]) \
+		.is_greater(default_peak + 0.1)
+	assert_float(default_peak) \
+		.override_failure_message("К4: наклон вида вниз опускает дугу (апекс %.2f м против %.2f м по умолчанию)" \
+			% [down_peak, default_peak]) \
+		.is_greater(down_peak + 0.1)
+	assert_float(up_reach) \
+		.override_failure_message("К4: наклон вида вверх уводит точку падения дальше, чем вниз (%.2f м против %.2f м)" \
+			% [up_reach, down_reach]) \
+		.is_greater(down_reach + 0.5)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+# --- Решение 04: азимут броска — от корпуса, высота — от вида -------------------
+
+
+func test_aim_azimuth_comes_from_body_and_not_from_view_pitch() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	_set_pitch(host_player, 0.0)
+	await TestWorld.physics_frames(self, 3)
+	var flat_before := _flat(_aim_direction(host_player))
+	assert_float(flat_before.dot(_flat(host_player.facing_direction()))) \
+		.override_failure_message("К4/решение 04: азимут броска совпадает с facing_direction() по горизонтали (dot ≈ 1)") \
+		.is_greater(0.999)
+	# Смена наклона вида меняет только высоту — азимут не должен поехать.
+	_set_pitch(host_player, deg_to_rad(25.0))
+	await TestWorld.physics_frames(self, 3)
+	var direction_up := _aim_direction(host_player)
+	assert_float(flat_before.dot(_flat(direction_up))) \
+		.override_failure_message("смена наклона вида не меняет азимут броска (развязка решения 04)") \
+		.is_greater(0.999)
+	assert_float(direction_up.y) \
+		.override_failure_message("смена наклона вида меняет высоту броска") \
+		.is_greater(0.0)
+	# Поворот вида на +90° доворачивает корпус в прицеле — линия уходит в сторону корпуса.
+	_set_pitch(host_player, 0.0)
+	_set_yaw(host_player, PI / 2.0)
+	await TestWorld.physics_frames(self, _frames(0.8))
+	assert_float(absf(angle_difference(host_player.body.rotation.y, PI / 2.0))) \
+		.override_failure_message("подготовка: в прицеле корпус довернулся к виду (+90°)") \
+		.is_less(0.05)
+	var facing := _flat(host_player.facing_direction())
+	var flat_after_yaw := _flat(_aim_direction(host_player))
+	assert_float(flat_after_yaw.dot(facing)) \
+		.override_failure_message("после поворота азимут броска — снова facing_direction() (dot ≈ 1)") \
+		.is_greater(0.999)
+	assert_float(flat_before.dot(flat_after_yaw)) \
+		.override_failure_message("поворот корпуса меняет сторону, куда уходит линия (dot ≈ 0)") \
+		.is_less(0.5)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	var points := _points(path)
+	if points.size() < 2:
+		return
+	var to_end := points[points.size() - 1] - points[0]
+	to_end.y = 0.0
+	assert_float(to_end.normalized().dot(facing)) \
+		.override_failure_message("линия уходит туда, куда повёрнут корпус, а не по оси взгляда") \
+		.is_greater(0.99)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
 
 
 # --- К2: линия совпадает с фактическим полётом ----------------------------------
@@ -330,7 +420,7 @@ func test_line_matches_flight() -> void:
 	if aim == null:
 		return
 	await _pick_up()
-	# Наклон вверх, чтобы линия шла на всю длину (8 м), а не обрывалась о пол.
+	# Наклон вверх, чтобы линия шла на всю свою длину, а не обрывалась о пол.
 	_set_pitch(host_player, deg_to_rad(20.0))
 	_press_throw()
 	await TestWorld.physics_frames(self, 3)
@@ -441,6 +531,260 @@ func test_line_stops_at_wall() -> void:
 		.override_failure_message("К5: без стены линия длиннее (%.2f м против %.2f м)" \
 			% [open_end.distance_to(grip), walled_end.distance_to(grip)]) \
 		.is_greater(walled_end.distance_to(grip) + 1.0)
+
+
+# --- Решение 04: кольцо-маркер в точке падения ----------------------------------
+
+
+## Маркер — дочерний узел PlayerAim: при обрыве попаданием он виден и стоит в path.cut().
+## После отпускания прицела (бросок) маркера нет.
+func test_marker_shows_at_hit_and_hides_after_release() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var forward := _flat(_aim_direction(host_player))
+	assert_float(forward.length()) \
+		.override_failure_message("подготовка: у направления броска есть горизонталь") \
+		.is_greater(0.1)
+	var open_path: Variant = _aim_path(aim)
+	if open_path == null:
+		return
+	var open_points := _points(open_path)
+	if open_points.size() < 2:
+		assert_int(open_points.size()) \
+			.override_failure_message("подготовка: линия из ≥2 точек — стену ставить от точки хвата") \
+			.is_greater_equal(2)
+		return
+	_add_wall(open_points[0] + forward * 3.0, forward)
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_int(_path_cut_reason(path)) \
+		.override_failure_message("подготовка: дуга оборвалась попаданием в стену (CutReason.HIT) — иначе маркер проверять не на чем") \
+		.is_equal(ThrowPath.CutReason.HIT)
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("решение 04: при обрыве попаданием кольцо-маркер виден") \
+		.is_true()
+	assert_vector(_marker_position(aim)) \
+		.override_failure_message("маркер стоит в path.cut() (допуск %.1f м)" % MARKER_TOLERANCE) \
+		.is_equal_approx(_cut_point(path), Vector3.ONE * MARKER_TOLERANCE)
+	_release_throw()
+	await TestWorld.physics_frames(self, 3)
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("после отпускания прицела маркера нет") \
+		.is_false()
+
+
+## Отмена прицела потерей алмаза (LOST_ITEM) — не бросок: маркер гаснет вместе с линией.
+func test_marker_hides_when_lost_item_cancels_aim() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var forward := _flat(_aim_direction(host_player))
+	var open_path: Variant = _aim_path(aim)
+	if open_path == null:
+		return
+	var open_points := _points(open_path)
+	if open_points.size() < 2:
+		assert_int(open_points.size()) \
+			.override_failure_message("подготовка: линия из ≥2 точек — стену ставить от точки хвата") \
+			.is_greater_equal(2)
+		return
+	_add_wall(open_points[0] + forward * 3.0, forward)
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_int(_path_cut_reason(path)) \
+		.override_failure_message("подготовка: дуга оборвалась попаданием в стену") \
+		.is_equal(ThrowPath.CutReason.HIT)
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("подготовка: маркер виден до отмены") \
+		.is_true()
+	diamond.request_pass()
+	await TestWorld.physics_frames(self, 3)
+	assert_int(diamond.carrier_id) \
+		.override_failure_message("подготовка: алмаз у напарника") \
+		.is_equal(2)
+	assert_bool(_is_aiming(host_player)) \
+		.override_failure_message("подготовка: прицел снят") \
+		.is_false()
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("после отмены прицела (LOST_ITEM) маркера нет") \
+		.is_false()
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+## В открытом поле полного попадания нет вовсе (пол теста — не слой world): точки падения
+## нет, маркера нет. Обрыв нарисованной линии по длине сам по себе маркер не отменяет —
+## это проверяет test_marker_shows_landing_when_line_ends_by_length.
+func test_marker_hidden_when_line_ends_by_length_in_open_field() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_int(_path_cut_reason(path)) \
+		.override_failure_message("подготовка: в открытом поле дуга обрывается пределом длины (CutReason.LENGTH)") \
+		.is_equal(ThrowPath.CutReason.LENGTH)
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("полного попадания нет — маркера нет") \
+		.is_false()
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+## Решение владельца: кольцо — точка падения, а не причина обрыва нарисованной линии. Линия
+## кончается по line_length в воздухе, а полное предсказание дотягивается до пола — маркер
+## обязан стоять на полу и быть дальше конца линии. line_length здесь уменьшен копией
+## конфига: при 14 м бросок +15° встречает пол раньше (≈7,6 м), и линия обрывалась бы
+## попаданием, а не длиной.
+func test_marker_shows_landing_when_line_ends_by_length() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	var config := aim.config.duplicate() as AimConfig
+	assert_object(config) \
+		.override_failure_message("AimConfig дублируется: тесту нужен локальный line_length") \
+		.is_not_null()
+	if config == null:
+		return
+	config.line_length = 5.0
+	aim.config = config
+	# Пол слоя world: полное предсказание обязано до него дотянуться.
+	add_child(auto_free(_make_ground(60.0)))
+	await _pick_up()
+	_set_pitch(host_player, deg_to_rad(15.0))
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_int(_path_cut_reason(path)) \
+		.override_failure_message("подготовка: линия оборвалась по line_length = 5 м в воздухе (CutReason.LENGTH)") \
+		.is_equal(ThrowPath.CutReason.LENGTH)
+	var points := _points(path)
+	assert_int(points.size()) \
+		.override_failure_message("подготовка: у линии есть ≥2 точки — конец линии сравнивать с маркером") \
+		.is_greater_equal(2)
+	if points.size() < 2:
+		return
+	var grip: Vector3 = points[0]
+	var line_end: Vector3 = points[points.size() - 1]
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("решение владельца: маркер виден, даже когда линия кончилась по длине") \
+		.is_true()
+	var marker := _marker_position(aim)
+	assert_float(marker.y) \
+		.override_failure_message("маркер стоит на полу слоя world (y ≈ 0, допуск 0,05; получено %.3f)" % marker.y) \
+		.is_equal_approx(0.0, 0.05)
+	assert_float(_flat_distance(grip, marker)) \
+		.override_failure_message("маркер дальше конца линии по горизонтали (%.2f м против %.2f м)" \
+			% [_flat_distance(grip, marker), _flat_distance(grip, line_end)]) \
+		.is_greater(_flat_distance(grip, line_end))
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+## (б) Полного попадания нет: предсказание кончается в воздухе по времени — маркера нет.
+## Пол слоя world опущен в яму глубже, чем достаёт предсказание за prediction_seconds.
+func test_marker_hidden_when_full_prediction_ends_in_air() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	add_child(auto_free(_make_ground(60.0, -10.0)))
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("полного попадания нет — предсказание кончается в воздухе, маркера нет") \
+		.is_false()
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+## Кольцо лежит на поверхности попадания: на вертикальной стене его ось (локальная Y) идёт
+## по нормали стены, а не вверх — иначе кольцо тонуло бы в стене.
+func test_marker_orientation_follows_wall_normal() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	await _pick_up()
+	_set_pitch(host_player, 0.0)
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var forward := _flat(_aim_direction(host_player))
+	assert_float(forward.length()) \
+		.override_failure_message("подготовка: у направления броска есть горизонталь") \
+		.is_greater(0.1)
+	var open_path: Variant = _aim_path(aim)
+	if open_path == null:
+		return
+	var open_points := _points(open_path)
+	if open_points.size() < 2:
+		assert_int(open_points.size()) \
+			.override_failure_message("подготовка: линия из ≥2 точек — стену ставить от точки хвата") \
+			.is_greater_equal(2)
+		return
+	_add_wall(open_points[0] + forward * 3.0, forward)
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_int(_path_cut_reason(path)) \
+		.override_failure_message("подготовка: дуга оборвалась попаданием в стену (CutReason.HIT)") \
+		.is_equal(ThrowPath.CutReason.HIT)
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("подготовка: кольцо в точке попадания видно") \
+		.is_true()
+	var axis := _marker_axis(aim)
+	assert_float(absf(axis.dot(forward))) \
+		.override_failure_message("кольцо развёрнуто по нормали стены: ось Y совпадает с нормалью (dot %.2f)" \
+			% absf(axis.dot(forward))) \
+		.is_equal_approx(1.0, 0.1)
+	assert_float(absf(axis.dot(Vector3.UP))) \
+		.override_failure_message("на вертикальной стене ось кольца горизонтальна, а не вертикальна") \
+		.is_less(0.1)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+## Случай «попадание в пол»: ось кольца вертикальна (dot с Vector3.UP ≈ 1).
+func test_marker_orientation_is_vertical_on_ground() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	add_child(auto_free(_make_ground(60.0)))
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("подготовка: кольцо на полу видно (попадание в мир)") \
+		.is_true()
+	var axis := _marker_axis(aim)
+	assert_float(axis.dot(Vector3.UP)) \
+		.override_failure_message("на полу ось кольца вертикальна (dot с UP %.2f)" % axis.dot(Vector3.UP)) \
+		.is_equal_approx(1.0, 0.1)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
 
 
 # --- К6: потеря алмаза и блок управления снимают прицел без броска --------------
@@ -913,6 +1257,21 @@ func _make_test_floor(size: float) -> StaticBody3D:
 	return floor_body
 
 
+## Пол слоя world (1): линия прицела обрывается о настоящую поверхность. Нужен К4, чтобы
+## «дальше» было точкой падения, а не концом отрезка в воздухе (решение 04).
+func _make_ground(size: float, top_y: float = 0.0) -> StaticBody3D:
+	var ground := StaticBody3D.new()
+	ground.collision_layer = WORLD_LAYER
+	ground.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(size, 1.0, size)
+	shape.shape = box
+	ground.add_child(shape)
+	ground.position = Vector3(0.0, top_y - 0.5, 0.0)
+	return ground
+
+
 ## Стена слоя world (1) с ближней гранью в face_center и нормалью forward (К5).
 func _add_wall(face_center: Vector3, forward: Vector3) -> StaticBody3D:
 	var wall := StaticBody3D.new()
@@ -1085,6 +1444,60 @@ func _aim_path(aim: Node) -> Variant:
 	return path
 
 
+## Точка обрыва пути (`ThrowPath.cut()`): с ней сверяется маркер (решение 04).
+func _cut_point(path: Variant) -> Vector3:
+	assert_bool(path.has_method(&"cut")) \
+		.override_failure_message("у ThrowPath нет cut(): точку падения маркера не с чем сверить") \
+		.is_true()
+	if not path.has_method(&"cut"):
+		return Vector3.INF
+	return path.call(&"cut")
+
+
+func _path_cut_reason(path: Variant) -> int:
+	var value: Variant = path.get(&"cut_reason")
+	assert_bool(value is int) \
+		.override_failure_message("у ThrowPath нет поля cut_reason: int (plan.md, «ThrowPath»)") \
+		.is_true()
+	return int(value) if value is int else -1
+
+
+## Признак кольца-маркера. Имена — из контракта решения 04: `marker_visible()` и
+## `marker_position()`; если код назовёт иначе, тест красный, а не подогнан под код.
+func _marker_visible(aim: Node) -> bool:
+	var present := aim.has_method(&"marker_visible")
+	assert_bool(present) \
+		.override_failure_message("у PlayerAim нет marker_visible() -> bool: контракт маркера точки падения (решение 04; архитектор/программист)") \
+		.is_true()
+	return bool(aim.call(&"marker_visible")) if present else false
+
+
+func _marker_position(aim: Node) -> Vector3:
+	var present := aim.has_method(&"marker_position")
+	assert_bool(present) \
+		.override_failure_message("у PlayerAim нет marker_position() -> Vector3: контракт маркера точки падения (решение 04; архитектор/программист)") \
+		.is_true()
+	if not present:
+		return Vector3.INF
+	var value: Variant = aim.call(&"marker_position")
+	assert_bool(value is Vector3) \
+		.override_failure_message("PlayerAim.marker_position() возвращает Vector3") \
+		.is_true()
+	return value if value is Vector3 else Vector3.INF
+
+
+## Ось кольца — локальная Y узла `LandingMarker` (решение владельца: ось = нормаль
+## поверхности попадания). Узел — дочерний у PlayerAim, как и сказано в контракте кольца.
+func _marker_axis(aim: Node) -> Vector3:
+	var marker := aim.get_node_or_null(^"LandingMarker") as Node3D
+	assert_object(marker) \
+		.override_failure_message("у PlayerAim нет дочернего узла LandingMarker: ось кольца не с чем сверить (решение владельца)") \
+		.is_not_null()
+	if marker == null:
+		return Vector3.ZERO
+	return marker.global_transform.basis.y.normalized()
+
+
 func _points(path: Variant) -> PackedVector3Array:
 	var value: Variant = path.get(&"points")
 	assert_bool(value is PackedVector3Array) \
@@ -1113,6 +1526,23 @@ func _line_length(aim: Node) -> float:
 
 func _flat_distance(first: Vector3, second: Vector3) -> float:
 	return Vector2(first.x - second.x, first.z - second.z).length()
+
+
+## Горизонтальная проекция направления, единичная; вырожденная — ZERO.
+func _flat(direction: Vector3) -> Vector3:
+	var horizontal := Vector3(direction.x, 0.0, direction.z)
+	if horizontal.length() < 0.0001:
+		return Vector3.ZERO
+	return horizontal.normalized()
+
+
+## Наибольшая высота точек дуги: «бросок выше» по решению 04 — это апекс, а не конец
+## линии (конец зависит от того, что оборвало дугу).
+func _peak_height(points: PackedVector3Array) -> float:
+	var peak := -INF
+	for point: Vector3 in points:
+		peak = maxf(peak, point.y)
+	return peak
 
 
 ## Положение алмаза в момент seconds по записям кадров (линейная интерполяция).
