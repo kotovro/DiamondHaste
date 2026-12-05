@@ -718,6 +718,75 @@ func test_marker_hidden_when_full_prediction_ends_in_air() -> void:
 	await TestWorld.physics_frames(self, 2)
 
 
+## Кольцо лежит на поверхности попадания: на вертикальной стене его ось (локальная Y) идёт
+## по нормали стены, а не вверх — иначе кольцо тонуло бы в стене.
+func test_marker_orientation_follows_wall_normal() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	await _pick_up()
+	_set_pitch(host_player, 0.0)
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var forward := _flat(_aim_direction(host_player))
+	assert_float(forward.length()) \
+		.override_failure_message("подготовка: у направления броска есть горизонталь") \
+		.is_greater(0.1)
+	var open_path: Variant = _aim_path(aim)
+	if open_path == null:
+		return
+	var open_points := _points(open_path)
+	if open_points.size() < 2:
+		assert_int(open_points.size()) \
+			.override_failure_message("подготовка: линия из ≥2 точек — стену ставить от точки хвата") \
+			.is_greater_equal(2)
+		return
+	_add_wall(open_points[0] + forward * 3.0, forward)
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_int(_path_cut_reason(path)) \
+		.override_failure_message("подготовка: дуга оборвалась попаданием в стену (CutReason.HIT)") \
+		.is_equal(ThrowPath.CutReason.HIT)
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("подготовка: кольцо в точке попадания видно") \
+		.is_true()
+	var axis := _marker_axis(aim)
+	assert_float(absf(axis.dot(forward))) \
+		.override_failure_message("кольцо развёрнуто по нормали стены: ось Y совпадает с нормалью (dot %.2f)" \
+			% absf(axis.dot(forward))) \
+		.is_equal_approx(1.0, 0.1)
+	assert_float(absf(axis.dot(Vector3.UP))) \
+		.override_failure_message("на вертикальной стене ось кольца горизонтальна, а не вертикальна") \
+		.is_less(0.1)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
+## Случай «попадание в пол»: ось кольца вертикальна (dot с Vector3.UP ≈ 1).
+func test_marker_orientation_is_vertical_on_ground() -> void:
+	var aim := _require_aim(host_player)
+	if aim == null:
+		return
+	add_child(auto_free(_make_ground(60.0)))
+	await _pick_up()
+	_press_throw()
+	await TestWorld.physics_frames(self, 3)
+	var path: Variant = _aim_path(aim)
+	if path == null:
+		return
+	assert_bool(_marker_visible(aim)) \
+		.override_failure_message("подготовка: кольцо на полу видно (попадание в мир)") \
+		.is_true()
+	var axis := _marker_axis(aim)
+	assert_float(axis.dot(Vector3.UP)) \
+		.override_failure_message("на полу ось кольца вертикальна (dot с UP %.2f)" % axis.dot(Vector3.UP)) \
+		.is_equal_approx(1.0, 0.1)
+	_release_throw()
+	await TestWorld.physics_frames(self, 2)
+
+
 # --- К6: потеря алмаза и блок управления снимают прицел без броска --------------
 
 
@@ -1415,6 +1484,18 @@ func _marker_position(aim: Node) -> Vector3:
 		.override_failure_message("PlayerAim.marker_position() возвращает Vector3") \
 		.is_true()
 	return value if value is Vector3 else Vector3.INF
+
+
+## Ось кольца — локальная Y узла `LandingMarker` (решение владельца: ось = нормаль
+## поверхности попадания). Узел — дочерний у PlayerAim, как и сказано в контракте кольца.
+func _marker_axis(aim: Node) -> Vector3:
+	var marker := aim.get_node_or_null(^"LandingMarker") as Node3D
+	assert_object(marker) \
+		.override_failure_message("у PlayerAim нет дочернего узла LandingMarker: ось кольца не с чем сверить (решение владельца)") \
+		.is_not_null()
+	if marker == null:
+		return Vector3.ZERO
+	return marker.global_transform.basis.y.normalized()
 
 
 func _points(path: Variant) -> PackedVector3Array:
