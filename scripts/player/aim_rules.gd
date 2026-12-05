@@ -13,12 +13,19 @@ const MIN_DIRECTION_LENGTH := 0.0001
 const VERTEX_EPSILON := 0.0001
 
 
-## Куда полетит алмаз: нормализованный вектор вида (с наклоном, Д3). Вырожденный или
-## нечисловой вход заменяется запасным горизонтальным направлением персонажа.
-static func throw_direction(view_forward: Vector3, fallback: Vector3) -> Vector3:
-	if view_forward.is_finite() and view_forward.length() >= MIN_DIRECTION_LENGTH:
-		return view_forward.normalized()
-	return _unit_horizontal(fallback)
+## Куда полетит алмаз (DIA-60, решение 04): азимут — от модели (`LookDirection`),
+## высота — наклон вида плюс постоянная поправка. Поправка обязательна: без неё ось броска
+## совпадает с осью взгляда, дуга на экране схлопывается в точку и прицела не видно
+## (замеры — 37 px при наклоне −15°). Вырожденный или нечисловой вход заменяется
+## `Vector3.FORWARD`; результат всегда единичный.
+static func throw_direction(flat_forward: Vector3, pitch: float, offset_deg: float,
+		min_deg: float, max_deg: float) -> Vector3:
+	var flat := _unit_horizontal(flat_forward)
+	var elevation := 0.0
+	if is_finite(pitch):
+		elevation = clampf(pitch + deg_to_rad(offset_deg), deg_to_rad(min_deg),
+				deg_to_rad(max_deg))
+	return (flat * cos(elevation) + Vector3.UP * sin(elevation)).normalized()
 
 
 ## Баллистика полёта теми же числами, что у тела алмаза (К2): полушаговый Эйлер с шагом

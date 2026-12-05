@@ -7,7 +7,10 @@ extends GdUnitTestSuite
 ##   * линия успевает кончиться по длине, а не всегда по времени (К1);
 ##   * пределы направления броска на хосте покрывают пределы наклона вида (К2, К3, К5):
 ##     законный бросок хост не подрезает, линия и полёт не расходятся;
-##   * AimConfig назначен узлу Aim сцены персонажа (К1).
+##   * AimConfig назначен узлу Aim сцены персонажа (К1);
+##   * числа решения 04 согласованы: поправка +25° лежит внутри границ −50…+50°, границы
+##     охватывают ноль, а поправка на всём законном наклоне вида не упирается в границы —
+##     иначе игрок не сможет ни поднять, ни опустить бросок.
 ##
 ## AimConfig ещё не реализован, поэтому ресурс читается как Resource, а поля — по именам:
 ## тест красный по понятной причине и не ломает разбор проекта.
@@ -31,12 +34,14 @@ func before_test() -> void:
 # --- Поля конфига --------------------------------------------------------------
 
 
-func test_aim_config_has_all_five_fields() -> void:
+func test_aim_config_has_all_contract_fields() -> void:
 	if config == null:
 		return
-	for field: String in ["line_length", "points", "width", "alpha", "prediction_seconds"]:
+	for field: String in ["line_length", "points", "width", "alpha", "prediction_seconds",
+			"throw_pitch_offset_deg", "throw_pitch_min_deg", "throw_pitch_max_deg",
+			"marker_radius"]:
 		assert_bool(_has_property(config, field)) \
-			.override_failure_message("в %s нет поля %s (plan.md, «Поля конфига AimConfig»)" % [AIM_CONFIG_PATH, field]) \
+			.override_failure_message("в %s нет поля %s (plan.md, «Поля конфига AimConfig»; решение 04 — поля направления и маркера)" % [AIM_CONFIG_PATH, field]) \
 			.is_true()
 
 
@@ -92,6 +97,88 @@ func test_line_length_fits_in_prediction_time() -> void:
 		.override_failure_message("К1: line_length %.2f м не длиннее throw_speed * prediction_seconds = %.2f м — линия кончается по длине, а не всегда по времени" \
 			% [line_length, reach]) \
 		.is_less_equal(reach)
+
+
+# --- Направление броска и маркер (решение 04) ----------------------------------
+
+
+## Поправка обязана лежать строго внутри границ: на нижней границе она не поднимет бросок,
+## на верхней — не даст опустить; в обоих случаях игрок теряет управление высотой.
+func test_throw_pitch_offset_is_inside_limits() -> void:
+	if config == null:
+		return
+	for field: String in ["throw_pitch_offset_deg", "throw_pitch_min_deg",
+			"throw_pitch_max_deg"]:
+		if not _require_field(config, field):
+			return
+	var offset := _float_field(config, "throw_pitch_offset_deg")
+	var min_deg := _float_field(config, "throw_pitch_min_deg")
+	var max_deg := _float_field(config, "throw_pitch_max_deg")
+	assert_float(min_deg) \
+		.override_failure_message("throw_pitch_min_deg %.1f < throw_pitch_offset_deg %.1f: поправка не на нижней границе" \
+			% [min_deg, offset]) \
+		.is_less(offset)
+	assert_float(offset) \
+		.override_failure_message("throw_pitch_offset_deg %.1f < throw_pitch_max_deg %.1f: поправка не на верхней границе" \
+			% [offset, max_deg]) \
+		.is_less(max_deg)
+
+
+func test_throw_pitch_limits_straddle_zero() -> void:
+	if config == null:
+		return
+	for field: String in ["throw_pitch_min_deg", "throw_pitch_max_deg"]:
+		if not _require_field(config, field):
+			return
+	var min_deg := _float_field(config, "throw_pitch_min_deg")
+	var max_deg := _float_field(config, "throw_pitch_max_deg")
+	assert_float(min_deg) \
+		.override_failure_message("throw_pitch_min_deg %.1f < 0: бросок можно опустить" % min_deg) \
+		.is_less(0.0)
+	assert_float(max_deg) \
+		.override_failure_message("throw_pitch_max_deg %.1f > 0: бросок можно поднять" % max_deg) \
+		.is_greater(0.0)
+
+
+func test_marker_radius_is_positive() -> void:
+	if config == null:
+		return
+	if not _require_field(config, "marker_radius"):
+		return
+	assert_float(_float_field(config, "marker_radius")) \
+		.override_failure_message("marker_radius > 0: кольцо точки падения видно (решение 04)") \
+		.is_greater(0.0)
+
+
+## Связь чисел конфига прицела с законным наклоном вида из data/camera_config.tres:
+## на всём диапазоне наклона вида (pitch_min_deg…pitch_max_deg) поправка не должна упираться
+## в границы броска. Иначе часть хода мыши не меняет высоту: бросок подрезан clampf, и игрок
+## не может ни поднять, ни опустить его дальше.
+func test_legal_view_pitch_plus_offset_stays_inside_throw_limits() -> void:
+	if config == null or camera == null:
+		return
+	for field: String in ["throw_pitch_offset_deg", "throw_pitch_min_deg",
+			"throw_pitch_max_deg"]:
+		if not _require_field(config, field):
+			return
+	for field: String in ["pitch_min_deg", "pitch_max_deg"]:
+		if not _require_field(camera, field):
+			return
+	var offset := _float_field(config, "throw_pitch_offset_deg")
+	var min_deg := _float_field(config, "throw_pitch_min_deg")
+	var max_deg := _float_field(config, "throw_pitch_max_deg")
+	var view_min := _float_field(camera, "pitch_min_deg")
+	var view_max := _float_field(camera, "pitch_max_deg")
+	var lowest_legal := view_min + offset
+	var highest_legal := view_max + offset
+	assert_float(lowest_legal) \
+		.override_failure_message("вид вниз %.0f° + поправка %.1f° = %.1f° не ниже throw_pitch_min_deg %.1f°: игрок может опустить бросок" \
+			% [view_min, offset, lowest_legal, min_deg]) \
+		.is_greater_equal(min_deg)
+	assert_float(highest_legal) \
+		.override_failure_message("вид вверх %.0f° + поправка %.1f° = %.1f° не выше throw_pitch_max_deg %.1f°: игрок может поднять бросок" \
+			% [view_max, offset, highest_legal, max_deg]) \
+		.is_less_equal(max_deg)
 
 
 # --- Связь с пределом наклона вида ---------------------------------------------

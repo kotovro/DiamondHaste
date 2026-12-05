@@ -320,24 +320,29 @@ func _put_diamond_in_beam() -> void:
 	await TestWorld.physics_frames(self, TOUCH_FRAMES)
 
 
-## Персонаж «1» бросает алмаз; луч стоит поперёк полёта там, где алмаз проходит его ось
-## на спуске (расчёт по throw_speed, throw_lift из конфига алмаза и гравитации проекта).
-## DIA-60: в направление броска входит вертикаль вида, а высота пересечения считается по
-## throw_lift без вертикали. Поэтому наклон вида выставляется в 0 (`view.look()`): бросок
-## снова горизонтален, и формула `start.y + lift*t - g*t*t/2` совпадает с полётом. Yaw вида
-## не меняется, поэтому горизонтальное направление броска — прежнее facing_direction().
+## Персонаж «1» бросает алмаз; луч стоит поперёк полёта там, где алмаз проходит его ось.
+## DIA-60, решение 04: высота броска = наклон вида + поправка +25°, а не только throw_lift.
+## Наклон вида выставляется в 0° через view.look(); направление берётся у `aim_direction()`,
+## и вертикаль считается по нему: горизонталь задаёт время до луча, `direction.y *
+## throw_speed + throw_lift` — подъём. Старая формула «без вертикали направления» не годится.
 func _throw_through_beam(reacts_to_diamond: bool) -> void:
 	own.carry.pick_up()
 	assert_int(diamond.carrier_id).override_failure_message("подготовка: персонаж «1» несёт алмаз").is_equal(1)
 	await TestWorld.physics_frames(self, 3)
-	_aim_horizontal(own)
+	_set_pitch(own, 0.0)
 	await TestWorld.physics_frames(self, 1)
 	var start := diamond.global_position
-	var forward := own.facing_direction()
+	var direction := own.aim_direction()
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	assert_float(flat.length()) \
+		.override_failure_message("подготовка: у направления броска есть горизонталь") \
+		.is_greater(0.1)
+	var horizontal_speed := diamond.config.throw_speed * flat.length()
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
-	var t := THROW_DISTANCE / diamond.config.throw_speed
-	var axis_height := start.y + diamond.config.throw_lift * t - gravity * t * t / 2.0
-	var crossing := start + forward * THROW_DISTANCE
+	var t := THROW_DISTANCE / horizontal_speed
+	var vertical_speed := direction.y * diamond.config.throw_speed + diamond.config.throw_lift
+	var axis_height := start.y + vertical_speed * t - gravity * t * t / 2.0
+	var crossing := start + flat.normalized() * THROW_DISTANCE
 	crossing.y = axis_height
 	await _add_beam(reacts_to_diamond)
 	beam.global_basis = Basis(Vector3.UP, own.facing_yaw())  # луч поперёк направления броска
@@ -355,18 +360,18 @@ func _throw_through_beam(reacts_to_diamond: bool) -> void:
 		.is_less(THROUGH_BEAM)
 
 
-## Наклон вида в 0 (DIA-60): вертикаль вида не входит в направление броска.
-func _aim_horizontal(player: Player) -> void:
+## Наклон вида в заданный угол (рад) через публичный look(); положительный — вид вверх.
+func _set_pitch(player: Player, pitch: float) -> void:
 	var sensitivity: float = player.view.rules.sensitivity()
 	assert_float(sensitivity) \
 		.override_failure_message("у CameraRules нулевая чувствительность: наклон вида не выставить") \
 		.is_greater(0.0)
 	if sensitivity <= 0.0:
 		return
-	player.view.look(Vector2(0.0, player.view.pitch() / sensitivity))
+	player.view.look(Vector2(0.0, (player.view.pitch() - pitch) / sensitivity))
 	assert_float(player.view.pitch()) \
-		.override_failure_message("подготовка: наклон вида выставлен в 0 — бросок горизонтален (DIA-60)") \
-		.is_equal_approx(0.0, 0.001)
+		.override_failure_message("подготовка: наклон вида выставлен в %.1f°" % rad_to_deg(pitch)) \
+		.is_equal_approx(pitch, 0.001)
 
 
 ## Алмаз лежит на полу; луч ставится так, что его ось проходит через центр алмаза.
