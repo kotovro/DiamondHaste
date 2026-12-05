@@ -63,3 +63,56 @@ func test_move_speed_multiplier_does_not_slow_player() -> void:
 		return
 	assert_float(float(config.get(&"move_speed_multiplier"))) \
 		.override_failure_message("H2: множитель 1,0 — движение во время действия не замедляем").is_equal_approx(EXPECTED_MOVE_SPEED_MULTIPLIER, 0.0001)
+
+
+# --- Прицел (DIA-60, plan.md, «Правила отмены прицела в ActionConfig») ----------
+
+
+func test_aim_cancel_fields_exist_in_resource_properties() -> void:
+	if config == null:
+		return
+	var names := _property_names(config)
+	for field: String in ["aim_cancel_on_move", "aim_cancel_on_jump"]:
+		assert_bool(names.has(field)) \
+			.override_failure_message("в data/action_config.tres нет поля %s: правила отмены прицела добавлены фичей DIA-60 (plan.md, «Правила отмены прицела в ActionConfig»)" % field) \
+			.is_true()
+
+
+func test_aim_cancel_rules_are_off_per_decision_02_a() -> void:
+	if config == null:
+		return
+	var names := _property_names(config)
+	for field: String in ["aim_cancel_on_move", "aim_cancel_on_jump"]:
+		assert_bool(names.has(field)) \
+			.override_failure_message("в data/action_config.tres нет поля %s: правила отмены прицела добавлены фичей DIA-60 (plan.md, «Правила отмены прицела в ActionConfig»)" % field) \
+			.is_true()
+		if not names.has(field):
+			continue
+		assert_bool(bool(config.get(field))) \
+			.override_failure_message("decision-02 = A: %s = false — движение и прыжок прицел не срывают" % field) \
+			.is_false()
+
+
+func test_previous_numbers_and_flags_unchanged() -> void:
+	if config == null:
+		return
+	assert_float(float(config.get(&"put_down_seconds"))) \
+		.override_failure_message("прежнее число «положить» не изменилось: 0,45 с").is_equal_approx(EXPECTED_PUT_DOWN_SECONDS, 0.0001)
+	assert_float(float(config.get(&"pick_up_seconds"))) \
+		.override_failure_message("прежнее число «взять» не изменилось: 0,0 с").is_equal_approx(EXPECTED_PICK_UP_SECONDS, 0.0001)
+	for rule: String in [
+		"cancel_on_move", "cancel_on_jump", "cancel_on_controls_locked", "cancel_on_lost_item",
+	]:
+		assert_bool(bool(config.get(rule))) \
+			.override_failure_message("прежнее правило %s осталось включённым (DIA-58)" % rule).is_true()
+	assert_bool(bool(config.get(&"block_other_actions"))) \
+		.override_failure_message("прежний флаг block_other_actions не изменился").is_true()
+	assert_float(float(config.get(&"move_speed_multiplier"))) \
+		.override_failure_message("прежний множитель скорости не изменился").is_equal_approx(EXPECTED_MOVE_SPEED_MULTIPLIER, 0.0001)
+
+
+func _property_names(resource: Resource) -> Dictionary:
+	var names := {}
+	for info: Dictionary in resource.get_property_list():
+		names[String(info.get("name", ""))] = true
+	return names

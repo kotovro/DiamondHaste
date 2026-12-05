@@ -3,6 +3,11 @@ extends GdUnitTestSuite
 const HOST := 1
 const GUEST := 2
 
+## Заглушки DiamondConfig: доли единичного вектора (plan.md, «Новые числа DiamondConfig»).
+const THROW_MIN_VERTICAL := -0.5
+const THROW_MIN_HORIZONTAL := 0.3
+const VALID_FALLBACK := Vector3(0.0, 0.0, 1.0)
+
 var rules: CarryRules
 var signals: SignalLog
 
@@ -195,3 +200,98 @@ func test_pick_up_after_pair_is_solo() -> void:
 	assert_bool(rules.pick_up(GUEST, 1.0)).is_true()
 	assert_bool(rules.is_coop()).is_false()
 	assert_int(rules.carrier_id).is_equal(GUEST)
+
+# --- Направление броска на хосте (DIA-60, plan.md, «Изменения броска») ----------
+
+
+func test_sanitize_throw_direction_keeps_valid_direction() -> void:
+	if not _has_sanitize():
+		return
+	var directions: Array[Vector3] = [
+		Vector3(0.0, 0.0, -1.0),
+		Vector3(0.6, -0.2, -0.75).normalized(),
+		Vector3(0.0, 0.0, 1.0),
+	]
+	for direction: Vector3 in directions:
+		assert_vector(_sanitize(direction)) \
+			.override_failure_message("К2/К3: допустимое направление %s не меняется — линия и полёт совпадают" % direction) \
+			.is_equal_approx(direction, Vector3(0.0001, 0.0001, 0.0001))
+
+
+func test_sanitize_throw_direction_clips_vertical_below_limit() -> void:
+	if not _has_sanitize():
+		return
+	var direction := Vector3(0.0, -0.8, -0.6).normalized()
+	var result := _sanitize(direction)
+	assert_float(result.y) \
+		.override_failure_message("вертикаль ниже min_vertical подрезана: %.3f >= %.3f" % [result.y, THROW_MIN_VERTICAL]) \
+		.is_greater_equal(THROW_MIN_VERTICAL - 0.0001)
+	assert_float(result.y) \
+		.override_failure_message("подрезка не задирает бросок выше предела: y ≈ min_vertical") \
+		.is_less_equal(THROW_MIN_VERTICAL + 0.05)
+	assert_float(result.length()) \
+		.override_failure_message("после подрезки вектор остаётся единичным") \
+		.is_equal_approx(1.0, 0.0001)
+
+
+func test_sanitize_throw_direction_falls_back_for_degenerate_inputs() -> void:
+	if not _has_sanitize():
+		return
+	var bad_inputs: Array[Vector3] = [
+		Vector3.ZERO,
+		Vector3(NAN, 0.0, -1.0),
+		Vector3(INF, 0.0, 0.0),
+		Vector3(0.0, 1.0, 0.0),
+		Vector3(0.05, -0.99, 0.1).normalized(),
+	]
+	for direction: Vector3 in bad_inputs:
+		assert_vector(_sanitize(direction)) \
+			.override_failure_message("нулевой, нечисловой и почти вертикальный вход %s → запасное направление персонажа" % direction) \
+			.is_equal_approx(VALID_FALLBACK, Vector3(0.0001, 0.0001, 0.0001))
+
+
+func test_sanitize_throw_direction_never_throws_into_the_floor() -> void:
+	if not _has_sanitize():
+		return
+	var into_floor := _sanitize(Vector3(0.0, -1.0, 0.0))
+	assert_float(into_floor.y) \
+		.override_failure_message("К5: бросок в пол не проходит — вертикаль не ниже min_vertical") \
+		.is_greater_equal(THROW_MIN_VERTICAL - 0.0001)
+	var horizontal := Vector2(into_floor.x, into_floor.z).length()
+	assert_float(horizontal) \
+		.override_failure_message("К5: у броска есть горизонталь не меньше min_horizontal") \
+		.is_greater_equal(THROW_MIN_HORIZONTAL - 0.0001)
+
+
+func test_sanitize_throw_direction_always_unit_length() -> void:
+	if not _has_sanitize():
+		return
+	var inputs: Array[Vector3] = [
+		Vector3(0.0, 0.0, -3.0),
+		Vector3(0.0, -0.8, -0.6).normalized(),
+		Vector3(0.0, -1.0, 0.0),
+		Vector3.ZERO,
+		Vector3(NAN, 0.0, -1.0),
+		Vector3(0.05, -0.99, 0.1).normalized(),
+	]
+	for direction: Vector3 in inputs:
+		var result := _sanitize(direction)
+		assert_bool(result.is_finite()) \
+			.override_failure_message("направление из %s — конечные числа" % direction).is_true()
+		assert_float(result.length()) \
+			.override_failure_message("результат всегда единичной длины (вход %s)" % direction) \
+			.is_equal_approx(1.0, 0.0001)
+
+
+func _has_sanitize() -> bool:
+	assert_bool(rules.has_method(&"sanitize_throw_direction")) \
+		.override_failure_message("у CarryRules нет sanitize_throw_direction(): проверка направления броска на хосте ещё не реализована (DIA-60, plan.md, «Изменения броска»)") \
+		.is_true()
+	return rules.has_method(&"sanitize_throw_direction")
+
+
+func _sanitize(direction: Vector3) -> Vector3:
+	if not rules.has_method(&"sanitize_throw_direction"):
+		return Vector3.ZERO
+	return rules.call(&"sanitize_throw_direction", direction, VALID_FALLBACK,
+			THROW_MIN_VERTICAL, THROW_MIN_HORIZONTAL)
