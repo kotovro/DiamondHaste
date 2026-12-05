@@ -98,7 +98,7 @@ func is_model_visible() -> bool                        # pose.visible
 
 ## Просвет от точки мира до поверхности капсулы тела, м; 0 — точка внутри.
 ## Капсула — из своего CollisionShape3D (CapsuleShape3D 0.35 × 1.8, центр y = 0.9).
-## Формы нет или она не капсула → INF (правило не срабатывает) + _get_configuration_warnings().
+## Формы нет или она не капсула → INF: правило гашения для тела выключено, без логов.
 func body_clearance(point: Vector3) -> float
 ```
 
@@ -289,8 +289,7 @@ config.near_plane` и `spring_arm.shape` — **копия** (`duplicate()`), и�
 - `data/camera_config.tres` — значения-заглушки;
 - `scripts/player/player_camera.gd` — `apply_config()`, `view_distance()`, кламп минимума,
   плечо, near, радиус сферы, гашение своей модели и напарников, `set_process` в `set_active`;
-- `scripts/player/player.gd` — `set_model_visible()`, `is_model_visible()`, `body_clearance()`,
-  `_get_configuration_warnings()` (форма тела);
+- `scripts/player/player.gd` — `set_model_visible()`, `is_model_visible()`, `body_clearance()`;
 - `scripts/player/README.md`, `docs/tech/components.md`, `CHANGELOG.md` — после реализации.
 
 Не трогать:
