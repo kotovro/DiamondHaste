@@ -147,6 +147,15 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_controls_locked():
 		return
+	# Правая кнопка мыши — заморозить прицел на месте (решение владельца 2026-12-05): направление
+	# броска и разворот корпуса замирают, камеру можно вести и смотреть на дугу со стороны.
+	# Обрабатывается до гейта занятости, как и отпускание F: пока прицел идёт, машина занята.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed and _is_aiming():
+			player.set_aim_lock(true)
+		elif not event.pressed:
+			player.set_aim_lock(false)
+		return
 	# Отпускание F — до гейта занятости (DIA-60, план «Прицел: ввод, порядок кадра», п. 1):
 	# иначе правило «пока действие идёт, ввод не принимается» съело бы сам бросок.
 	# Отпускание без прицела ничего не делает и чужих действий не рвёт.
@@ -189,8 +198,13 @@ func _start_aim() -> void:
 
 ## Отпускание F: отпускает только идущий прицел; чужое действие не трогает (К7).
 func _release_aim() -> void:
-	if _actions != null and StringName(_actions.call(&"current")) == ActionState.DURATIONS_KEY_THROW:
+	if _is_aiming():
 		_actions.call(&"release")
+
+
+## Идёт ли прицел броска: только тогда правая кнопка мыши его морозит.
+func _is_aiming() -> bool:
+	return _actions != null and StringName(_actions.call(&"current")) == ActionState.DURATIONS_KEY_THROW
 
 
 ## Старт действия через машину: эффект применит _apply_action по её завершении (DIA-58).

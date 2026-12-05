@@ -23,6 +23,11 @@ const CLIENT_COLOR := Color(0.25, 0.55, 0.95)
 ## своей машины действий; у напарника — событием прицела `_apply_aim` (T-56). Читают
 ## PlayerMovement (поворот корпуса), PlayerAim (линия) и PlayerAnimator (поза).
 var aiming := false
+## Зажат прицел на месте (правая кнопка мыши, решение владельца 2026-12-05): направление броска
+## и разворот корпуса заморожены, камеру можно свободно вести по коридору и смотреть на дугу.
+var aim_locked := false
+## Замороженное направление броска, пока прицел зафиксирован.
+var _locked_aim := Vector3.ZERO
 
 @onready var body: Node3D = $Body
 ## Визуальная поза модели: локальна на каждом пире, синхронизатор её не трогает.
@@ -95,6 +100,13 @@ func facing_direction() -> Vector3:
 ## намеренно не совпадают: иначе дуга на экране схлопывается (замеры в `decision-04.md`).
 ## Без узла `Aim` — горизонтальное направление корпуса. Всегда единичный.
 func aim_direction() -> Vector3:
+	if aim_locked and _locked_aim != Vector3.ZERO:
+		return _locked_aim
+	return _free_aim_direction()
+
+
+## Направление, которое даёт текущий вид без заморозки: азимут корпуса плюс угол броска.
+func _free_aim_direction() -> Vector3:
 	var flat := facing_direction()
 	var config: AimConfig = aim.config if aim != null else null
 	if config == null:
@@ -108,6 +120,24 @@ func aim_direction() -> Vector3:
 ## у напарника признак ставит событие прицела `_apply_aim` (T-56).
 func is_aiming() -> bool:
 	return aiming
+
+
+## Заморозить прицел на месте (зажата правая кнопка мыши) или отпустить: направление броска
+## и разворот корпуса замирают, камера свободна — так дугу и точку падения видно со стороны.
+func set_aim_lock(engaged: bool) -> void:
+	if engaged and not aiming:
+		return
+	if engaged:
+		_locked_aim = _free_aim_direction()
+		aim_locked = true
+		return
+	aim_locked = false
+	_locked_aim = Vector3.ZERO
+
+
+## Зафиксирован ли прицел на месте — читает `PlayerMovement`, чтобы не доворачивать корпус.
+func is_aim_locked() -> bool:
+	return aim_locked
 
 
 ## Начал/кончил целиться (DIA-60, T-56): событие, а не синхронизатор (T-07), — признак
@@ -192,6 +222,11 @@ func _on_action_changed(snapshot: ActionSnapshot) -> void:
 	if now == aiming:
 		return
 	aiming = now
+	# Прицел кончился — заморозка снимается сама: иначе следующее нажатие F начало бы
+	# прицел со старым направлением (решение владельца 2026-12-05).
+	if not aiming:
+		aim_locked = false
+		_locked_aim = Vector3.ZERO
 	if is_multiplayer_authority():
 		_apply_aim.rpc(now)
 
