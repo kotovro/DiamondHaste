@@ -103,24 +103,23 @@ func test_host_throw_limits_cover_view_pitch() -> void:
 	for field: String in ["throw_min_vertical", "throw_min_horizontal"]:
 		if not _require_field(diamond, field):
 			return
-	for field: String in ["pitch_min_deg", "pitch_max_deg"]:
-		if not _require_field(camera, field):
-			return
+	if not _require_field(camera, "pitch_min_deg"):
+		return
 	var pitch_min_deg := _float_field(camera, "pitch_min_deg")
-	var pitch_max_deg := _float_field(camera, "pitch_max_deg")
 	var min_vertical := _float_field(diamond, "throw_min_vertical")
 	var min_horizontal := _float_field(diamond, "throw_min_horizontal")
-	# Вид вниз (положительный наклон в CameraRules) даёт вертикаль -sin(pitch): предел хоста
-	# должен быть ниже самой нижней законной вертикали, иначе хост подрежет законный бросок.
-	var lowest_legal_vertical := -sin(deg_to_rad(pitch_max_deg))
+	# CameraRules: положительный pitch — вид ВВЕРХ (look(): мышь вверх → pitch_max), поэтому
+	# самая нижняя законная вертикаль — sin(pitch_min_deg) = sin(-70°) = -0,94. Проверка через
+	# -sin(pitch_max_deg) дала бы -0,42 и пропустила бы подрезку законного броска вниз.
+	var lowest_legal_vertical := sin(deg_to_rad(pitch_min_deg))
 	assert_float(min_vertical) \
-		.override_failure_message("К2/К5: throw_min_vertical %.3f не выше самой нижней вертикали вида %.3f — законный бросок хост не подрезает" \
-			% [min_vertical, lowest_legal_vertical]) \
+		.override_failure_message("К2: законный бросок (взгляд до %.0f°) хост не подрезает: throw_min_vertical %.3f <= %.3f, иначе линия и полёт разойдутся" \
+			% [pitch_min_deg, min_vertical, lowest_legal_vertical]) \
 		.is_less_equal(lowest_legal_vertical)
-	# Вид вверх (отрицательный наклон) даёт минимальную горизонталь cos(pitch).
+	# Минимальная горизонталь законного вида — на самом крутом наклоне: cos(-70°) = 0,34.
 	var smallest_legal_horizontal := cos(deg_to_rad(pitch_min_deg))
 	assert_float(min_horizontal) \
-		.override_failure_message("К2/К5: throw_min_horizontal %.3f не больше минимальной горизонтали вида %.3f — бросок вверх не считается «в себя»" \
+		.override_failure_message("К2/К5: throw_min_horizontal %.3f <= минимальной горизонтали вида %.3f (cos 70°): иначе хост подрезает законный крутой бросок" \
 			% [min_horizontal, smallest_legal_horizontal]) \
 		.is_less_equal(smallest_legal_horizontal)
 
