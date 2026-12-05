@@ -1,7 +1,8 @@
 class_name CameraConfig
 extends Resource
-## Настройки вида от третьего лица (компонент PlayerCamera, DIA-57).
-## Правятся в data/camera_config.tres, без правок кода.
+## Настройки вида от третьего лица (компонент PlayerCamera, DIA-57): мышь, пределы наклона
+## и числа фикса «камера не проходит сквозь персонажа» (DIA-1). Правятся в
+## data/camera_config.tres, без правок кода.
 
 ## Поворот на единицу смещения мыши, радиан на пиксель.
 @export var mouse_sensitivity := 0.003
@@ -11,3 +12,16 @@ extends Resource
 @export var pitch_max_deg := 25.0
 ## Наклон при появлении персонажа, градусы.
 @export var start_pitch_deg := -15.0
+## Просвет от камеры до поверхности капсулы своего тела, ниже которого модель не рисуется,
+## м (DIA-1); < 0 — правило выключено, 0 — гасить только внутри тела.
+@export var hide_self_distance := 0.6
+## То же для напарника, м (decision-02 = B); запас сверх радиуса тела покрывает задержку сети.
+@export var hide_partner_distance := 1.0
+## Минимальная длина пружины, м: камера не подходит к точке опоры ближе (DIA-1, К1).
+@export var min_spring_length := 0.8
+## Сдвиг камеры вбок от оси пружины (плечо), м; + — вправо по экрану.
+@export var shoulder_offset := 0.3
+## Радиус сферы, которой пружина ищет препятствия, м (копия формы сцены, DIA-1, К3).
+@export var spring_radius := 0.25
+## Near камеры, м; обязан быть меньше min_spring_length (DIA-1, К4).
+@export var near_plane := 0.05

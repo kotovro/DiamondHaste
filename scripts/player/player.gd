@@ -8,7 +8,8 @@ extends CharacterBody3D
 ## Carry (PlayerCarry) — перенос алмаза, CaughtFeedback — поза поимки,
 ## Camera (PlayerCamera) — вид от третьего лица и мышь (DIA-57). Player только
 ## связывает их и отвечает на вопросы о себе: где точка хвата, куда класть алмаз,
-## куда смотрит персонаж. Новое поведение — новый компонент, а не ветка здесь.
+## куда смотрит персонаж, видима ли модель и каков просвет до поверхности её капсулы
+## (DIA-1). Новое поведение — новый компонент, а не ветка здесь.
 
 ## Высота центра положенного алмаза над ступнями, м.
 const DROP_HEIGHT := 0.25
@@ -77,6 +78,34 @@ func facing_direction() -> Vector3:
 	return forward.normalized()
 
 
+## Видимость модели: узел Body/Pose, а не Body — в Body лежит HoldPoint, и алмаз в руках
+## не должен гаснуть вместе с моделью (Д4, К11). Локальная презентация, по сети не идёт.
+func set_model_visible(model_visible: bool) -> void:
+	if pose == null:
+		return
+	pose.visible = model_visible
+
+
+func is_model_visible() -> bool:
+	return pose != null and pose.visible
+
+
+## Просвет от точки мира до поверхности капсулы тела, м; 0 — точка внутри.
+## Капсула — из своего CollisionShape3D (CapsuleShape3D, центр и высота — из сцены).
+## Формы нет или она не капсула → INF (правило гашения не срабатывает) и предупреждение
+## в редакторе. Так камеру спрашивает её компонент (DIA-1): PlayerCamera не лезет в позу.
+func body_clearance(point: Vector3) -> float:
+	var collider := _body_collider()
+	var capsule := _body_capsule()
+	if collider == null or capsule == null:
+		return INF
+	var axis := collider.global_basis.y.normalized()
+	var half_segment := maxf(capsule.height * 0.5 - capsule.radius, 0.0)
+	var center := collider.global_position
+	return CameraClipRules.clearance(point, center - axis * half_segment,
+			center + axis * half_segment, capsule.radius)
+
+
 ## Базис вида для движения (компонент Camera); у чужого персонажа — просто его поворот.
 func view_basis() -> Basis:
 	return view.view_basis() if view != null else body.global_basis
@@ -117,3 +146,24 @@ func _move_to_spawn() -> void:
 		return
 	var point := points[mini(index, points.size() - 1)] as Node3D
 	global_position = point.global_position
+
+
+## Тело без капсулы камеру прятать не умеет: предупреждение в редакторе (DIA-1).
+## Текст английский: это сообщение инспектора, а не текст для игрока (test_localization).
+func _get_configuration_warnings() -> PackedStringArray:
+	if _body_capsule() == null:
+		return PackedStringArray([
+			"Body needs a CollisionShape3D with CapsuleShape3D: the camera measures clearance from it.",
+		])
+	return PackedStringArray()
+
+
+func _body_collider() -> CollisionShape3D:
+	return get_node_or_null("CollisionShape3D") as CollisionShape3D
+
+
+func _body_capsule() -> CapsuleShape3D:
+	var collider := _body_collider()
+	if collider == null:
+		return null
+	return collider.shape as CapsuleShape3D

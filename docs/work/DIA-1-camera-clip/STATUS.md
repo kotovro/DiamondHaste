@@ -2,7 +2,7 @@
 
 Ветка: `feature/DIA-1-camera-clip` (worktree `C:\Repositories\DiamondHeist-DIA-1`, от `origin/dev`
 `5f77d2a`)
-Сейчас: шаг 3 — тест-инженер пишет тесты по `plan.md`
+Сейчас: шаг 4 — программист пишет код до зелёных тестов
 Обновлено: 2026-12-04
 
 | Шаг | Роль | Артефакт | Состояние |
@@ -12,8 +12,8 @@
 | H1 | владелец | card.md | ✓ 2026-12-04 — decision-01 = **A** (прятать свою модель целиком), decision-02 = **B** (напарник камеру не сжимает, гаснет его модель) |
 | 2 | architect | plan.md | ✓ 2026-12-04 |
 | H2 | владелец | | не требуется — новых RPC, слоёв, автозагрузок и правок `project.godot` нет (обоснование в `plan.md`, раздел «H2») |
-| 3 | test-engineer | tests, qa-manual.md | в работе |
-| 4 | programmer | код | |
+| 3 | test-engineer | tests, qa-manual.md | ✓ 2026-12-04 — 37 новых проверок (15 unit, 15 integration, 7 контент), красные по делу |
+| 4 | programmer | код | в работе |
 | 5 | reviewer | review.md | |
 | PR | ведущий | PR в dev | |
 | H3 | владелец | qa-manual.md | |
@@ -33,3 +33,6 @@
   `CameraConfig`, `PlayerCamera` применяет кламп/плечо/near и гасит модели, `Player` отвечает
   `body_clearance()`/`set_model_visible()`; `player.tscn` и `project.godot` не меняются.
   **H2 не требуется.** `plan.md` — 468 строк, тесты и задачи для трекера внутри.
+- 2026-12-04 test-engineer: тесты по плану (`test_camera_clip_rules`, дополненный
+  `test_player_camera`, `test_camera_config`) и `qa-manual.md`; до реализации — 19 красных
+  только в сьютах DIA-1, остальные 460 зелёные.
