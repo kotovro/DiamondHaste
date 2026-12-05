@@ -6,6 +6,6 @@
 script = ExtResource("1_cfg")
 line_length = 8.0
 points = 24
-width = 0.04
-alpha = 0.35
+width = 0.15
+alpha = 0.65
 prediction_seconds = 2.0
