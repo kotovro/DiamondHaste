@@ -7,7 +7,7 @@
 
 | файл | класс и слой | роль |
 |---|---|---|
-| `player.gd` | `Player` — узел (`CharacterBody3D`) | Точка сборки: authority по имени узла, ссылки на компоненты, ответы о себе (`view_basis()`, `get_hold_transform()`, `get_drop_position()`). |
+| `player.gd` | `Player` — узел (`CharacterBody3D`) | Точка сборки: authority по имени узла, ссылки на компоненты, ответы о себе (`view_basis()`, `get_hold_transform()`, `get_drop_position()`, `body_clearance()`), видимость модели (`set_model_visible()/is_model_visible()` на `Body/Pose`). |
 | `player_movement.gd` | `PlayerMovement` — узел (`Node`) | Читает ввод владельца, единственный пишет `velocity` и вызывает `move_and_slide()`. |
 | `movement_rules.gd` | `MovementRules` — логика | Целевая скорость, разгон, поворот, скорость прыжка из `MovementConfig`. |
 | `movement_config.gd` | `MovementConfig` — данные | `data/movement_config.tres`: скорость, разгон, прыжок, поворот. |
@@ -16,9 +16,10 @@
 | `carry_config.gd` | `CarryConfig` — данные | `data/carry_config.tres`: множители скорости и выносливость. |
 | `carry_status.gd` | `CarryStatus` — логика (снимок) | Payload переноса и выносливости для подписчиков. |
 | `stamina.gd` | `Stamina` — логика | Расход и восстановление выносливости, порог подъёма, сигналы. |
-| `player_camera.gd` | `PlayerCamera` — узел (`Node3D`) | Поддерево `Pivot → SpringArm3D → Camera3D`, мышь, захват курсора, `look()`, `view_basis()`. |
+| `player_camera.gd` | `PlayerCamera` — узел (`Node3D`) | Поддерево `Pivot → SpringArm3D → Camera3D`, мышь, захват курсора, `look()`, `view_basis()`; геометрия вида (минимум пружины, плечо, near, радиус сферы) и гашение своей модели и напарников из группы `players` — локально. |
 | `camera_rules.gd` | `CameraRules` — логика | Чувствительность, пределы и стартовый наклон, накопление yaw. |
-| `camera_config.gd` | `CameraConfig` — данные | `data/camera_config.tres`. |
+| `camera_clip_rules.gd` | `CameraClipRules` — логика | Длина пружины после клампа, просвет до поверхности капсулы тела и правило «ближе порога — не рисовать»; без узлов, физики и `Input`. |
+| `camera_config.gd` | `CameraConfig` — данные | `data/camera_config.tres`: мышь, наклон, два порога гашения, минимум пружины, плечо, радиус сферы, near. |
 | `player_animator.gd` | `PlayerAnimator` — узел (`Node`) | Ретаргет CC0-клипов на скелет, выбор Idle/Walk/Jog/Jump, поза несения. |
 | `carry_pose_rules.gd` | `CarryPoseRules` — логика | Режим позы, вес перехода, ограничение крена пары. |
 | `carry_pose_config.gd` | `CarryPoseConfig` — данные | `data/carry_pose_config.tres`: углы и тайминги позы. |
@@ -28,9 +29,10 @@
 
 ## Классы и API
 ### `Player` — `player.gd`
-- Роль: точка сборки и владелец; ввода не читает, правил не считает; `respawn*` выполняет только на своём пире.
-- API: `get_hold_transform() -> Transform3D`, `get_drop_position() -> Vector3`, `facing_yaw() -> float`, `facing_direction() -> Vector3`, `view_basis() -> Basis`, `set_controls_locked(locked: bool)`, `is_controls_locked() -> bool`, `respawn()`, `respawn_at(point: Transform3D)`; поля `movement: MovementConfig`, `body`, `pose`, `hold_point`, `carry`, `caught_feedback`, `ragdoll`, `motion`, `view`.
-- Зависит от: свои компоненты, `MovementConfig`; используется `Main`, `LevelRoot`, `Diamond`, тестами `test_player_movement.gd`, `test_player_camera.gd`.
+- Роль: точка сборки и владелец; ввода не читает, правил не считает; `respawn*` выполняет только на своём пире. Владелец визуальной модели `Body/Pose` и геометрии тела: по запросу камеры отвечает просветом до поверхности капсулы и прячет/возвращает модель.
+- API: `get_hold_transform() -> Transform3D`, `get_drop_position() -> Vector3`, `facing_yaw() -> float`, `facing_direction() -> Vector3`, `view_basis() -> Basis`, `body_clearance(point: Vector3) -> float`, `set_model_visible(model_visible: bool)`, `is_model_visible() -> bool`, `set_controls_locked(locked: bool)`, `is_controls_locked() -> bool`, `respawn()`, `respawn_at(point: Transform3D)`; поля `movement: MovementConfig`, `body`, `pose`, `hold_point`, `carry`, `caught_feedback`, `ragdoll`, `motion`, `view`.
+- Модель: скрывается ровно `Body/Pose`, не `Body` — в `Body` лежат `HoldPoint` и алмаз в руках, они должны оставаться видны (К11); видимость локальна и по сети не идёт. Тело без `CapsuleShape3D` → `body_clearance() == INF`, правило гашения для него выключено (без предупреждения в редакторе).
+- Зависит от: свои компоненты, `MovementConfig`, `CameraClipRules.clearance()`; используется `Main`, `LevelRoot`, `Diamond`, `PlayerCamera` (просвет и гашение), тестами `test_player_movement.gd`, `test_player_camera.gd`.
 ### `PlayerMovement` — `player_movement.gd`
 - Роль: единственный писатель `velocity` и вызывающий `move_and_slide()`; `_physics_process` только у владельца; при `_controls_locked` ввод игнорируется, гравитация остаётся.
 - API: `refresh_modifiers()`, `modifier_nodes() -> Array[Node]`, `set_controls_locked(locked: bool)`, `is_controls_locked() -> bool`, `set_body_enabled(enabled: bool)`, `is_body_enabled() -> bool`; поля `config: MovementConfig`, `rules: MovementRules`.
@@ -62,16 +64,21 @@
 - API: сигналы `changed(current: float, maximum: float)`, `depleted`; `static from_config(config: CarryConfig) -> Stamina`, `tick(delta: float, carrying: bool)`, `can_pick_up() -> bool`, `is_depleted() -> bool`, `ratio() -> float`; поля `maximum`, `current`, `drain_per_second`, `regen_per_second`, `min_to_pick_up`.
 - Связи: создаёт `PlayerCarry`; тест `test_stamina.gd`.
 ### `PlayerCamera` — `player_camera.gd`
-- Роль: поддерево вида и мышь; включается сам у владельца, у чужого выключен; новые эффекты вида — методы компонента.
-- API: `set_active(active: bool)`, `is_active() -> bool`, `look(relative: Vector2)`, `view_basis() -> Basis`, `yaw() -> float`, `pitch() -> float`; поля `config: CameraConfig`, `rules: CameraRules`, `pivot`, `spring_arm`, `camera`.
-- Зависит от: `CameraRules`, `CameraConfig`; используется `Main._activate_local_view()`, `Player.view_basis()`, тестом `test_player_camera.gd`.
+- Роль: поддерево вида и мышь; включается сам у владельца, у чужого выключен; новые эффекты вида — методы компонента. Геометрию кадра (кламп пружины минимумом, плечо, near, радиус сферы) и гашение моделей обновляет в обеих фазах — в `_process` и в `_physics_process`, оба с приоритетом 100 (`process_priority`/`process_physics_priority`): `SpringArm3D` переставляет камеру в своём физическом кадре, поэтому поправка нужна и сразу после него, и в кадре; без физического прохода между физикой и `_process` камера стоит ближе `min_spring_length`.
+- API: `set_active(active: bool)`, `is_active() -> bool`, `apply_config()`, `view_distance() -> float`, `look(relative: Vector2)`, `view_basis() -> Basis`, `yaw() -> float`, `pitch() -> float`; поля `config: CameraConfig`, `rules: CameraRules`, `pivot`, `spring_arm`, `camera`.
+- Видимость: своя модель — по `hide_self_distance`, напарники из группы `players` — по `hide_partner_distance`; меряется просвет от фактического положения камеры до поверхности капсулы тела. Состояние не защёлкивается (пересчёт каждый кадр), а `set_active(false)` и `_exit_tree` возвращают всем скрытым моделям видимость (К5). Модель гаснет только на своей машине — это презентация, не сеть.
+- Зависит от: `CameraRules`, `CameraClipRules`, `CameraConfig`, группы `players`, `Player.body_clearance()/set_model_visible()`; используется `Main._activate_local_view()`, `Player.view_basis()`, тестами `test_player_camera.gd`, контент-тестом `test_camera_config.gd`.
 ### `CameraRules` — `camera_rules.gd`
 - Роль: чувствительность, пределы наклона (порядок в конфиге не важен), накопление yaw с обёрткой в `[-PI, PI]`.
 - API: `static from_config(config: CameraConfig) -> CameraRules`, `look(current: Vector2, relative: Vector2) -> Vector2`, `sensitivity() -> float`, `pitch_min() -> float`, `pitch_max() -> float`, `start_pitch() -> float`.
 - Связи: использует `PlayerCamera`; тест `test_camera_rules.gd`.
+### `CameraClipRules` — `camera_clip_rules.gd`
+- Роль: чистые правила «камера не проходит сквозь персонажа» (DIA-1) — состояние не хранит, только `static`, без узлов, физики и `Input`; узел меряет мир и передаёт сюда числа.
+- API: `static effective_length(hit_length: float, min_length: float, max_length: float) -> float` — длина пружины после клампа: `hit` в `[min_length, max_length]`, отрицательный минимум считается нулём, при `min > max` возвращается минимум (камера у стены не ближе минимума); `static clearance(point: Vector3, body_start: Vector3, body_end: Vector3, body_radius: float) -> float` — просвет от точки до поверхности капсулы, `max(0, расстояние до отрезка − радиус)`, сферические торцы учтены, `0` — точка внутри или на поверхности; `static should_hide(clearance: float, distance: float) -> bool` — «просвет не больше порога»: порог `< 0` выключает правило, `0` гасит только внутри тела.
+- Связи: вызывает `PlayerCamera`; `Player.body_clearance()` строит по нему просвет; тест `tests/unit/test_camera_clip_rules.gd` (торцы капсулы, перепутанные пределы, отрицательный и нулевой порог).
 ### `CameraConfig` — `camera_config.gd`
-- Роль и API: данные `data/camera_config.tres`; `@export mouse_sensitivity = 0.003`, `pitch_min_deg = -70.0`, `pitch_max_deg = 25.0`, `start_pitch_deg = -15.0`.
-- Связи: читает `CameraRules`; назначается в `player.tscn`.
+- Роль и API: данные `data/camera_config.tres`; мышь и наклон — `@export mouse_sensitivity = 0.003`, `pitch_min_deg = -70.0`, `pitch_max_deg = 25.0`, `start_pitch_deg = -15.0`; числа фикса (все — м, заглушки, подбираются на H3): `hide_self_distance = 0.6` и `hide_partner_distance = 1.0` — пороги гашения своей модели и напарника по просвету до поверхности капсулы (`< 0` — правило выключено, `0` — гасить только внутри тела); `min_spring_length = 0.8` — минимум пружины; `shoulder_offset = 0.3` — сдвиг вбок (плечо, `+` вправо); `spring_radius = 0.25` — радиус сферы пружины; `near_plane = 0.05` — near камеры, обязан быть меньше `min_spring_length`.
+- Связи: читают `CameraRules`, `PlayerCamera` (пороги — каждый кадр, near и форма сферы — в `apply_config()`); назначается в `player.tscn`; тесты `test_camera_rules.gd`, `test_player_camera.gd`, контент-тест `test_camera_config.gd` (числа в `.tres`, связи `near < min_spring_length < 4.0`, маска `world`).
 ### `PlayerAnimator` — `player_animator.gd`
 - Роль: ретаргет клипов Quaternius UAL на скелет (поправка rest-поз), выбор Idle/Walk/Jog_Fwd/Jump по реплицированной скорости, поза несения поверх `AnimationPlayer` при `process_priority = 100`.
 - API: `bone_index(bone: String) -> int`, `play_pose(clip: String)`; поле `carry_config: CarryPoseConfig`; константы `LOCOMOTION_CLIPS`, `CARRY_BONES`, `MOVE_SPEED = 0.2`, `AIR_SPEED = 0.5`.
@@ -97,9 +104,10 @@
 
 ## Связи
 
-- Входы: `Main._on_player_ready()` — `PlayerCarry.bind_diamond(Diamond)`, `CaughtFeedback.bind_level(LevelRoot)`, `PlayerRagdoll.bind_level(LevelRoot)`, `PlayerCamera.set_active(true)`, `Hud.bind_status_source(PlayerCarry)`; `Player._enter_tree()` ставит authority по имени узла, `_ready()` добавляет в группу `players`, а точку появления ищет в группе `spawn_points`; действия — `Input` (`move_*`, `jump`, `interact`, `pass_diamond`, `throw_diamond`, `level_balance`); событие `Diamond.carrier_changed(carrier_id: int)`; поставщики модификаторов — дети `Player` в группе `movement_modifiers`; числа — из `.tres` и `@export` сцены.
-- Выходы: сигналы `carrying_changed(carrying: bool)`, `status_changed(status: CarryStatus)` и метод `status()`; API `Player` (см. выше); `PlayerMovement.set_controls_locked()`, `set_body_enabled()`; `PlayerCamera.set_active()`, `look()`, `view_basis()`; `PlayerRagdoll.is_limp()`; `CaughtFeedback.is_showing()`; методы контракта модификаторов.
+- Входы: `Main._on_player_ready()` — `PlayerCarry.bind_diamond(Diamond)`, `CaughtFeedback.bind_level(LevelRoot)`, `PlayerRagdoll.bind_level(LevelRoot)`, `PlayerCamera.set_active(true)`, `Hud.bind_status_source(PlayerCarry)`; `Player._enter_tree()` ставит authority по имени узла, `_ready()` добавляет в группу `players`, а точку появления ищет в группе `spawn_points`; действия — `Input` (`move_*`, `jump`, `interact`, `pass_diamond`, `throw_diamond`, `level_balance`); событие `Diamond.carrier_changed(carrier_id: int)`; поставщики модификаторов — дети `Player` в группе `movement_modifiers`; конфиг вида — `data/camera_config.tres`, напарники для гашения — группа `players`; числа — из `.tres` и `@export` сцены.
+- Выходы: сигналы `carrying_changed(carrying: bool)`, `status_changed(status: CarryStatus)` и метод `status()`; API `Player` (см. выше), включая `body_clearance()`, `set_model_visible()/is_model_visible()`; `PlayerMovement.set_controls_locked()`, `set_body_enabled()`; `PlayerCamera.set_active()`, `apply_config()`, `view_distance()`, `look()`, `view_basis()`; `PlayerRagdoll.is_limp()`; `CaughtFeedback.is_showing()`; методы контракта модификаторов.
 - Не знает: правил тревоги и сброса (только слушает сигналы), HUD, локализации и звука (кроме ключей `ui.role.*` в `Player`), транспорта сети и RPC (их ведёт `Diamond`), препятствий, охраны, секций, сохранений; не решает, кто несёт алмаз.
+- Видимость модели и геометрия вида — локальная презентация (T-48): `Body/Pose.visible`, длина пружины, плечо и near не реплицируются, запросов хосту нет. Напарники находятся по группе `players`, их просвет меряется на машине владельца камеры; у напарника модель видна как обычно, а свою он гасит своей камерой.
 
 ## Границы и слабые места
 
@@ -111,3 +119,7 @@
 - Компоненты пишут внутренности родителя напрямую: `PlayerMovement` — `player.velocity` и `player.body.rotation.y`, `CaughtFeedback` — `player.pose.rotation.z`, `PlayerRagdoll` — `CollisionShape3D.disabled`.
 - `Player` находит точку появления по строковой группе `spawn_points`, то есть знает соглашение уровня.
 - `PlayerAnimator` жёстко привязан к именам костей `DEF-*` и пути `ual_standard.glb`: у другой модели `bone_index()` вернёт `-1`, и поза молча не применится.
+- `PlayerCamera` пишет состояние чужих `Player`: скрывает напарников из группы `players` через их `set_model_visible()`. Интерфейс узкий, но компонент хранит ссылки на скрытых у себя в `_hidden_players` и обязан чистить список (`is_instance_valid()`, `is_queued_for_deletion()`).
+- `Player.body_clearance()` при теле без `CapsuleShape3D` молча возвращает `INF` — правило гашения для такого персонажа выключено, и редактор об этом не предупреждает: ошибку видно только по камере, проходящей сквозь модель.
+- Радиус сферы пружины дублируется: `spring_radius` в конфиге и форма-заглушка в `player.tscn`. `apply_config()` применяет радиус копией (`duplicate()`), без копии настройка одного персонажа меняла бы форму у всех.
+- `NameLabel` живёт у `Player`, а не в `Body/Pose`, поэтому при погашенной модели табличка остаётся (риск H3); гистерезиса на границе порога нет — возможен дребезг `visible`.
