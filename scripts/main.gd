@@ -107,6 +107,8 @@ func _on_player_entered(node: Node) -> void:
 func _on_player_ready(player: Player) -> void:
 	if diamond:
 		player.carry.bind_diamond(diamond)
+		# Линия прицела берёт числа полёта у того же алмаза (DIA-60, T-53).
+		player.aim.bind_diamond(diamond)
 	player.caught_feedback.bind_level(level)
 	player.ragdoll.bind_level(level)
 	if player.is_multiplayer_authority():
