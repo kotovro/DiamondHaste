@@ -5,8 +5,10 @@ extends MeshInstance3D
 ## Узел `Aim` — ребёнок `Player`, а не `Body/Pose`: гашение модели камерой (DIA-1) прячет
 ## `Pose`, а линия прицела должна оставаться видимой. Меш один — `ImmediateMesh` с
 ## `PRIMITIVE_TRIANGLE_STRIP`; вершины даёт `AimRules.ribbon`, в локальных координатах узла.
-## Материал — `StandardMaterial3D` без освещения и с альфой: глубина не отключается, поэтому
-## линию правильно перекрывают предметы, а сквозь стену она не рисуется — её обрывает луч.
+## Материал — `StandardMaterial3D` без освещения и с альфой. Глубина **отключена**
+## (`no_depth_test`): камера стоит за спиной и смотрит вдоль броска, поэтому тело закрывает
+## дугу целиком — с тестом глубины линии не видно вовсе. Сквозь стены она не уходит: дугу
+## обрывает луч по слою `world` (К5).
 ##
 ## Ничего не решает: числа берёт у `AimConfig` (линия), алмаза (`throw_speed`, `throw_lift`,
 ## `gravity_scale`, `linear_damp`) и `ProjectSettings` (гравитация и затухание проекта, шаг
@@ -16,7 +18,7 @@ extends MeshInstance3D
 
 ## Цвет ленты — константа-заглушка, как `color` у `PathRails`: визуальный стиль не выбран
 ## (`DESIGN.md`, вопрос 7), чисел баланса здесь нет.
-const LINE_COLOR := Color(0.45, 0.95, 1.0)
+const LINE_COLOR := Color(0.85, 1.0, 1.0)
 ## Слой мира: линия обрывается о первый предмет слоя `world` (T-09), как `Diamond.MASK_WORLD`.
 const WORLD_MASK := 1
 ## Высота запасного «глаза», если в кадре нет камеры (отдельная сцена, тесты), м.
@@ -107,6 +109,10 @@ func _build_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Линия рисуется поверх персонажа: камера стоит за спиной и смотрит вдоль броска,
+	# поэтому тело закрывает всю дугу — без отключения теста глубины линию не видно.
+	# Сквозь стены она не уходит: дугу обрывает луч по слою `world` (К5).
+	material.no_depth_test = true
 	material.albedo_color = Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b,
 			clampf(config.alpha, 0.0, 1.0))
 	return material
