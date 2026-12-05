@@ -283,9 +283,18 @@ func request_throw(direction: Vector3) -> void
 #   _broadcast(CarryEvent.THROWN, peer)
 #   _set_velocity(throw_dir * config.throw_speed + Vector3.UP * config.throw_lift)
 
-## CarryRules: единичный вектор с вертикалью в допустимом диапазоне. Что не проходит
-## проверку (не число, нулевая горизонталь, броском в пол), заменяется горизонтальным
-## направлением персонажа — «бросок в пол» невозможен (К5).
+## CarryRules: единичный вектор с вертикалью в допустимом диапазоне. Порядок операций
+## обязателен (по нему написаны тесты, test_carry_rules.gd):
+##   1) любая компонента не конечна (NAN/INF) или длина < eps → запасное;
+##   2) n = direction.normalized();
+##   3) горизонталь входа h = Vector2(n.x, n.z).length(); h < min_horizontal → запасное
+##      (иначе после подрезки вертикали горизонталь всегда ≥ 0,31 и проверка мертва);
+##   4) y = clampf(n.y, min_vertical, 1.0); горизонталь пересобирается до единичной длины:
+##      dir = Vector2(n.x, n.z).normalized(); scale = sqrt(maxf(0, 1 - y*y));
+##      вернуть Vector3(dir.x * scale, y, dir.y * scale) — по построению единичный;
+##   5) запасное — нормализованная горизонталь fallback; вырождено и оно → Vector3.FORWARD.
+## «Бросок в пол» невозможен (страховка хоста; отдельного критерия в карточке нет),
+## законное направление не меняется (К2/К3).
 func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
         min_vertical: float, min_horizontal: float) -> Vector3
 ```
@@ -294,13 +303,23 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
 
 | Поле | Тип | Заглушка | Смысл |
 |---|---|---|---|
-| `throw_min_vertical` | `float` | `-0.5` | ниже этой вертикали направление не опускается (≈30° вниз): защита от «броска в пол» |
+| `throw_min_vertical` | `float` | `-0.95` | ниже этой вертикали направление не опускается (≈72° вниз): защита от «броска в пол» |
 | `throw_min_horizontal` | `float` | `0.3` | минимальная горизонтальная доля: бросок не «вверх в себя» и не отвесно вниз |
 
-Связь с видом сторожит контент-тест: пределы наклона вида (`CameraConfig.pitch_min_deg = -70`,
-`pitch_max_deg = 25`) дают вертикаль в `[-0.42, +0.94]` и горизонталь не меньше `0.34`,
-поэтому **законный** бросок хост никогда не подрезает, а линия и полёт не расходятся (К2,
-К3). Эти два числа хоста — не баланс, а страховка от абсурда; меняются вместе с пределами
+**Знак наклона вида.** В наших правилах камеры (`CameraRules.look`) положительный `pitch` — это
+взгляд **вверх** (мышь вверх увеличивает `pitch`, ограничитель — `pitch_max`); проверено зондом
+на живой физике при разборе плана. Отсюда законная вертикаль направления броска —
+`sin(pitch)` при `pitch ∈ [-70°, +25°]`, то есть **[−0,94; +0,42]**, а не наоборот; самая
+крутая законная горизонталь — `cos(70°) = 0,34`. (Комментарии к `pitch_min_deg`/`pitch_max_deg`
+в `camera_config.gd` называют знаки наоборот — программисту стоит поправить только
+комментарии, числа не меняются.)
+
+Связь с видом сторожит контент-тест, и числа выводятся из пределов наклона вида:
+`throw_min_vertical <= sin(pitch_min_deg)` и `throw_min_horizontal <= cos(pitch_min_deg)`.
+С заглушками −0,95 ≤ −0,94 и 0,3 ≤ 0,34 — значит, **законный** бросок хост никогда не
+подрезает, а линия и полёт не расходятся (К2, К3). При старой ошибке знака (`-0.5` и проверка
+через `-sin(pitch_max_deg)`) хост подрезал бы законный бросок при взгляде ниже ≈ −30° и обещание
+К2 ломалось бы. Эти два числа — не баланс, а страховка от абсурда; меняются вместе с пределами
 наклона вида, и это ловит тест.
 
 ### Сигналы
@@ -484,6 +503,8 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
   снимок `Actions.action_changed` у владельца, RPC `_apply_aim` (`@rpc("authority",
   "call_local", "reliable")`) и его рассылка при смене признака; ссылка на `Aim`;
 - `scripts/player/player_camera.gd` — `forward_direction()`;
+- `scripts/player/camera_config.gd` — **только комментарии** к `pitch_min_deg`/`pitch_max_deg`:
+  они называют знаки наоборот (положительный `pitch` — взгляд вверх); числа не меняются;
 - `scripts/player/player_movement.gd` — поворот корпуса к виду во время прицела;
 - `scripts/player/player_animator.gd` — поза прицела-заглушка;
 - `scripts/ui/hud_formatter.gd` — ветка подсказки прицела;
@@ -509,14 +530,16 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
   `Body.rotation.y`: поворачивать вид или считать по `aim_direction()`),
   `test_player_actions.gd::test_throw_unchanged` (нажатие F больше не бросает — нужен
   press+release), `test_laser_beam.gd::_throw_through_beam` (высота пересечения считается без
-  вертикали направления: выставить наклон вида в 0 через `view.look()` или считать по
-  `aim_direction()`), `test_diamond_carry.gd::test_partner_catches_throw` (проверить, что
-  наклон по умолчанию −15° не поднимает алмаз выше радиуса поимки).
+  вертикали направления: выставить наклон вида в 0 через `view.look()`/`_set_pitch` или считать
+  по `aim_direction()`), `test_diamond_carry.gd::test_partner_catches_throw` (стартовый наклон
+  −15° смотрит вниз и делает бросок ниже: проверить, что алмаз всё ещё попадает в радиус поимки,
+  иначе выставить наклон в 0 перед броском).
 
 Не трогать: `DESIGN.md`; `project.godot`; слои физики; `scripts/net/*`, `scripts/level/*`,
 `scripts/game_state/*`, `scripts/save/*`; `ActionSnapshot`; `MultiplayerSynchronizer` персонажа и
 его `SceneReplicationConfig` (состав не меняется: признак прицела — событие); `Diamond` за
-пределами `request_throw`; `CameraConfig`, `CarryConfig` (числа не меняются).
+пределами `request_throw`; числа `CameraConfig` и `CarryConfig` (меняются только комментарии к
+знаку наклона в `camera_config.gd`).
 
 ## Тесты (для тест-инженера)
 
@@ -555,9 +578,11 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
 
 `tests/unit/test_carry_rules.gd` (дополнить):
 - `sanitize_throw_direction`: нормальный вектор не меняется (К2/К3 — линия и полёт совпадают);
-  вертикаль ниже `min_vertical` → подрезана, вектор единичный; нулевой, `NAN` и почти
-  вертикальный вход → запасное направление персонажа; направление в пол не проходит (К5);
-  результат всегда единичной длины.
+  вертикаль ниже `min_vertical` → подрезана, вектор единичный; нулевой, `NAN`/`INF` и почти
+  вертикальный вход (горизонталь меньше `min_horizontal`) → запасное направление персонажа;
+  направление в пол не проходит (страховка хоста); результат всегда единичной длины. Порядок —
+  из «Контрактов»: проверка горизонтали идёт по **присланному** направлению (после нормализации),
+  а не по результату подрезки, иначе почти вертикальный вход прошёл бы как «горизонталь 0,31».
 
 `tests/unit/test_aim_config.gd` (**новый**, контент-тест `data/aim_config.tres`, в духе
 `test_camera_config.gd` — связи чисел, а не заглушки):
@@ -567,8 +592,11 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
   кончиться по длине, а не всегда по времени;
 - `AimConfig` назначен узлу `Aim` в `player.tscn`;
 - `throw_min_vertical` и `throw_min_horizontal` из `diamond_config.tres` **покрывают** пределы
-  наклона вида: `throw_min_vertical <= -sin(pitch_max_deg)` и
-  `throw_min_horizontal <= cos(pitch_min_deg)` — законный бросок хост не подрезает.
+  наклона вида: `throw_min_vertical <= sin(pitch_min_deg)` и
+  `throw_min_horizontal <= cos(pitch_min_deg)` — законный бросок хост не подрезает. Знак здесь
+  существенен: положительный `pitch` — взгляд вверх, самая нижняя законная вертикаль —
+  `sin(-70°) = -0,94`; проверка через `-sin(pitch_max_deg)` дала бы `-0,42` и пропустила бы
+  подрезку законного броска вниз (та самая ошибка, что нашёл тест-инженер).
 
 `tests/integration/test_player_aim.gd` (**новый**):
 - К1: нажал F с алмазом → `actions.current() == &"throw"`, `Aim.visible`, у линии ≥ 2 точек,
@@ -576,8 +604,9 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
 - К3: удержание 2 с, отпускание → ровно одно `Diamond.thrown`; начальная скорость алмаза равна
   `направление * throw_speed + UP * throw_lift` (с допуском 0,05); два броска с разным временем
   удержания дают одинаковую скорость (сила не зависит от времени);
-- К4: наклон вида вверх (`view.look`) → последняя точка линии выше и дальше, чем при
-  горизонтальном виде; вниз — ниже и ближе;
+- К4: наклон вида вверх (`view.look()` с отрицательным `relative.y` или прямая установка
+  `pitch = +25°` — положительный `pitch` это вверх) → последняя точка линии выше и дальше, чем
+  при горизонтальном виде; вниз (`-60°`) — ниже и ближе;
 - К2: после броска положения алмаза по кадрам сравниваются с `path.times`/`path.points` на
   участке до 8 м; расхождение ≤ 0,25 м (допуск — один кадр задержки старта и дискретизация);
 - К5: стена (`StaticBody3D`, слой 1) в 3 м → последняя точка линии у поверхности стены
@@ -622,8 +651,11 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
 `tests/integration/test_net_replication_config.gd` (дополнить, `decision-03` = B):
 - в `SceneReplicationConfig` персонажа **нет** свойства `aiming` (признак дискретный, T-07 —
   событие, а не синхронизатор; иначе поза «доедет» непрерывным полем и это другая архитектура);
-- у `Player._apply_aim` конфигурация RPC — режим `authority`, `call_local`, `reliable`
-  (`get_node_rpc_config()`): отправитель обязан быть владельцем узла, доставка надёжная;
+- у `Player._apply_aim` конфигурация RPC читается **у скрипта**: `Node.get_node_rpc_config()`
+  в 4.7 пуст, а `(player.get_script() as Script).get_rpc_config()` отдаёт
+  `метод -> {rpc_mode, call_local, transfer_mode}`; в записи `_apply_aim` — `rpc_mode ==
+  MultiplayerAPI.RPC_MODE_AUTHORITY`, `transfer_mode == MultiplayerPeer.TRANSFER_MODE_RELIABLE`,
+  `call_local` истинно (те же константы, что в `test_player_aim.gd`);
 - прежние проверки (`velocity`, `net_balance`, `net_transform`) остаются.
 
 `tests/integration/test_localization.gd`, `test_project_loads.gd` — существующие, ловят
@@ -655,7 +687,7 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
 | 1 | `AimRules` + `ThrowPath`: направление, предсказание, обрезка, лента | тест-инженер → программист | `test_aim_rules` зелёный; расхождение с движком ≤ 0,25 м на 8 м |
 | 2 | `ActionState`: удержание (`release`/`is_held`/`&"throw"`), правила отмены в `ActionConfig` | тест-инженер → программист | `test_action_state`, `test_action_config`, `test_player_actions` зелёные |
 | 3 | Ввод по удержанию/отпусканию в `PlayerCarry`, `Player.aim_direction()`, `PlayerCamera.forward_direction()`, поворот корпуса | тест-инженер → программист | К1, К3, К7 зелёные; отпускание не съедается гейтом занятости |
-| 4 | Вертикаль в `request_throw`, `CarryRules.sanitize_throw_direction`, числа `DiamondConfig` | тест-инженер → программист | К4, К5 (направление) зелёные; `test_carry_rules`, `test_diamond_carry` зелёные; вдвоём бросок по-прежнему отклонён |
+| 4 | Вертикаль в `request_throw`, `CarryRules.sanitize_throw_direction` (порядок операций — по «Контрактам»), числа `DiamondConfig`; `throw_min_*` **выводятся из пределов наклона вида** (`throw_min_vertical <= sin(pitch_min_deg)`, `throw_min_horizontal <= cos(pitch_min_deg)`) | тест-инженер → программист | К4 зелёный, страховка «бросок в пол» покрыта `test_carry_rules`, `test_aim_config`; `test_diamond_carry` зелёный; вдвоём бросок по-прежнему отклонён |
 | 5 | `AimConfig` + `data/aim_config.tres` + контент-тест связей с `diamond_config`/`camera_config` | тест-инженер → программист | `test_aim_config` зелёный; числа меняются без правок кода |
 | 6 | Узел `PlayerAim`: лента, материал, луч по слою `world`, локальность (`decision-01` = A) | тест-инженер → программист | К2, К5 зелёные; у напарника линии нет |
 | 7 | Отмена прицела по событиям (алмаз, тревога, фокус; движение не срывает) — `decision-02` = A | тест-инженер → программист | К6 зелёный; срыв без броска и без уведомления хоста |
@@ -666,16 +698,21 @@ func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
 
 ## Риски и что проверяется на H3
 
-- **Предсказание расходится с полётом.** Затухание `RigidBody3D` (проект:
-  `physics/3d/default_linear_damp = 0.1`) и порядок шага интегратора дают систематический
-  сдвиг: без затухания точка на 1,2 с уезжает примерно на 0,5 м, то есть больше допуска.
-  Рано: `test_player_aim` (сравнение линии с полётом, К2) и эталон модели в `test_aim_rules`.
-  Средство: числа берутся из тела (`diamond.linear_damp`, `gravity_scale`) и `ProjectSettings`,
-  шаг — из `Engine.physics_ticks_per_second`, а не из головы.
-- **Средний бросок стал выше и дальше.** Наклон вида по умолчанию −15°, и вертикаль теперь
-  входит в направление: `v_y` растёт с 3,0 до ≈4,8 м/с при тех же `throw_speed`/`throw_lift`.
-  Это смена ощущения, а не техрешение: числа `throw_speed`/`throw_lift` подбираются на H3 в
-  `data/diamond_config.tres` (без H2). H3: бросок на 5–8 м через разрыв, бросок напарнику.
+- **Предсказание расходится с полётом — измерено, риск низкий.** Тест-инженер прогнал модель
+  плана против живой физики: **worst 0,021 м при t = 1,13 с** (13 точек), то есть запас к
+  допуску 0,25 м десятикратный; затухание `RigidBody3D` (проект:
+  `physics/3d/default_linear_damp = 0.1`) и шаг интегратора в модели уже учтены. Рано:
+  `test_player_aim` (сравнение линии с полётом, К2) и эталон модели в `test_aim_rules`.
+  Средство при регрессе — те же числа из тела (`diamond.linear_damp`, `gravity_scale`) и
+  `ProjectSettings`, шаг — из `Engine.physics_ticks_per_second`, а не «на глаз».
+- **Средний бросок станет ниже и короче, чем сейчас.** Наклон вида по умолчанию −15°, а
+  положительный `pitch` — это вверх, значит стартовый взгляд смотрит **вниз** на 15°:
+  вертикаль направления `sin(-15°) = -0,26`, и `v_y` падает с 3,0 до ≈1,19 м/с при тех же
+  `throw_speed`/`throw_lift` (дальность примерно 6,2 → 4,3 м). Взгляд вверх +25° даёт
+  `v_y ≈ 5,96` м/с — то есть «направил выше — полетел выше и дальше» работает, но базовый
+  бросок без правки чисел станет короче. Это смена ощущения, а не техрешение: числа
+  `throw_speed`/`throw_lift` подбираются на H3 в `data/diamond_config.tres` (без H2).
+  H3: бросок на 5–8 м через разрыв, бросок напарнику.
 - **Линия и полёт у клиента под 150 мс.** Старт полёта — из точки хвата, которую хост видит с
   задержкой; скачок сглажен интерполяцией алмаза. Рано: H3, `tools\run_local_coop.cmd 150`.
 - **Линия «сквозь угол».** Луч идёт по центру, лента шириной 4 см у края стены может торчать.
