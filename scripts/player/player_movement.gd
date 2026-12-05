@@ -85,7 +85,19 @@ func _physics_process(delta: float) -> void:
 	var target := rules.target_velocity(direction, MovementModifiers.speed_multiplier(_modifiers))
 	player.velocity = rules.approach_velocity(player.velocity, target, delta)
 
-	if direction != Vector3.ZERO:
+	# Пока идёт прицел (DIA-60), корпус смотрит туда, куда смотрит камера, а не туда, куда
+	# идут ноги: иначе линия и поза расходятся с бросающим. Body.rotation.y остаётся у
+	# одного писателя — этого компонента.
+	if player.is_aiming():
+		player.body.rotation.y = rules.turn_yaw(player.body.rotation.y, _view_forward(), delta)
+	elif direction != Vector3.ZERO:
 		player.body.rotation.y = rules.turn_yaw(player.body.rotation.y, direction, delta)
 
 	player.move_and_slide()
+
+
+## Горизонталь направления вида для поворота корпуса в прицеле (наклон не нужен).
+func _view_forward() -> Vector3:
+	var forward := -player.view_basis().z
+	forward.y = 0.0
+	return forward.normalized()

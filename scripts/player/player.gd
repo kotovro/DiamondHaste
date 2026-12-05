@@ -19,6 +19,11 @@ const CLIENT_COLOR := Color(0.25, 0.55, 0.95)
 
 @export var movement: MovementConfig
 
+## Идёт ли прицел броска у этого персонажа (DIA-60). У владельца признак ставится по снимку
+## своей машины действий; у напарника его поставит событие прицела (следующий шаг, T-56).
+## Читают PlayerMovement (поворот корпуса) и PlayerAnimator (поза).
+var aiming := false
+
 @onready var body: Node3D = $Body
 ## Визуальная поза модели: локальна на каждом пире, синхронизатор её не трогает.
 @onready var pose: Node3D = $Body/Pose
@@ -29,6 +34,7 @@ const CLIENT_COLOR := Color(0.25, 0.55, 0.95)
 @onready var ragdoll: PlayerRagdoll = $Ragdoll
 @onready var motion: PlayerMovement = $Movement
 @onready var view: PlayerCamera = $Camera
+@onready var actions: PlayerActions = $Actions
 
 
 func _enter_tree() -> void:
@@ -51,6 +57,11 @@ func _ready() -> void:
 	if is_multiplayer_authority():
 		name_label.hide()
 		_move_to_spawn()
+		# Признак прицела у владельца — по снимку своей машины действий (DIA-60). Событие
+		# для напарника шлёт следующий шаг; синхронизатор персонажа не меняется.
+		if actions != null:
+			actions.action_changed.connect(_on_action_changed)
+			_on_action_changed(actions.snapshot())
 
 	print("[Player] %s готов: владелец=%d, локальный id=%d" % [name, owner_id, multiplayer.get_unique_id()])
 
@@ -76,6 +87,19 @@ func facing_direction() -> Vector3:
 	var forward := -body.global_basis.z
 	forward.y = 0.0
 	return forward.normalized()
+
+
+## Куда полетит алмаз: вперёд из вида, включая наклон (Д3, DIA-60). Без вида — запасное
+## горизонтальное направление корпуса (у чужого персонажа вид выключен). Всегда единичный.
+func aim_direction() -> Vector3:
+	var forward := view.forward_direction() if view != null else Vector3.ZERO
+	return AimRules.throw_direction(forward, facing_direction())
+
+
+## Идёт ли прицел у этого персонажа. У владельца — из своей машины действий (DIA-60);
+## у напарника признак поставит событие прицела (следующий шаг, T-56).
+func is_aiming() -> bool:
+	return aiming
 
 
 ## Видимость модели: узел Body/Pose, а не Body — в Body лежит HoldPoint, и алмаз в руках
@@ -137,6 +161,13 @@ func respawn_at(point: Transform3D) -> void:
 		return
 	velocity = Vector3.ZERO
 	global_transform = point
+
+
+## Снимок действий владельца изменился: единственный источник признака прицела (T-48).
+func _on_action_changed(snapshot: ActionSnapshot) -> void:
+	if snapshot == null:
+		return
+	aiming = snapshot.active and snapshot.action_id == ActionState.DURATIONS_KEY_THROW
 
 
 func _move_to_spawn() -> void:
