@@ -46,10 +46,15 @@ func title() -> String:
 	return display_name if not display_name.is_empty() else String(id)
 
 
-## Заданные слоты — для интерфейса и тестов.
-func slots() -> Array[StringName]:
-	var result: Array[StringName] = []
+## Заданные слоты — для интерфейса и тестов, по алфавиту.
+##
+## Отдаём строки, а не `StringName`: сортировка массива `StringName` и конструктор
+## `StringName(значение_из_словаря)` ведут себя по-разному на Windows и Linux — на CI
+## (Linux) элементы приезжали склеенными («AccentMask»). Строки сортируются одинаково
+## везде; в `StringName` их при необходимости переводит вызывающий.
+func slots() -> PackedStringArray:
+	var names := PackedStringArray()
 	for key: Variant in colors.keys():
-		result.append(StringName(key))
-	result.sort()
-	return result
+		names.append(String(key))
+	names.sort()
+	return names

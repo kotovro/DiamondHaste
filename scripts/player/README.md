@@ -155,7 +155,7 @@
 - Связи: читает `CaughtFeedback`.
 ### `CharacterSkin` — `character_skin.gd`
 - Роль: скин как данные — цвета по слотам модели. Слот — имя материала в `character_thief.glb`: `Mask` (маска-капюшон), `Accent` (цвет-слот игрока — полосы свитера), `Stripes`, `Pants`, `Gloves`, `Boots`, `Eyes`, `Pupil`. Слот добавили в модель — он сразу доступен в скинах, код не меняется.
-- API: `color_for(slot: StringName, fallback := Color.WHITE) -> Color`, `has_color(slot) -> bool`, `is_complete() -> bool`, `title() -> String`, `slots() -> Array[StringName]`; константа `REQUIRED_SLOTS = [&"Mask", &"Accent"]`; поля `id: StringName`, `display_name: String`, `colors: Dictionary` (`{&"Accent": Color(...)}`).
+- API: `color_for(slot: StringName, fallback := Color.WHITE) -> Color`, `has_color(slot) -> bool`, `is_complete() -> bool`, `title() -> String`, `slots() -> PackedStringArray` (по алфавиту); константа `REQUIRED_SLOTS = [&"Mask", &"Accent"]`; поля `id: StringName`, `display_name: String`, `colors: Dictionary` (`{&"Accent": Color(...)}`).
 - Связи: данные `data/skins/*.tres`; накладывает `CharacterSkinApplier`, выбирает `SkinCatalog`; тесты `test_character_skin.gd`, контент-тест `test_skin_content.gd`.
 ### `CharacterSkinApplier` — `character_skin_applier.gd`
 - Роль: перекрашивает меши **своего** экземпляра персонажа. Материалы `.glb` общие для всех экземпляров, поэтому при первом применении каждый материал копируется и ставится как `surface override material`; повторное применение перекрашивает те же копии (смена скина не размножает материалы). Мигание поимки (`CaughtFeedback`) работает поверх скина свечением: `set_flash(color, energy)` / `clear_flash()`, альбедо не трогается — модель не «желтеет».

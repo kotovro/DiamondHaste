@@ -50,8 +50,10 @@ func test_slots_are_sorted_names() -> void:
 	var skin := _make_skin(&"host", Color.BLUE, Color.ORANGE)
 	var slots := skin.slots()
 	assert_int(slots.size()).is_equal(2)
-	assert_str(String(slots[0])).is_equal("Accent")
-	assert_str(String(slots[1])).is_equal("Mask")
+	assert_bool(slots.has("Mask")).override_failure_message("слот Mask на месте: %s" % [slots]).is_true()
+	assert_bool(slots.has("Accent")).override_failure_message("слот Accent на месте: %s" % [slots]).is_true()
+	assert_str(slots[0]).override_failure_message("слоты по алфавиту: %s" % [slots]).is_equal("Accent")
+	assert_str(slots[1]).override_failure_message("слоты по алфавиту: %s" % [slots]).is_equal("Mask")
 
 
 func test_catalog_gives_host_and_client_skins() -> void:

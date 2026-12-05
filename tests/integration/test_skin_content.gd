@@ -48,7 +48,8 @@ func test_model_materials_are_the_skin_slots() -> void:
 		.override_failure_message("в модели есть слот Accent: %s" % [slots]) \
 		.is_true()
 	for skin: CharacterSkin in catalog.all():
-		for slot: StringName in skin.slots():
+		for slot_name: String in skin.slots():
+			var slot := StringName(slot_name)
 			if slot == &"Mask" or slot == &"Accent":
 				continue
 			assert_bool(slots.has(slot)) \
