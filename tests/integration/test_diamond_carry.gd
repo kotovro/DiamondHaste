@@ -88,10 +88,9 @@ func test_pass_to_partner() -> void:
 	assert_array(partner_signals.args("carrying_changed")).is_equal([true])
 
 
-## DIA-60: бросок идёт по виду из камеры (`Player.aim_direction()` — включая наклон), а не
-## по `Body.rotation.y`. Поэтому здесь поворачивается вид в +X, а корпус демонстративно
-## смотрит в противоположную сторону (-X): если бросок снова начнёт считать по телу, тест
-## покраснеет — раньше он был зелёным ровно потому, что смотрел по телу.
+## DIA-60, решение 04: азимут броска снова берётся с модели (`Player.facing_direction()`),
+## а не с вида. Поэтому корпус поворачивается в −X, а вид демонстративно смотрит в +X:
+## если бросок снова начнёт считать по виду, тест покраснеет.
 func test_throw_goes_where_player_faces() -> void:
 	partner.global_position = Vector3(-20.0, 0.0, 0.0)  # убираем партнёра с линии броска
 	host_player.body.rotation.y = PI / 2.0  # корпус смотрит в -X
@@ -104,8 +103,8 @@ func test_throw_goes_where_player_faces() -> void:
 	await TestWorld.physics_frames(self, 40)
 	var moved := diamond.global_position - start
 	assert_float(moved.x) \
-		.override_failure_message("DIA-60: алмаз летит туда, куда смотрит вид (+X), а не туда, куда повёрнут корпус (-X)") \
-		.is_greater(2.0)
+		.override_failure_message("DIA-60/решение 04: алмаз летит туда, куда повёрнут корпус (−X), а не туда, куда смотрит вид (+X)") \
+		.is_less(-2.0)
 	assert_float(absf(moved.z)) \
 		.override_failure_message("а не вперёд по прежнему направлению (-Z)") \
 		.is_less(0.5)
@@ -124,17 +123,18 @@ func test_uncaught_throw_takes_damage_and_settles() -> void:
 	assert_int(diamond.rules.state).is_equal(CarryRules.State.RESTING)
 
 
-## DIA-60: в направление броска входит вертикаль вида, и наклон по умолчанию (−15°, вниз)
-## не должен поднимать алмаз выше радиуса поимки: иначе напарник перестал бы ловить бросок.
-## Проверяется фактическая дуга полёта: максимальный подъём над точкой хвата напарника и
-## минимальный зазор до неё — обе величины сравниваются с catch_radius из конфига.
+## DIA-60, решение 04: высота броска — наклон вида плюс поправка +25°, поэтому при наклоне
+## по умолчанию (−15°) дуга идёт вверх. Проверяется, что она всё ещё проходит в радиусе
+## поимки напарника: максимальный подъём над точкой хвата напарника и минимальный зазор до
+## неё сравниваются с catch_radius из конфига. Если поправку поднимут, наклон надо будет
+## выставлять явно (0 или −15°), а не ослаблять радиус.
 func test_partner_catches_throw() -> void:
 	partner.global_position = Vector3(0.0, 0.0, -2.5)  # персонаж смотрит в -Z, партнёр на линии
 	assert_float(host_player.view.pitch()) \
 		.override_failure_message("подготовка: наклон вида по умолчанию — из data/camera_config.tres") \
 		.is_equal_approx(host_player.view.rules.start_pitch(), 0.0001)
 	assert_float(host_player.view.pitch()) \
-		.override_failure_message("подготовка: наклон по умолчанию смотрит вниз — вертикаль броска не кладёт алмаз выше рук") \
+		.override_failure_message("подготовка: наклон по умолчанию смотрит вниз (−15°)") \
 		.is_less(0.0)
 	host_player.carry.pick_up()
 	await TestWorld.physics_frames(self, 3)
@@ -152,7 +152,7 @@ func test_partner_catches_throw() -> void:
 	assert_array(diamond_signals.args("caught")).is_equal([2, 1])
 	assert_int(diamond_signals.count("damaged")).is_equal(0)
 	assert_float(max_rise) \
-		.override_failure_message("К7/DIA-60: наклон −15° не поднимает алмаз выше радиуса поимки (подъём %.2f м, радиус %.2f м)" \
+		.override_failure_message("К7/DIA-60: поправка +25° не поднимает дугу выше радиуса поимки (подъём %.2f м, радиус %.2f м)" \
 			% [max_rise, diamond.config.catch_radius]) \
 		.is_less(diamond.config.catch_radius)
 	assert_float(min_gap) \
