@@ -27,6 +27,13 @@ if (-not $AwsExe) {
     Write-Host "AWS CLI not found. Install it: winget install Amazon.AWSCLI" -ForegroundColor Red
     exit 2
 }
+# Профиля "yc-storage" может не быть (на машине настроен только профиль по умолчанию):
+# тогда не навязываем имя, иначе aws падает с «The config profile ... could not be found»
+# и модель молча не скачивается, а сцена потом не находит ни скелета, ни анимаций.
+if ($env:AWS_PROFILE -eq "yc-storage") {
+    $profiles = & $AwsExe configure list-profiles 2>$null
+    if ($profiles -notcontains "yc-storage") { Remove-Item Env:\AWS_PROFILE -ErrorAction SilentlyContinue }
+}
 
 function Invoke-S3 {
     param([string[]]$Arguments)
