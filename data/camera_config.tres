@@ -1,16 +1,6 @@
-[gd_resource type="Resource" script_class="CameraConfig" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="CameraConfig" format=3 uid="uid://m8db1qgskdfa"]
 
-[ext_resource type="Script" path="res://scripts/player/camera_config.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://d32nu7vtroaex" path="res://scripts/player/camera_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")
-mouse_sensitivity = 0.003
-pitch_min_deg = -70.0
-pitch_max_deg = 25.0
-start_pitch_deg = -15.0
-hide_self_distance = 0.6
-hide_partner_distance = 1.0
-min_spring_length = 0.8
-shoulder_offset = 0.3
-spring_radius = 0.25
-near_plane = 0.05
