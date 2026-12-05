@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CharacterSkin" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/character_skin.gd" id="1_skin"]
+
+[resource]
+script = ExtResource("1_skin")
+id = &"client"
+display_name = "Клиент"
+colors = {
+&"Accent": Color(0.16, 0.42, 0.85, 1),
+&"Mask": Color(0.13, 0.3, 0.72, 1)
+}

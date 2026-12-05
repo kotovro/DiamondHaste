@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Resource" path="res://data/movement_config.tres" id="2_movement"]
@@ -8,11 +8,12 @@
 [ext_resource type="Script" path="res://scripts/player/player_movement.gd" id="6_movement"]
 [ext_resource type="Script" path="res://scripts/player/player_camera.gd" id="7_camera"]
 [ext_resource type="Resource" path="res://data/camera_config.tres" id="8_camera_config"]
-[ext_resource type="PackedScene" path="res://assets/models/character_prototype.glb" id="9_character"]
+[ext_resource type="PackedScene" path="res://assets/models/character_thief.glb" id="9_character"]
 [ext_resource type="Script" path="res://scripts/player/player_animator.gd" id="10_animator"]
 [ext_resource type="Script" path="res://scripts/player/player_ragdoll.gd" id="11_ragdoll"]
 [ext_resource type="Resource" path="res://data/caught_feedback_config.tres" id="12_caught_cfg"]
 [ext_resource type="Script" path="res://scripts/player/player_actions.gd" id="13_actions"]
+[ext_resource type="Script" path="res://scripts/player/character_skin_applier.gd" id="15_skin"]
 [ext_resource type="Resource" path="res://data/action_config.tres" id="14_action_config"]
 [ext_resource type="Script" path="res://scripts/player/player_aim.gd" id="15_aim"]
 [ext_resource type="Resource" path="res://data/aim_config.tres" id="16_aim_config"]
@@ -51,6 +52,10 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Character" parent="Body/Pose" instance=ExtResource("9_character")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Skin" type="Node" parent="Body/Pose"]
+script = ExtResource("15_skin")
+model = NodePath("..")
 
 [node name="HoldPoint" type="Marker3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.218, -0.222)
