@@ -30,9 +30,11 @@ HUD и текстов: он сообщает события, а последст
   `durability_value`, `durability`, `rules`, `durability_component`, `coop_carry`; реплицируемые `net_transform`, `net_balance`.
 - Запросы, `@rpc("any_peer", "call_local", "reliable")`, тело — только хост: `request_pick_up()`, `request_join_carry()`,
   `request_leave_coop()`, `request_put_down()`, `request_pass()`, `request_throw(direction: Vector3)`, `request_level()`.
-  `request_throw` принимает направление **с вертикалью из вида** (Д3, T-54): горизонталь больше не обнуляется, а
+  `request_throw` принимает направление **с вертикалью** (T-54; с решения 04 азимут берётся от модели, высота — от
+  наклона вида с поправкой, но для алмаза это по-прежнему единичный вектор): горизонталь не обнуляется, а
   правдоподобие проверяет `CarryRules.sanitize_throw_direction()` с числами `throw_min_vertical`/`throw_min_horizontal`
-  из `DiamondConfig`; полёт хост не пересчитывает — скорость и подъём те же (`throw_speed`, `throw_lift`).
+  из `DiamondConfig` (числа и порядок проверки не меняются); полёт хост не пересчитывает — скорость и подъём те же
+  (`throw_speed`, `throw_lift`).
 - События хоста: `_apply_carry_event(event, new_carrier, actor, other, second)` и `_apply_leveled(peer_id)` —
   `@rpc("authority", "call_local", "reliable")`; `_apply_full_state(new_carrier, current_durability, second = 0, balance = Vector2.ZERO)` —
   `@rpc("authority", "call_remote", "reliable")`, шлётся по `peer_connected`.

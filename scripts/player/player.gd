@@ -114,11 +114,18 @@ func facing_direction() -> Vector3:
 	return forward.normalized()
 
 
-## Куда полетит алмаз: вперёд из вида, включая наклон (Д3, DIA-60). Без вида — запасное
-## горизонтальное направление корпуса (у чужого персонажа вид выключен). Всегда единичный.
+## Куда полетит алмаз (Д3, DIA-60, решение 04): азимут — от корпуса (`LookDirection`),
+## высота — наклон вида плюс постоянная поправка из `AimConfig`. Оси броска и взгляда
+## намеренно не совпадают: иначе дуга на экране схлопывается (замеры в `decision-04.md`).
+## Без узла `Aim` — горизонтальное направление корпуса. Всегда единичный.
 func aim_direction() -> Vector3:
-	var forward := view.forward_direction() if view != null else Vector3.ZERO
-	return AimRules.throw_direction(forward, facing_direction())
+	var flat := facing_direction()
+	var config: AimConfig = aim.config if aim != null else null
+	if config == null:
+		return flat
+	var pitch := view.pitch() if view != null else 0.0
+	return AimRules.throw_direction(flat, pitch, config.throw_pitch_offset_deg,
+			config.throw_pitch_min_deg, config.throw_pitch_max_deg)
 
 
 ## Идёт ли прицел у этого персонажа. У владельца — из своей машины действий (DIA-60);
