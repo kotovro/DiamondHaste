@@ -65,6 +65,69 @@ func test_view_basis_follows_yaw() -> void:
 		.override_failure_message("поворот мыши должен менять базис вида").is_false()
 
 
+func test_forward_direction_is_horizontal_at_zero_pitch() -> void:
+	# DIA-60: forward_direction() — «вперёд из вида», включая наклон (Д3). Горизонталь
+	# проверяется как в плане: наклон 0 → вертикальной составляющей нет.
+	var player := _spawn_player(1)
+	var view := player.view
+	if not _require_forward_direction(view):
+		return
+	_set_pitch(player, 0.0)
+	var forward: Vector3 = view.call(&"forward_direction")
+	assert_float(absf(forward.y)) \
+		.override_failure_message("К4: при наклоне 0 forward_direction() горизонтален (y = %.4f)" % forward.y) \
+		.is_less(0.001)
+	assert_vector(forward) \
+		.override_failure_message("К4: горизонталь forward_direction() — это -Z вида (а не его +Z)") \
+		.is_equal_approx(Vector3(0.0, 0.0, -1.0), Vector3.ONE * 0.001)
+
+
+func test_forward_direction_drops_when_looking_down() -> void:
+	# План: «опускается при взгляде вниз (look с положительным relative.y)».
+	var player := _spawn_player(1)
+	var view := player.view
+	if not _require_forward_direction(view):
+		return
+	_set_pitch(player, 0.0)
+	var level: Vector3 = view.call(&"forward_direction")
+	view.look(Vector2(0.0, 100.0))
+	var down: Vector3 = view.call(&"forward_direction")
+	assert_float(down.y) \
+		.override_failure_message("К4: положительный relative.y смотрит вниз — forward_direction() опускается (%.3f против %.3f)" \
+			% [down.y, level.y]) \
+		.is_less(level.y - 0.05)
+	view.look(Vector2(0.0, 100.0))
+	var lower: Vector3 = view.call(&"forward_direction")
+	assert_float(lower.y) \
+		.override_failure_message("К4: чем ниже взгляд, тем ниже forward_direction() (%.3f против %.3f)" % [lower.y, down.y]) \
+		.is_less(down.y)
+
+
+func test_forward_direction_matches_view_axis_and_stays_normalized() -> void:
+	# Контракт плана: forward_direction() = -spring_arm.global_basis.z, нормализован.
+	var player := _spawn_player(1)
+	var view := player.view
+	if not _require_forward_direction(view):
+		return
+	var looks: Array[Vector2] = [
+		Vector2(0.0, 0.0),
+		Vector2(137.0, -61.0),
+		Vector2(-240.0, 33.0),
+		Vector2(90.0, 1000.0),
+		Vector2(-1000.0, -1000.0),
+	]
+	for relative: Vector2 in looks:
+		view.look(relative)
+		var forward: Vector3 = view.call(&"forward_direction")
+		assert_float(forward.length()) \
+			.override_failure_message("контракт: forward_direction() всегда нормализован (look %s → %.4f)" \
+				% [relative, forward.length()]) \
+			.is_equal_approx(1.0, 0.0001)
+		assert_vector(forward) \
+			.override_failure_message("контракт: forward_direction() — это -spring_arm.global_basis.z (look %s)" % relative) \
+			.is_equal_approx((-view.spring_arm.global_basis.z).normalized(), Vector3.ONE * 0.0001)
+
+
 func test_camera_follows_player_position() -> void:
 	# Регресс: Pivot под родителем не-Node3D становится top-level, и камера «активна»,
 	# но стоит в начале координат. Камера обязана ехать за персонажем.
@@ -419,6 +482,29 @@ func _spawn_player(id: int, position: Vector3 = Vector3.ZERO) -> Player:
 	player.position = position
 	add_child(player)
 	return player
+
+
+## Есть ли у вида forward_direction(): DIA-60, контракт PlayerCamera. Тест написан до кода.
+func _require_forward_direction(view: PlayerCamera) -> bool:
+	var present := view.has_method(&"forward_direction")
+	assert_bool(present) \
+		.override_failure_message("у PlayerCamera нет forward_direction(): план DIA-60, «Контракты»") \
+		.is_true()
+	return present
+
+
+## Наклон вида в заданный угол (рад) через публичный look(): + — вид вверх.
+func _set_pitch(player: Player, pitch: float) -> void:
+	var sensitivity: float = player.view.rules.sensitivity()
+	if sensitivity <= 0.0:
+		assert_bool(false) \
+			.override_failure_message("у CameraRules нулевая чувствительность: наклон вида не выставить") \
+			.is_true()
+		return
+	player.view.look(Vector2(0.0, (player.view.pitch() - pitch) / sensitivity))
+	assert_float(player.view.pitch()) \
+		.override_failure_message("подготовка: наклон вида выставлен в %.1f°" % rad_to_deg(pitch)) \
+		.is_equal_approx(pitch, 0.001)
 
 
 ## Стена за спиной персонажа: грань на face_z (+Z), слой world — её и видит SpringArm3D.

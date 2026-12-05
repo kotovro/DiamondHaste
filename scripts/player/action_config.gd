@@ -22,6 +22,12 @@ extends Resource
 ## Потеря алмаза срывает действие.
 @export var cancel_on_lost_item: bool = true
 
+@export_group("Отмена прицела")
+## Движение срывает прицел броска (DIA-60, решение 02 = A: не срывает — false).
+@export var aim_cancel_on_move: bool = false
+## Прыжок срывает прицел броска (прыжок с алмазом и так запрещён; флаг страхует).
+@export var aim_cancel_on_jump: bool = false
+
 @export_group("Правила")
 ## Пока действие идёт, другие не стартуют (К2).
 @export var block_other_actions: bool = true

@@ -15,6 +15,8 @@ const HUD_SCRIPT_PATH := "res://scripts/ui/hud.gd"
 const ACTION_STATE_PATH := "res://scripts/player/action_state.gd"
 const ACTION_SNAPSHOT_PATH := "res://scripts/player/action_snapshot.gd"
 const PUT_DOWN_KEY := &"hud.action.putting_down"
+## DIA-60: подсказка прицела — свой ключ (план, «Связь с HUD»): «Прицел: отпусти F — бросок».
+const AIM_KEY := &"hud.action.aiming"
 ## Ключ «взять» в плане необязателен: если его нет, HUD не должен показывать и его.
 const PICK_UP_KEY := &"hud.action.picking_up"
 
@@ -104,6 +106,67 @@ func test_pick_up_does_not_flash_hint() -> void:
 	await get_tree().process_frame
 	assert_bool(_hint_visible(put_down_hint)).is_false()
 	assert_bool(_hint_visible(pick_up_hint)).is_false()
+
+
+## DIA-60: прицел — удерживаемое действие, и подсказка должна объяснять, что отпускание F
+## и есть бросок (план, «Связь с HUD»). Подсказка читает тот же снимок, что и укладка.
+func test_aim_hint_appears_on_snapshot_and_disappears_on_throw() -> void:
+	if not _bind():
+		return
+	var aim_hint := TranslationServer.translate(AIM_KEY)
+	assert_str(aim_hint) \
+		.override_failure_message("ключ hud.action.aiming должен быть в locale/ru.po (plan.md, «Файлы»)") \
+		.is_not_equal(String(AIM_KEY))
+	var put_down_hint := TranslationServer.translate(PUT_DOWN_KEY)
+	assert_bool(_hint_visible(aim_hint)) \
+		.override_failure_message("до прицела подсказки нет").is_false()
+	source.push(_snapshot(&"throw", true, 0.0))
+	await get_tree().process_frame
+	assert_bool(_hint_visible(aim_hint)) \
+		.override_failure_message("К1: подсказка прицела появляется по снимку активного действия «throw»") \
+		.is_true()
+	assert_bool(_hint_visible(put_down_hint)) \
+		.override_failure_message("во время прицела подсказка укладки не показывается") \
+		.is_false()
+	# Отпускание F: действие завершилось, бросок — снимок неактивен.
+	source.push(_snapshot(&"throw", false, 1.0))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(_hint_visible(aim_hint)) \
+		.override_failure_message("К3: после броска подсказка прицела исчезает") \
+		.is_false()
+	for i in 5:
+		await get_tree().process_frame
+		assert_bool(_hint_visible(aim_hint)) \
+			.override_failure_message("после броска подсказка не мелькает (кадр %d)" % i) \
+			.is_false()
+
+
+## DIA-60, К6: прицел снимается потерей алмаза или блоком управления — подсказка уходит
+## по отмене, а не остаётся висеть.
+func test_aim_hint_disappears_on_cancel() -> void:
+	if not _bind():
+		return
+	var aim_hint := TranslationServer.translate(AIM_KEY)
+	assert_str(aim_hint) \
+		.override_failure_message("ключ hud.action.aiming должен быть в locale/ru.po (plan.md, «Файлы»)") \
+		.is_not_equal(String(AIM_KEY))
+	source.push(_snapshot(&"throw", true, 0.3))
+	await get_tree().process_frame
+	assert_bool(_hint_visible(aim_hint)) \
+		.override_failure_message("во время прицела подсказка видна").is_true()
+	var cancelled := _snapshot(&"throw", false, 0.3)
+	if cancelled == null:
+		return
+	var reason := _cancel_reason("LOST_ITEM")
+	if reason >= 0:
+		cancelled.set(&"cancel_reason", reason)
+	source.push(cancelled)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(_hint_visible(aim_hint)) \
+		.override_failure_message("К6: по отмене прицела подсказка исчезает") \
+		.is_false()
 
 
 # --- Помощники -----------------------------------------------------------------

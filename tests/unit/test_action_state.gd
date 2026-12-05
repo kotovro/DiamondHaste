@@ -211,6 +211,155 @@ func test_snapshot_of_active_action() -> void:
 	assert_float(float(snapshot.get("progress"))).is_equal_approx(0.0, 0.0001)
 
 
+# --- Удержание броска (DIA-60, plan.md, «Машина действий: удержание») -----------
+
+
+func test_throw_starts_held_and_does_not_finish_in_same_frame() -> void:
+	var state := _make_state()
+	if state == null:
+		return
+	var signals := _watch(state)
+	if signals == null:
+		return
+	if not _require_method(state, &"is_held"):
+		return
+	assert_bool(bool(state.call(&"is_held"))) \
+		.override_failure_message("в покое удерживаемого действия нет").is_false()
+	assert_bool(bool(state.call(&"start", &"throw"))) \
+		.override_failure_message("К2/К3: start(&\"throw\") начинает прицел (plan.md, «Машина действий: удержание»)") \
+		.is_true()
+	assert_bool(bool(state.call(&"is_held"))) \
+		.override_failure_message("start(&\"throw\") — действие удерживаемое").is_true()
+	assert_bool(bool(state.call(&"is_busy"))) \
+		.override_failure_message("машина занята удержанием").is_true()
+	assert_str(String(state.call(&"current"))).is_equal("throw")
+	assert_int(signals.count("started")).is_equal(1)
+	assert_array(signals.args("started")).is_equal([&"throw"])
+	assert_int(signals.count("finished")) \
+		.override_failure_message("нулевая длительность в таблице не завершает удерживаемое действие в том же кадре") \
+		.is_equal(0)
+
+
+func test_update_does_not_finish_held_action() -> void:
+	var state := _make_state()
+	if state == null:
+		return
+	var signals := _watch(state)
+	if signals == null:
+		return
+	if not _require_method(state, &"is_held"):
+		return
+	assert_bool(bool(state.call(&"start", &"throw"))).is_true()
+	state.call(&"update", 60.0)
+	assert_bool(bool(state.call(&"is_busy"))) \
+		.override_failure_message("удержание не кончается таймером — сколько ни держи").is_true()
+	assert_bool(bool(state.call(&"is_held"))).is_true()
+	assert_int(signals.count("finished")) \
+		.override_failure_message("update() удерживаемого действия не испускает finished").is_equal(0)
+
+
+func test_release_finishes_held_action_once() -> void:
+	var state := _make_state()
+	if state == null:
+		return
+	var signals := _watch(state)
+	if signals == null:
+		return
+	if not _require_method(state, &"is_held"):
+		return
+	if not _require_method(state, &"release"):
+		return
+	assert_bool(bool(state.call(&"start", &"throw"))).is_true()
+	assert_bool(bool(state.call(&"release"))) \
+		.override_failure_message("К3: release() отпускает удерживаемое действие — true").is_true()
+	assert_int(signals.count("finished")).is_equal(1)
+	assert_array(signals.args("finished")).override_failure_message("finished(&\"throw\") — момент броска") \
+		.is_equal([&"throw"])
+	assert_bool(bool(state.call(&"is_busy"))).is_false()
+	assert_bool(bool(state.call(&"is_held"))) \
+		.override_failure_message("после отпускания удерживаемого действия нет").is_false()
+	assert_bool(bool(state.call(&"release"))) \
+		.override_failure_message("повторное release() без удержания — false") \
+		.is_false()
+	assert_int(signals.count("finished")) \
+		.override_failure_message("повторное release() не испускает finished").is_equal(1)
+
+
+func test_release_does_not_interrupt_put_down() -> void:
+	var state := _make_state()
+	if state == null:
+		return
+	var signals := _watch(state)
+	if signals == null:
+		return
+	if not _require_method(state, &"release"):
+		return
+	assert_bool(bool(state.call(&"start", &"put_down"))).is_true()
+	assert_bool(bool(state.call(&"release"))) \
+		.override_failure_message("удержание не рвёт чужое действие: release() во время «положить» — false") \
+		.is_false()
+	assert_bool(bool(state.call(&"is_busy"))) \
+		.override_failure_message("«положить» продолжается после чужого release()").is_true()
+	assert_str(String(state.call(&"current"))).is_equal("put_down")
+	assert_int(signals.count("finished")).is_equal(0)
+	state.call(&"update", TEST_PUT_DOWN_SECONDS)
+	assert_bool(bool(state.call(&"is_busy"))) \
+		.override_failure_message("«положить» доиграло до конца").is_false()
+	assert_int(signals.count("finished")).is_equal(1)
+	assert_array(signals.args("finished")).is_equal([&"put_down"])
+
+
+func test_cancel_of_held_action_emits_cancelled_without_finished() -> void:
+	var reasons := _cancel_reasons()
+	if reasons.is_empty():
+		return
+	var reason := _reason(reasons, "MOVE")
+	var state := _make_state()
+	if state == null:
+		return
+	var signals := _watch(state)
+	if signals == null:
+		return
+	if not _require_method(state, &"is_held"):
+		return
+	if not _require_method(state, &"release"):
+		return
+	assert_bool(bool(state.call(&"start", &"throw"))).is_true()
+	assert_bool(bool(state.call(&"cancel", reason))) \
+		.override_failure_message("К6: cancel(MOVE) удерживаемого — отмена").is_true()
+	assert_int(signals.count("cancelled")).is_equal(1)
+	assert_array(signals.args("cancelled")).override_failure_message("cancelled(id, reason)") \
+		.is_equal([&"throw", reason])
+	assert_int(signals.count("finished")) \
+		.override_failure_message("отмена прицела — без эффекта: finished не испускается").is_equal(0)
+	assert_bool(bool(state.call(&"is_busy"))).is_false()
+	assert_bool(bool(state.call(&"is_held"))).is_false()
+	assert_bool(bool(state.call(&"release"))) \
+		.override_failure_message("после отмены отпускать нечего — release() false") \
+		.is_false()
+	assert_int(signals.count("finished")).is_equal(0)
+
+
+func test_start_throw_rejected_when_busy() -> void:
+	var state := _make_state()
+	if state == null:
+		return
+	var signals := _watch(state)
+	if signals == null:
+		return
+	if not _require_method(state, &"is_held"):
+		return
+	assert_bool(bool(state.call(&"start", &"put_down"))).is_true()
+	assert_bool(bool(state.call(&"start", &"throw"))) \
+		.override_failure_message("К2: занятая машина не начинает второй прицел") \
+		.is_false()
+	assert_int(signals.count("started")) \
+		.override_failure_message("второй started не испускается").is_equal(1)
+	assert_str(String(state.call(&"current"))).is_equal("put_down")
+	assert_bool(bool(state.call(&"is_held"))) \
+		.override_failure_message("«положить» не становится удерживаемым").is_false()
+
+
 # --- Помощники -----------------------------------------------------------------
 
 
@@ -272,6 +421,13 @@ func _reason(reasons: Dictionary, name: String) -> int:
 	assert_bool(reasons.has(name)) \
 		.override_failure_message("в CancelReason нет %s" % name).is_true()
 	return int(reasons.get(name, -1))
+
+
+func _require_method(object: Object, method: StringName) -> bool:
+	assert_bool(object.has_method(method)) \
+		.override_failure_message("у ActionState нет %s: удержание DIA-60 ещё не реализовано (plan.md, «Машина действий: удержание»)" % method) \
+		.is_true()
+	return object.has_method(method)
 
 
 func _load_script(path: String) -> GDScript:

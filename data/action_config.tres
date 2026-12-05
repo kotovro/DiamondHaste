@@ -10,5 +10,7 @@ cancel_on_move = true
 cancel_on_jump = true
 cancel_on_controls_locked = true
 cancel_on_lost_item = true
+aim_cancel_on_move = false
+aim_cancel_on_jump = false
 block_other_actions = true
 move_speed_multiplier = 1.0
