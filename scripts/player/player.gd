@@ -6,10 +6,10 @@ extends CharacterBody3D
 ## MultiplayerSynchronizer рассылает позицию и поворот модели остальным.
 ## Компоненты: Movement (PlayerMovement) — движение и блокировка управления,
 ## Carry (PlayerCarry) — перенос алмаза, CaughtFeedback — поза поимки,
-## Camera (PlayerCamera) — вид от третьего лица и мышь (DIA-57). Player только
-## связывает их и отвечает на вопросы о себе: где точка хвата, куда класть алмаз,
-## куда смотрит персонаж, видима ли модель и каков просвет до поверхности её капсулы
-## (DIA-1). Новое поведение — новый компонент, а не ветка здесь.
+## Camera (PlayerCamera) — вид от третьего лица и мышь (DIA-57), Aim (PlayerAim) — линия
+## прицела броска (DIA-60). Player только связывает их и отвечает на вопросы о себе: где
+## точка хвата, куда класть алмаз, куда смотрит персонаж, видима ли модель и каков просвет
+## до поверхности её капсулы (DIA-1). Новое поведение — новый компонент, а не ветка здесь.
 
 ## Высота центра положенного алмаза над ступнями, м.
 const DROP_HEIGHT := 0.25
@@ -19,6 +19,11 @@ const SKIN_CATALOG_PATH := "res://data/skins/catalog.tres"
 
 @export var movement: MovementConfig
 @export var skin_catalog: SkinCatalog
+
+## Идёт ли прицел броска у этого персонажа (DIA-60). У владельца признак ставится по снимку
+## своей машины действий; у напарника — событием прицела `_apply_aim` (T-56). Читают
+## PlayerMovement (поворот корпуса), PlayerAim (линия) и PlayerAnimator (поза).
+var aiming := false
 
 @onready var body: Node3D = $Body
 ## Визуальная поза модели: локальна на каждом пире, синхронизатор её не трогает.
@@ -32,6 +37,8 @@ const SKIN_CATALOG_PATH := "res://data/skins/catalog.tres"
 @onready var ragdoll: PlayerRagdoll = $Ragdoll
 @onready var motion: PlayerMovement = $Movement
 @onready var view: PlayerCamera = $Camera
+@onready var aim: PlayerAim = $Aim
+@onready var actions: PlayerActions = $Actions
 
 
 func _enter_tree() -> void:
@@ -53,6 +60,11 @@ func _ready() -> void:
 	if is_multiplayer_authority():
 		name_label.hide()
 		_move_to_spawn()
+		# Признак прицела у владельца — по снимку своей машины действий (DIA-60), напарнику
+		# он уходит событием прицела (T-56); синхронизатор персонажа не меняется.
+		if actions != null:
+			actions.action_changed.connect(_on_action_changed)
+			_on_action_changed(actions.snapshot())
 
 	print("[Player] %s готов: владелец=%d, локальный id=%d" % [name, owner_id, multiplayer.get_unique_id()])
 
@@ -100,6 +112,31 @@ func facing_direction() -> Vector3:
 	var forward := -body.global_basis.z
 	forward.y = 0.0
 	return forward.normalized()
+
+
+## Куда полетит алмаз: вперёд из вида, включая наклон (Д3, DIA-60). Без вида — запасное
+## горизонтальное направление корпуса (у чужого персонажа вид выключен). Всегда единичный.
+func aim_direction() -> Vector3:
+	var forward := view.forward_direction() if view != null else Vector3.ZERO
+	return AimRules.throw_direction(forward, facing_direction())
+
+
+## Идёт ли прицел у этого персонажа. У владельца — из своей машины действий (DIA-60);
+## у напарника признак ставит событие прицела `_apply_aim` (T-56).
+func is_aiming() -> bool:
+	return aiming
+
+
+## Начал/кончил целиться (DIA-60, T-56): событие, а не синхронизатор (T-07), — признак
+## дискретный и меняется два раза на бросок. Шлёт только владелец персонажа, Godot проверяет
+## это режимом "authority" (авторитет узла `Player` — владелец, T-04). У владельца
+## `call_local` даёт ранний выход: там состояние идёт из своей машины действий и событие его
+## не перебивает. Синхронизатор персонажа не меняется.
+@rpc("authority", "call_local", "reliable")
+func _apply_aim(aiming_now: bool) -> void:
+	if is_multiplayer_authority():
+		return
+	aiming = aiming_now
 
 
 ## Видимость модели: узел Body/Pose, а не Body — в Body лежит HoldPoint, и алмаз в руках
@@ -161,6 +198,19 @@ func respawn_at(point: Transform3D) -> void:
 		return
 	velocity = Vector3.ZERO
 	global_transform = point
+
+
+## Снимок действий владельца изменился: единственный источник признака прицела (T-48).
+## Смена признака уходит напарнику событием `_apply_aim` — на смене, а не опросом (T-08).
+func _on_action_changed(snapshot: ActionSnapshot) -> void:
+	if snapshot == null:
+		return
+	var now := snapshot.active and snapshot.action_id == ActionState.DURATIONS_KEY_THROW
+	if now == aiming:
+		return
+	aiming = now
+	if is_multiplayer_authority():
+		_apply_aim.rpc(now)
 
 
 func _move_to_spawn() -> void:

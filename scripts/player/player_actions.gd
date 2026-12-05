@@ -65,6 +65,12 @@ func progress() -> float:
 	return _state.progress() if _state != null else 0.0
 
 
+## Отпустить удерживаемое действие (прицел броска, DIA-60): доигрывает как `finished`,
+## эффект — как у обычного завершения. false — удерживаемого действия нет.
+func release() -> bool:
+	return _state.release() if _state != null else false
+
+
 ## Снимок для наблюдателей (контракт T-31, как `CarryStatus` в DIA-56).
 func snapshot() -> ActionSnapshot:
 	if _state == null:
@@ -79,16 +85,28 @@ func _physics_process(delta: float) -> void:
 	if reason >= 0:
 		_state.cancel(reason)
 		return
+	# Страховка от потерянного отпускания (DIA-60, decision-02 = A): окно потеряло фокус,
+	# событие не дошло — удержание пропало, прицел снимается БЕЗ броска. Единственный опрос
+	# ввода в фиче: источник истины — событие отпускания, это только страховка (T-08).
+	if _state.is_held() and not Input.is_action_pressed(&"throw_diamond"):
+		# Отдельной причины в контракте CancelReason DIA-58 нет: это сброс без эффекта.
+		_state.cancel(ActionState.CancelReason.RESET)
+		return
 	_state.update(delta)
 
 
 ## Первое сработавшее правило отмены или -1, если действие продолжается.
+## Правила берутся по текущему действию: у прицела броска свои два флага (DIA-60),
+## у остальных — прежние (DIA-58, решение 02 = B).
 func _cancel_reason() -> int:
 	if config == null:
 		return -1
-	if config.cancel_on_move and _movement_pressed():
+	var aiming := _state != null and _state.current() == ActionState.DURATIONS_KEY_THROW
+	var cancel_on_move := config.aim_cancel_on_move if aiming else config.cancel_on_move
+	var cancel_on_jump := config.aim_cancel_on_jump if aiming else config.cancel_on_jump
+	if cancel_on_move and _movement_pressed():
 		return ActionState.CancelReason.MOVE
-	if config.cancel_on_jump and Input.is_action_pressed(&"jump"):
+	if cancel_on_jump and Input.is_action_pressed(&"jump"):
 		return ActionState.CancelReason.JUMP
 	if config.cancel_on_controls_locked and player != null and player.is_controls_locked():
 		return ActionState.CancelReason.LOCKED

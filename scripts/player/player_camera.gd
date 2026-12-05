@@ -92,6 +92,12 @@ func view_basis() -> Basis:
 	return pivot.global_basis
 
 
+## Вперёд из вида, включая наклон (Д3): отсюда вертикаль направления броска (DIA-60).
+## Горизонталь для движения по-прежнему даёт view_basis() — наклон на бег не влияет.
+func forward_direction() -> Vector3:
+	return (-spring_arm.global_basis.z).normalized()
+
+
 func yaw() -> float:
 	return pivot.rotation.y
 

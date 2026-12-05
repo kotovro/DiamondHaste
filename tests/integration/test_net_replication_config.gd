@@ -1,6 +1,8 @@
 extends GdUnitTestSuite
 ## Сетевой контракт сцен без соединения (DIA-50, часть 5): реплицируемые поля крена и
 ## скорости, узел CoopCarry на алмазе.
+## DIA-60 (decision-03 = B, T-56): признак прицела — событие `Player._apply_aim`, а не поле
+## синхронизатора; здесь сторожится и обратное — что `aiming` в репликатор не попал.
 
 const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
@@ -31,6 +33,72 @@ func test_player_replicates_velocity() -> void:
 	assert_object(sync).is_not_null()
 	assert_bool(_has_property(sync, "velocity")) \
 		.override_failure_message("в синхронизаторе персонажа нет velocity").is_true()
+
+
+## DIA-60, decision-03 = B / T-56: признак прицела — дискретное событие (RPC
+## Player._apply_aim), а не непрерывное поле. Если он попадёт в синхронизатор, поза
+## «поедет» непрерывным полем — это другая архитектура, и тест обязан это поймать.
+func test_player_replication_has_no_aiming_property() -> void:
+	var player := auto_free(PLAYER_SCENE.instantiate()) as Player
+	player.name = "1"
+	add_child(player)
+	var sync := _synchronizer(player)
+	assert_object(sync).is_not_null()
+	assert_bool(_has_property(sync, "aiming")) \
+		.override_failure_message("в SceneReplicationConfig персонажа появилось поле aiming: признак прицела — событие, а не синхронизатор (T-56). Свойства: %s" \
+			% str(_property_list(sync))) \
+		.is_false()
+	# Состав репликатора в остальном не изменился: позиция, поворот корпуса и скорость.
+	assert_bool(_has_property(sync, "position")) \
+		.override_failure_message("`:position` из SceneReplicationConfig пропала. Свойства: %s" \
+			% str(_property_list(sync))).is_true()
+	assert_bool(_has_property(sync, "Body:rotation")) \
+		.override_failure_message("`Body:rotation` пропал: напарник видит поворот корпуса в прицеле только через него. Свойства: %s" \
+			% str(_property_list(sync))).is_true()
+	assert_bool(_has_property(sync, "velocity")).is_true()
+
+
+## DIA-60, T-56: событие прицела объявлено `authority` + `call_local` + `reliable`.
+## Конфигурация @rpc в Godot 4.7 читается у Script: Node.get_node_rpc_config() здесь пуст,
+## а Script.get_rpc_config() отдаёт таблицу `метод -> {rpc_mode, call_local, transfer_mode}`.
+func test_aim_event_rpc_mode_is_authority_reliable() -> void:
+	var player := auto_free(PLAYER_SCENE.instantiate()) as Player
+	player.name = "1"
+	add_child(player)
+	assert_bool(player.has_method(&"_apply_aim")) \
+		.override_failure_message("у Player нет _apply_aim(aiming): событие прицела не объявлено (plan.md, «Событие прицела»)")\
+		.is_true()
+	var script := player.get_script() as Script
+	assert_object(script).is_not_null()
+	if script == null:
+		return
+	assert_bool(script.has_method(&"get_rpc_config")) \
+		.override_failure_message("у Script нет get_rpc_config(): сверься со справочником классов Godot 4.7") \
+		.is_true()
+	if not script.has_method(&"get_rpc_config"):
+		return
+	var config: Variant = script.call(&"get_rpc_config")
+	assert_bool(config is Dictionary) \
+		.override_failure_message("Script.get_rpc_config() -> Dictionary (Godot 4.7)") \
+		.is_true()
+	if not (config is Dictionary):
+		return
+	var entry: Variant = (config as Dictionary).get(&"_apply_aim", null)
+	assert_bool(entry is Dictionary) \
+		.override_failure_message("у Player._apply_aim нет @rpc-конфигурации (plan.md, «Событие прицела»)") \
+		.is_true()
+	if not (entry is Dictionary):
+		return
+	var rpc_config: Dictionary = entry
+	assert_int(int(rpc_config.get("rpc_mode", -1))) \
+		.override_failure_message("режим RPC — authority: отправитель обязан быть владельцем узла Player (T-04)") \
+		.is_equal(MultiplayerAPI.RPC_MODE_AUTHORITY)
+	assert_bool(bool(rpc_config.get("call_local", false))) \
+		.override_failure_message("call_local: событие выполняется и у себя (тело игнорирует вызов у владельца)") \
+		.is_true()
+	assert_int(int(rpc_config.get("transfer_mode", -1))) \
+		.override_failure_message("доставка reliable: событие прицела не теряется") \
+		.is_equal(MultiplayerPeer.TRANSFER_MODE_RELIABLE)
 
 
 func _synchronizer(node: Node) -> MultiplayerSynchronizer:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AimConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/aim_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+line_length = 8.0
+points = 24
+width = 0.15
+alpha = 0.65
+prediction_seconds = 2.0
