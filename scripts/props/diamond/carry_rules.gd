@@ -9,6 +9,8 @@ extends RefCounted
 enum State { RESTING, CARRIED, THROWN }
 
 const NOBODY := 0
+## Ниже этой длины вектор направления считается вырожденным (DIA-60).
+const MIN_DIRECTION_LENGTH := 0.0001
 
 signal changed(state: State, carrier_id: int)
 
@@ -122,6 +124,28 @@ func throw(peer_id: int) -> bool:
 	return true
 
 
+## Направление броска от клиента: единичный вектор с вертикалью в допустимом диапазоне
+## (DIA-60, T-54). Порядок операций обязателен — по нему написаны тесты:
+## 1) нечисловой или вырожденный вход → запасное направление;
+## 2) нормализуем вход;
+## 3) горизонталь проверяем по ПРИСЛАННОМУ направлению: после подрезки вертикали она
+##    всегда ≥ 0,31, и проверка стала бы мёртвой;
+## 4) вертикаль подрезаем, горизонталь пересобираем до единичной длины;
+## 5) запасное — горизонталь `fallback`; вырождено и оно → Vector3.FORWARD.
+func sanitize_throw_direction(direction: Vector3, fallback: Vector3,
+		min_vertical: float, min_horizontal: float) -> Vector3:
+	if not direction.is_finite() or direction.length() < MIN_DIRECTION_LENGTH:
+		return _unit_horizontal(fallback)
+	var normalized := direction.normalized()
+	var horizontal := Vector2(normalized.x, normalized.z).length()
+	if horizontal < min_horizontal:
+		return _unit_horizontal(fallback)
+	var vertical := clampf(normalized.y, min_vertical, 1.0)
+	var flat := Vector2(normalized.x, normalized.z).normalized()
+	var scale := sqrt(maxf(0.0, 1.0 - vertical * vertical))
+	return Vector3(flat.x * scale, vertical, flat.y * scale)
+
+
 ## Поймать брошенный алмаз на лету.
 func try_catch(peer_id: int, distance: float) -> bool:
 	if state != State.THROWN or peer_id == NOBODY or peer_id == thrower_id or distance > catch_radius:
@@ -147,6 +171,16 @@ func release_peer(peer_id: int) -> void:
 
 func reset() -> void:
 	_set_state(State.RESTING, NOBODY, NOBODY)
+
+
+## Горизонтальное запасное направление броска; вырожденное или нечисловое — Vector3.FORWARD.
+func _unit_horizontal(fallback: Vector3) -> Vector3:
+	if not fallback.is_finite():
+		return Vector3.FORWARD
+	var horizontal := Vector3(fallback.x, 0.0, fallback.z)
+	if horizontal.length() < MIN_DIRECTION_LENGTH:
+		return Vector3.FORWARD
+	return horizontal.normalized()
 
 
 func _set_state(new_state: State, new_carrier: int, new_thrower: int) -> void:

@@ -233,12 +233,12 @@ func request_throw(direction: Vector3) -> void:
 	var player := _find_player(peer)
 	if player == null or not rules.throw(peer):
 		return
-	direction.y = 0.0
-	if direction.length_squared() < 0.01:
-		direction = player.facing_direction()
-	direction = direction.normalized()
+	# Направление приходит с вертикалью из вида (Д3). Хост проверяет правдоподобие —
+	# диапазон вертикали и ненулевая горизонталь (T-54), — но полёт не пересчитывает.
+	var throw_dir := rules.sanitize_throw_direction(direction, player.facing_direction(),
+			config.throw_min_vertical, config.throw_min_horizontal)
 	_broadcast(CarryEvent.THROWN, peer)
-	_set_velocity(direction * config.throw_speed + Vector3.UP * config.throw_lift)
+	_set_velocity(throw_dir * config.throw_speed + Vector3.UP * config.throw_lift)
 	_settle_elapsed = 0.0
 
 

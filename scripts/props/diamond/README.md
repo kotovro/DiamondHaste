@@ -30,6 +30,9 @@ HUD и текстов: он сообщает события, а последст
   `durability_value`, `durability`, `rules`, `durability_component`, `coop_carry`; реплицируемые `net_transform`, `net_balance`.
 - Запросы, `@rpc("any_peer", "call_local", "reliable")`, тело — только хост: `request_pick_up()`, `request_join_carry()`,
   `request_leave_coop()`, `request_put_down()`, `request_pass()`, `request_throw(direction: Vector3)`, `request_level()`.
+  `request_throw` принимает направление **с вертикалью из вида** (Д3, T-54): горизонталь больше не обнуляется, а
+  правдоподобие проверяет `CarryRules.sanitize_throw_direction()` с числами `throw_min_vertical`/`throw_min_horizontal`
+  из `DiamondConfig`; полёт хост не пересчитывает — скорость и подъём те же (`throw_speed`, `throw_lift`).
 - События хоста: `_apply_carry_event(event, new_carrier, actor, other, second)` и `_apply_leveled(peer_id)` —
   `@rpc("authority", "call_local", "reliable")`; `_apply_full_state(new_carrier, current_durability, second = 0, balance = Vector2.ZERO)` —
   `@rpc("authority", "call_remote", "reliable")`, шлётся по `peer_connected`.
@@ -48,9 +51,17 @@ HUD и текстов: он сообщает события, а последст
 `const NOBODY := 0`, сигнал `changed(state, carrier_id)`.
 
 - `static from_config(config: DiamondConfig)`; поля `state`, `carrier_id`, `second_carrier_id`, `thrower_id`,
-  радиусы `pickup_radius`, `pass_radius`, `catch_radius`; запросы `is_carried_by(peer_id)`, `is_coop()`, `other_carrier(peer_id)`.
+  радиусы `pickup_radius`, `pass_radius`, `catch_radius`; запросы `is_carried_by(peer_id)`, `is_coop()`, `other_carrier(peer_id)`;
+  константа `MIN_DIRECTION_LENGTH` (ниже неё направление броска считается вырожденным).
 - Переходы: `pick_up`, `join_carry`, `leave_coop`, `put_down`, `pass_to`, `throw`, `try_catch`, `settle`,
   `release_peer` (отключение — оба отпускают), `reset`; в паре `throw`/`pass_to` возвращают `false`.
+- `sanitize_throw_direction(direction, fallback, min_vertical, min_horizontal) -> Vector3` (DIA-60, T-54) — проверка
+  направления броска на хосте; порядок операций обязателен, по нему написаны тесты: 1) нечисловой или вырожденный
+  вход → запасное; 2) нормализация; 3) горизонталь проверяется по **присланному** направлению (`< min_horizontal` →
+  запасное; после подрезки вертикали она всегда ≥ 0,31 и проверка стала бы мёртвой); 4) вертикаль подрезается
+  `clampf(y, min_vertical, 1.0)`, горизонталь пересобирается до единичной длины; 5) запасное — горизонталь
+  `fallback`, вырождено и она → `Vector3.FORWARD`. Законное направление возвращается без изменений (К2/К3),
+  «бросок в пол» невозможен.
 - Зависит от `DiamondConfig`; используется `Diamond`; тест `tests/unit/test_carry_rules.gd`.
 
 ### `CoopCarry` (`Node`, узлы)
@@ -81,7 +92,11 @@ HUD и текстов: он сообщает события, а последст
 
 - `CoopCarryMotion`: `velocity_a`, `velocity_b`, `static of(a, b)` (вертикаль обнуляется) — чистые данные шага.
 - `DiamondConfig`: `max_durability`, `min_impact_speed`, `damage_per_speed`, `kill_height`, `pickup_radius`, `pass_radius`,
-  `catch_radius`, `throw_speed`, `throw_lift`, `settle_speed`, `settle_time`.
+  `catch_radius`, `throw_speed`, `throw_lift`, `settle_speed`, `settle_time`; числа проверки направления броска
+  (DIA-60): `throw_min_vertical = -0.95` — ниже вертикаль не опускается (≈72° вниз, защита от «броска в пол»),
+  `throw_min_horizontal = 0.3` — минимальная горизонталь. Оба выводятся из пределов наклона вида и сторожатся
+  контент-тестом `test_aim_config.gd`: `throw_min_vertical <= sin(pitch_min_deg)`,
+  `throw_min_horizontal <= cos(pitch_min_deg)` — иначе хост подрезал бы законный бросок и линия разошлась бы с полётом (К2).
 - `CoopCarryConfig`: `lean_gain`, `lean_decay`, `fall_threshold`, `critical_ratio`, `level_impulse`, `level_cooldown`,
   `fall_speed`, `balance_smoothing`, `max_tilt_degrees`.
 

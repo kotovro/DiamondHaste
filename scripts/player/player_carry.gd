@@ -14,6 +14,10 @@ extends Node
 ## Ввод действий (E/Q/F) остаётся здесь: «взять» и «положить» идут через машину
 ## `PlayerActions` (DIA-58, К2), а эффект по её завершении — существующие
 ## `Diamond.request_pick_up`/`request_put_down`. Пока действие идёт, другие не стартуют.
+##
+## F с DIA-60 — удержание: нажатие начинает прицел (`&"throw"`, удерживаемое действие),
+## отпускание — бросок по направлению вида. Отпускание обрабатывается до гейта занятости,
+## иначе оно съедалось бы правилом «пока действие идёт, ввод не принимается».
 
 ## Персонаж взял алмаз или перестал его нести.
 signal carrying_changed(carrying: bool)
@@ -126,10 +130,10 @@ func pass_diamond() -> void:
 		_diamond.request_pass.rpc_id(1)
 
 
-## Бросок — туда, куда повёрнут персонаж.
+## Бросок — туда, куда смотрит вид, включая наклон (Д3, DIA-60).
 func throw_diamond() -> void:
 	if _carrying:
-		_diamond.request_throw.rpc_id(1, player.facing_direction())
+		_diamond.request_throw.rpc_id(1, player.aim_direction())
 
 
 # --- Внутреннее ----------------------------------------------------------------
@@ -142,6 +146,12 @@ func _physics_process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_controls_locked():
+		return
+	# Отпускание F — до гейта занятости (DIA-60, план «Прицел: ввод, порядок кадра», п. 1):
+	# иначе правило «пока действие идёт, ввод не принимается» съело бы сам бросок.
+	# Отпускание без прицела ничего не делает и чужих действий не рвёт.
+	if event.is_action_released("throw_diamond"):
+		_release_aim()
 		return
 	# Пока действие идёт, другие не стартуют и не копятся в очередь (К2).
 	if _action_busy():
@@ -158,7 +168,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pass_diamond"):
 		pass_diamond()
 	elif event.is_action_pressed("throw_diamond"):
-		throw_diamond()
+		_start_aim()
 	elif event.is_action_pressed("level_balance"):
 		if is_coop():
 			_diamond.request_level.rpc_id(1)
@@ -167,6 +177,20 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Действие идёт: ввод действий заблокирован (К2).
 func _action_busy() -> bool:
 	return _actions != null and bool(_actions.call(&"is_busy"))
+
+
+## Нажатие F: прицел начинается, только если алмаз в руках и несём не вдвоём (К6, К7,
+## DIA-50). Иначе F ничего не делает — ни действия, ни очереди.
+func _start_aim() -> void:
+	if not _carrying or is_coop():
+		return
+	_start_action(ActionState.DURATIONS_KEY_THROW)
+
+
+## Отпускание F: отпускает только идущий прицел; чужое действие не трогает (К7).
+func _release_aim() -> void:
+	if _actions != null and StringName(_actions.call(&"current")) == ActionState.DURATIONS_KEY_THROW:
+		_actions.call(&"release")
 
 
 ## Старт действия через машину: эффект применит _apply_action по её завершении (DIA-58).
@@ -185,6 +209,8 @@ func _apply_action(action_id: StringName) -> void:
 			pick_up()
 		&"put_down":
 			put_down()
+		ActionState.DURATIONS_KEY_THROW:
+			throw_diamond()
 
 
 ## Действие доиграло: применяем его эффект существующими запросами к хосту.

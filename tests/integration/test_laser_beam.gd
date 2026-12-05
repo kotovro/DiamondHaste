@@ -322,10 +322,16 @@ func _put_diamond_in_beam() -> void:
 
 ## Персонаж «1» бросает алмаз; луч стоит поперёк полёта там, где алмаз проходит его ось
 ## на спуске (расчёт по throw_speed, throw_lift из конфига алмаза и гравитации проекта).
+## DIA-60: в направление броска входит вертикаль вида, а высота пересечения считается по
+## throw_lift без вертикали. Поэтому наклон вида выставляется в 0 (`view.look()`): бросок
+## снова горизонтален, и формула `start.y + lift*t - g*t*t/2` совпадает с полётом. Yaw вида
+## не меняется, поэтому горизонтальное направление броска — прежнее facing_direction().
 func _throw_through_beam(reacts_to_diamond: bool) -> void:
 	own.carry.pick_up()
 	assert_int(diamond.carrier_id).override_failure_message("подготовка: персонаж «1» несёт алмаз").is_equal(1)
 	await TestWorld.physics_frames(self, 3)
+	_aim_horizontal(own)
+	await TestWorld.physics_frames(self, 1)
 	var start := diamond.global_position
 	var forward := own.facing_direction()
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -347,6 +353,20 @@ func _throw_through_beam(reacts_to_diamond: bool) -> void:
 		closest = minf(closest, Geometry3D.get_closest_point_to_segment(diamond.global_position, segment[0], segment[1]).distance_to(diamond.global_position))
 	assert_float(closest).override_failure_message("подготовка: брошенный алмаз прошёл сквозь луч (ближе всего %.2f м)" % closest) \
 		.is_less(THROUGH_BEAM)
+
+
+## Наклон вида в 0 (DIA-60): вертикаль вида не входит в направление броска.
+func _aim_horizontal(player: Player) -> void:
+	var sensitivity: float = player.view.rules.sensitivity()
+	assert_float(sensitivity) \
+		.override_failure_message("у CameraRules нулевая чувствительность: наклон вида не выставить") \
+		.is_greater(0.0)
+	if sensitivity <= 0.0:
+		return
+	player.view.look(Vector2(0.0, player.view.pitch() / sensitivity))
+	assert_float(player.view.pitch()) \
+		.override_failure_message("подготовка: наклон вида выставлен в 0 — бросок горизонтален (DIA-60)") \
+		.is_equal_approx(0.0, 0.001)
 
 
 ## Алмаз лежит на полу; луч ставится так, что его ось проходит через центр алмаза.

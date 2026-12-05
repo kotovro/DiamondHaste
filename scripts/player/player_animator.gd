@@ -16,6 +16,12 @@ const ACTION_EXIT_SECONDS := 0.2
 const ACTION_CROUCH_DEPTH := 0.14
 const ACTION_LEAN_DEGREES := 6.0
 const ACTION_SPINE_BEND_DEGREES := 14.0
+## Поза прицела-заглушка (DIA-60): корпус наклоняется вперёд, руки поднимаются поверх
+## позы несения. Заменяется настоящей анимацией без правок логики действий.
+const AIM_ENTER_SECONDS := 0.12
+const AIM_EXIT_SECONDS := 0.2
+const AIM_SPINE_BEND_DEGREES := 10.0
+const AIM_ARM_LIFT_DEGREES := 15.0
 ## Кости, которым добавляется поза несения (DIA-65).
 const CARRY_BONES: Array[String] = [
 	"DEF-upper_arm.L", "DEF-upper_arm.R",
@@ -37,6 +43,8 @@ var _carry_weight := 0.0
 var _pair_weight := 0.0
 var _action_weight := 0.0
 var _action_target := 0.0
+var _aim_weight := 0.0
+var _aim_target := 0.0
 var _bones := {}
 
 
@@ -68,9 +76,14 @@ func _physics_process(_delta: float) -> void:
 
 ## Слой позы несения (DIA-65): вес входа/выхода и режим SOLO/PAIR, поверх анимации ног.
 ## Слой действия (DIA-58) добавляется поверх и возвращается по finished/cancelled.
+## Слой прицела (DIA-60): у владельца — из снимка действий, у напарника — из признака
+## `player.is_aiming()`, который ставит событие прицела (T-56).
 func _process(delta: float) -> void:
 	if _skeleton == null or player == null or player.carry == null:
 		return
+	# У напарника своей машины действий нет: его признак прицела приходит событием.
+	if not player.is_multiplayer_authority():
+		_aim_target = 1.0 if player.is_aiming() else 0.0
 	var carrying := player.carry.is_carrying()
 	var coop := carrying and player.carry.is_coop()
 	_carry_weight = CarryPoseRules.approach(_carry_weight, 1.0 if carrying else 0.0, delta,
@@ -79,18 +92,25 @@ func _process(delta: float) -> void:
 		carry_config.enter_seconds, carry_config.exit_seconds)
 	_action_weight = CarryPoseRules.approach(_action_weight, _action_target, delta,
 		ACTION_ENTER_SECONDS, ACTION_EXIT_SECONDS)
+	_aim_weight = CarryPoseRules.approach(_aim_weight, _aim_target, delta,
+		AIM_ENTER_SECONDS, AIM_EXIT_SECONDS)
 	_apply_action_crouch()
 	if _carry_weight > 0.001:
 		_apply_carry_pose()
 	if _action_weight > 0.001:
 		_apply_action_pose()
+	if _aim_weight > 0.001:
+		_apply_aim_pose()
 
 
-## Снимок действия изменился: «положить» наклоняет позу, всё остальное — нет.
+## Снимок действия изменился: «положить» наклоняет позу, «прицел» — свою (DIA-60).
+## Признак прицела у владельца идёт отсюда, у напарника — из player.is_aiming().
 func _on_action_changed(snapshot: ActionSnapshot) -> void:
 	if snapshot == null:
 		return
 	_action_target = 1.0 if snapshot.active and snapshot.action_id == &"put_down" else 0.0
+	if player.is_multiplayer_authority():
+		_aim_target = 1.0 if snapshot.active and snapshot.action_id == &"throw" else 0.0
 
 
 ## Присед и наклон всей модели (Body/Pose, не Body): поворот тела реплицируется (план, «Риски»).
@@ -104,6 +124,30 @@ func _apply_action_pose() -> void:
 	var weight := clampf(_action_weight, 0.0, 1.0)
 	_pose_spine_weighted("DEF-spine.002", ACTION_SPINE_BEND_DEGREES * 0.5, 0.0, weight)
 	_pose_spine_weighted("DEF-spine.003", ACTION_SPINE_BEND_DEGREES * 0.5, 0.0, weight)
+
+
+## Поза прицела (DIA-60): добавка к текущей позе, а не замена — несение остаётся, руки
+## поднимаются, корпус наклоняется вперёд (отрицательный наклон — вперёд, см. _pose_spine).
+func _apply_aim_pose() -> void:
+	var weight := clampf(_aim_weight, 0.0, 1.0)
+	_add_bone_rotation("DEF-spine.002", Vector3.RIGHT, -AIM_SPINE_BEND_DEGREES * 0.5, weight)
+	_add_bone_rotation("DEF-spine.003", Vector3.RIGHT, -AIM_SPINE_BEND_DEGREES * 0.5, weight)
+	_add_bone_rotation("DEF-upper_arm.L", Vector3.LEFT, AIM_ARM_LIFT_DEGREES, weight)
+	_add_bone_rotation("DEF-upper_arm.R", Vector3.LEFT, AIM_ARM_LIFT_DEGREES, weight)
+
+
+## Добавить поворот к текущей позе кости (поверх анимации и слоя несения): вес — доля добавки.
+func _add_bone_rotation(bone: String, world_axis: Vector3, degrees: float, weight: float) -> void:
+	var index := bone_index(bone)
+	if index < 0 or absf(degrees) < 0.001:
+		return
+	var clamped := clampf(weight, 0.0, 1.0)
+	if clamped <= 0.001:
+		return
+	var offset := _quat(index, world_axis, degrees)
+	var current := _skeleton.get_bone_pose_rotation(index)
+	var target := (current * offset).normalized()
+	_skeleton.set_bone_pose_rotation(index, current.slerp(target, clamped))
 
 
 func _apply_carry_pose() -> void:

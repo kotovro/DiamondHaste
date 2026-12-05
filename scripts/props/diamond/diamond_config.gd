@@ -22,6 +22,12 @@ extends Resource
 @export_group("Бросок")
 @export var throw_speed := 7.0
 @export var throw_lift := 3.0
+## Ниже этой вертикали направление броска не опускается (доля единичного вектора, DIA-60):
+## защита от «броска в пол». Выводится из пределов наклона вида: `<= sin(pitch_min_deg)`.
+@export var throw_min_vertical := -0.95
+## Минимальная горизонтальная доля направления броска (DIA-60): бросок не «вверх в себя»
+## и не отвесно вниз. Выводится из пределов наклона вида: `<= cos(pitch_min_deg)`.
+@export var throw_min_horizontal := 0.3
 ## Брошенный алмаз считается упавшим, когда его скорость держится ниже порога заданное время.
 @export var settle_speed := 0.3
 @export var settle_time := 0.4
