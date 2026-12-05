@@ -88,10 +88,13 @@ func _physics_process(delta: float) -> void:
 	# Пока идёт прицел (DIA-60), корпус смотрит туда, куда смотрит камера, а не туда, куда
 	# идут ноги: иначе линия и поза расходятся с бросающим. Body.rotation.y остаётся у
 	# одного писателя — этого компонента.
-	if player.is_aiming() and not player.is_aim_locked():
-		player.body.rotation.y = rules.turn_yaw(player.body.rotation.y, _view_forward(), delta)
-	elif direction != Vector3.ZERO:
-		player.body.rotation.y = rules.turn_yaw(player.body.rotation.y, direction, delta)
+	# Замороженный прицел (T-58) держит корпус совсем: ни к виду, ни к движению — иначе
+	# шаг вбок менял бы направление броска, который игрок только что зафиксировал.
+	if not player.is_aim_locked():
+		if player.is_aiming():
+			player.body.rotation.y = rules.turn_yaw(player.body.rotation.y, _view_forward(), delta)
+		elif direction != Vector3.ZERO:
+			player.body.rotation.y = rules.turn_yaw(player.body.rotation.y, direction, delta)
 
 	player.move_and_slide()
 
