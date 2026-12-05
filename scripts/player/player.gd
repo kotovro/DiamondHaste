@@ -92,8 +92,8 @@ func is_model_visible() -> bool:
 
 ## Просвет от точки мира до поверхности капсулы тела, м; 0 — точка внутри.
 ## Капсула — из своего CollisionShape3D (CapsuleShape3D, центр и высота — из сцены).
-## Формы нет или она не капсула → INF (правило гашения не срабатывает) и предупреждение
-## в редакторе. Так камеру спрашивает её компонент (DIA-1): PlayerCamera не лезет в позу.
+## Формы нет или она не капсула → INF: это выключенное правило гашения, а не ошибка —
+## так камеру спрашивает её компонент (DIA-1): PlayerCamera не лезет в позу.
 func body_clearance(point: Vector3) -> float:
 	var collider := _body_collider()
 	var capsule := _body_capsule()
@@ -148,16 +148,7 @@ func _move_to_spawn() -> void:
 	global_position = point.global_position
 
 
-## Тело без капсулы камеру прятать не умеет: предупреждение в редакторе (DIA-1).
-## Текст английский: это сообщение инспектора, а не текст для игрока (test_localization).
-func _get_configuration_warnings() -> PackedStringArray:
-	if _body_capsule() == null:
-		return PackedStringArray([
-			"Body needs a CollisionShape3D with CapsuleShape3D: the camera measures clearance from it.",
-		])
-	return PackedStringArray()
-
-
+## Тело без капсулы камеру прятать не умеет: body_clearance() даёт INF, правило выключено.
 func _body_collider() -> CollisionShape3D:
 	return get_node_or_null("CollisionShape3D") as CollisionShape3D
 
