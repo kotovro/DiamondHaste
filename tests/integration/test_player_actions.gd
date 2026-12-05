@@ -40,6 +40,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	Input.action_release("throw_diamond")
 	for action: String in ["move_forward", "move_back", "move_left", "move_right", "jump"]:
 		Input.action_release(action)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -201,6 +202,9 @@ func test_pass_unchanged() -> void:
 	assert_bool(partner.carry.is_carrying()).is_true()
 
 
+## DIA-60: F стал удержанием — нажатие начинает прицел, бросок случается по отпусканию.
+## Проверка не ослаблена: по-прежнему ровно одно `Diamond.thrown` и алмаз покидает руки,
+## но теперь после press + release, а не после одного нажатия.
 func test_throw_unchanged() -> void:
 	var actions := _require_actions()
 	if actions == null:
@@ -208,10 +212,21 @@ func test_throw_unchanged() -> void:
 	await _pick_up()
 	if not host_player.carry.is_carrying():
 		return
+	Input.action_press("throw_diamond")
 	_push_action("throw_diamond")
 	await TestWorld.physics_frames(self, 2)
+	assert_int(diamond_signals.count("thrown")) \
+		.override_failure_message("DIA-60/К3: нажатие F больше не бросает — оно только начинает прицел") \
+		.is_equal(0)
+	assert_int(diamond.carrier_id) \
+		.override_failure_message("DIA-60: нажатие F не отнимает алмаз у персонажа") \
+		.is_equal(1)
+	Input.action_release("throw_diamond")
+	_push_release("throw_diamond")
+	await TestWorld.physics_frames(self, 2)
 	assert_array(diamond_signals.args("thrown")) \
-		.override_failure_message("К5: F по-прежнему бросает алмаз").is_equal([1])
+		.override_failure_message("К5/DIA-60: отпускание F бросает алмаз (раньше бросало нажатие)") \
+		.is_equal([1])
 	assert_int(diamond.carrier_id).is_equal(0)
 
 
@@ -271,6 +286,14 @@ func _push_action(action_name: String) -> void:
 	var event := InputEventAction.new()
 	event.action = action_name
 	event.pressed = true
+	get_viewport().push_input(event)
+
+
+## Отпускание клавиши: с DIA-60 бросок случается по отпусканию F.
+func _push_release(action_name: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action_name
+	event.pressed = false
 	get_viewport().push_input(event)
 
 
