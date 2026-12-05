@@ -32,13 +32,27 @@ func test_mover_moves_target_by_clock() -> void:
 
 
 func test_scene_without_section_moves_on_own_clock() -> void:
+	# Без секции компонент заводит свои часы и двигает цель от них. Ждём время часов, а не
+	# кадры: четыре кадра физики под нагрузкой — не гарантия 4/60 с, поэтому прогон то
+	# падал, то проходил (DIA-79). Положение — функция времени часов, его и проверяем.
 	var scene := auto_free(MOVING.instantiate()) as Node3D
 	add_child(scene)
 	var beam := scene.get_node("LaserBeam") as Node3D
+	var mover := scene.get_node("PathMover") as PathMover
+	var own := mover.clock()
+	assert_object(own).override_failure_message(
+		"без секции компонент заводит свои часы").is_not_null()
+	assert_bool(own.is_running()).override_failure_message(
+		"свои часы идут без событий уровня").is_true()
 	var before := beam.position
-	await TestWorld.physics_frames(self, 4)
-	assert_float(beam.position.distance_to(before)).override_failure_message(
-		"без секции луч едет от собственных часов").is_greater(0.001)
+	var lived := await TestWorld.clock_seconds(self, own, 0.1)
+	assert_bool(lived).override_failure_message(
+		"свои часы дожили до 0,1 с: положение — функция времени, а не кадров").is_true()
+	await TestWorld.physics_frames(self, 1)
+	var moved := beam.position.distance_to(before)
+	assert_float(moved).override_failure_message(
+		"без секции луч едет от собственных часов: за 0,1 с сдвиг %.3f м" % moved) \
+		.is_greater(0.05)
 
 
 func test_section_binds_its_clock_to_movers() -> void:

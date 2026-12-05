@@ -21,6 +21,21 @@ static func physics_frames(node: Node, count: int) -> void:
 		await node.get_tree().physics_frame
 
 
+## Дождаться, пока часы проживут seconds секунд своего времени, а не сколько-то кадров.
+## Под нагрузкой четыре кадра физики — не гарантия четырёх шестидесятых секунды, а для
+## подвижных объектов положение зависит только от времени часов (DIA-79). Ждём не дольше
+## limit_seconds настоящего времени: иначе стоящие часы (пауза тревоги, сброс) повесили бы
+## прогон вместо внятного падения. Возвращает false, если время не наступило.
+static func clock_seconds(node: Node, clock: SectionClock, seconds: float,
+		limit_seconds: float = 2.0) -> bool:
+	var deadline := Time.get_ticks_usec() + int(limit_seconds * 1_000_000.0)
+	while clock.elapsed_now() < seconds:
+		if Time.get_ticks_usec() > deadline:
+			return false
+		await node.get_tree().process_frame
+	return true
+
+
 ## Все файлы с расширением ext в папке root и вложенных.
 static func list_files(root: String, ext: String) -> PackedStringArray:
 	var result: PackedStringArray = []

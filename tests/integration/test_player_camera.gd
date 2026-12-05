@@ -183,6 +183,15 @@ func test_only_owner_camera_processes() -> void:
 	assert_bool(foreign.view.is_processing()) \
 		.override_failure_message("у не-владельца компонент не обрабатывает кадр (Д3, T-04)") \
 		.is_false()
+	# С DIA-1 у владельца есть и физический проход (инвариант «камера не ближе минимума»
+	# держится в любой момент кадра), поэтому «чужой ничего не делает» проверяется в обеих
+	# фазах: иначе физика у не-владельца остаётся незамеченной.
+	assert_bool(owner.view.is_physics_processing()) \
+		.override_failure_message("у владельца персонажа компонент обрабатывает и физику") \
+		.is_true()
+	assert_bool(foreign.view.is_physics_processing()) \
+		.override_failure_message("у не-владельца компонент не обрабатывает физику (Д3, T-04)") \
+		.is_false()
 	assert_bool(foreign.is_model_visible()) \
 		.override_failure_message("чужой компонент ничего не гасит") \
 		.is_true()
@@ -201,6 +210,75 @@ func test_deactivating_view_restores_models() -> void:
 		.is_true()
 	assert_bool(partner.is_model_visible()) \
 		.override_failure_message("К5: set_active(false) возвращает модель напарника") \
+		.is_true()
+
+
+func test_hidden_models_return_when_camera_leaves_the_tree() -> void:
+	# План DIA-1, задача 4: `_exit_tree` возвращает видимость всем, кого компонент скрыл.
+	var player := _spawn_player(1)
+	var partner := _spawn_player(2, Vector3(0.0, 0.0, 0.8))
+	_add_wall(0.5)
+	await _settle()
+	assert_bool(player.is_model_visible()) \
+		.override_failure_message("сценарий: камера прижата — своя модель скрыта") \
+		.is_false()
+	assert_bool(partner.is_model_visible()) \
+		.override_failure_message("сценарий: камера прижата — модель напарника скрыта") \
+		.is_false()
+	remove_child(player)
+	assert_bool(player.is_model_visible()) \
+		.override_failure_message("К5: выход камеры из дерева возвращает свою модель") \
+		.is_true()
+	assert_bool(partner.is_model_visible()) \
+		.override_failure_message("К5: выход камеры из дерева возвращает модель напарнику") \
+		.is_true()
+
+
+func test_partner_leaving_the_tree_is_not_left_invisible() -> void:
+	# План DIA-1, задача 4: исчезнувший напарник не залипает скрытым, а список скрытых
+	# продолжает работать — новый напарник гасится по тому же правилу.
+	var player := _spawn_player(1)
+	var partner := _spawn_player(2, Vector3(0.0, 0.0, 0.8))
+	_add_wall(0.5)
+	await _settle()
+	assert_bool(partner.is_model_visible()) \
+		.override_failure_message("сценарий: модель напарника скрыта") \
+		.is_false()
+	remove_child(partner)
+	await _settle()
+	assert_bool(partner.is_model_visible()) \
+		.override_failure_message("напарник вышел из дерева — видимость вернулась, а не залипла") \
+		.is_true()
+	var newcomer := _spawn_player(3, Vector3(0.0, 0.0, 0.8))
+	await _settle()
+	assert_bool(newcomer.is_model_visible()) \
+		.override_failure_message("К7: после исчезнувшего напарника новый скрывается как раньше") \
+		.is_false()
+
+
+func test_freed_partner_does_not_break_hidden_models() -> void:
+	# План DIA-1, задача 4: проверки `is_instance_valid()`/`is_queued_for_deletion()` не
+	# ломают `_hidden_players` — удаление напарника не оставляет чужих моделей скрытыми.
+	var player := _spawn_player(1)
+	var partner := _spawn_player(2, Vector3(0.0, 0.0, 0.8))
+	_add_wall(0.5)
+	await _settle()
+	assert_bool(partner.is_model_visible()) \
+		.override_failure_message("сценарий: модель напарника скрыта") \
+		.is_false()
+	partner.queue_free()
+	await _settle()
+	assert_bool(player.is_model_visible()) \
+		.override_failure_message("К12: удаление напарника не включает скрытую свою модель") \
+		.is_false()
+	var newcomer := _spawn_player(3, Vector3(0.0, 0.0, 0.8))
+	await _settle()
+	assert_bool(newcomer.is_model_visible()) \
+		.override_failure_message("К7: новый напарник скрывается — список скрытых не сломан") \
+		.is_false()
+	player.view.set_active(false)
+	assert_bool(newcomer.is_model_visible()) \
+		.override_failure_message("К5: set_active(false) возвращает модель и после удаления напарника") \
 		.is_true()
 
 
