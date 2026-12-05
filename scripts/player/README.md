@@ -34,6 +34,9 @@
 | `player_ragdoll.gd` | `PlayerRagdoll` — узел (`Node`) | Обмякание по тревоге, подъём по сбросу, гасит физику корня. |
 | `caught_feedback.gd` | `CaughtFeedback` — узел (`Node`) | Наклон `Body/Pose` и мигание мешей у пойманного. |
 | `caught_feedback_config.gd` | `CaughtFeedbackConfig` — данные | `data/caught_feedback_config.tres`: наклон, цвета, частота. |
+| `character_skin.gd` | `CharacterSkin` — данные | Скин: цвета по слотам модели (`Mask`, `Accent`, …), `data/skins/*.tres`. |
+| `character_skin_applier.gd` | `CharacterSkinApplier` — узел (`Node`) | Красит меши модели под скин: копия материала на экземпляр через `surface override`. |
+| `skin_catalog.gd` | `SkinCatalog` — данные | Каталог `data/skins/catalog.tres`: скин хоста и клиента, выбор по peer id. |
 
 ## Классы и API
 ### `Player` — `player.gd`
@@ -127,6 +130,10 @@
 - Роль и API: данные `data/aim_config.tres`, сгруппированы «Линия», «Предсказание», «Направление броска (решение 04)» и «Маркер»; `@export line_length = 14.0` (м, предел линии — К1; поднят после H3 с 8,0), `points = 24`, `width = 0.15` (м), `alpha = 0.65`, `prediction_seconds = 2.0` (с, предел времени: что раньше — длина или время — то и обрывает), `throw_pitch_offset_deg = 25.0` (постоянная поправка к наклону вида), `throw_pitch_min_deg = -50.0` / `throw_pitch_max_deg = 50.0` (границы угла броска), `marker_radius = 0.35` (м, радиус кольца). Маски слоя в конфиге нет: `world` — 1 (T-09), как `Diamond.MASK_WORLD`; цвет и правило `no_depth_test` — константы/материал `PlayerAim`, а не числа конфига.
 - Связи: назначен узлу `Aim` в `player.tscn`; читают `PlayerAim` (`marker_radius`, линия) и `Player.aim_direction()` (три числа направления); контент-тест `test_aim_config.gd` (числа и связи: `line_length ≤ throw_speed · prediction_seconds`, поправка внутри границ и границы охватывают ноль, `pitch_min/max + offset` не выходит за границы, `throw_min_vertical ≤ sin(pitch_min_deg)`, `throw_min_horizontal ≤ cos(pitch_min_deg)`).
 ### `PlayerAnimator` — `player_animator.gd`
+- Роль: ретаргет клипов Quaternius UAL на скелет (поправка rest-поз), выбор Idle/Walk/Jog_Fwd/Jump по реплицированной скорости, поза несения поверх `AnimationPlayer` при `process_priority = 100`.
+- API: `bone_index(bone: String) -> int`, `play_pose(clip: String)`; поле `carry_config: CarryPoseConfig`; константы `LOCOMOTION_CLIPS`, `CARRY_BONES`, `MOVE_SPEED = 0.2`, `AIR_SPEED = 0.5`.
+- Rest-позы: клип задаёт локальные повороты костей, поэтому скелет персонажа должен совпадать с ригом UAL. Поправка `target_rest⁻¹ × source_rest` применяется к трекам, которые есть в клипе, и **отдельным треком** — к костям, которых клип не касается (иначе кость стоит в своей rest-позе и тело перекашивает). Так персонаж «лежал» на 90°, пока корневая кость не была приведена к ригу UAL (история — `art/blender/scripts/README.md`); результат держит тест `tests/integration/test_character_pose.gd`.
+- Зависит от: `CarryPoseRules`, `CarryPoseConfig`, `PlayerCarry.is_carrying()/is_coop()/balance()`, `AnimationPlayer`, `assets/models/animations/ual_standard.glb`; используется сценой, тестами `test_carry_pose.gd` (поза) и `test_player_animator.gd` (выбор клипа: с грузом — Walk, без — Jog_Fwd, в воздухе — Jump).
 - Роль: ретаргет клипов Quaternius UAL на скелет (поправка rest-поз), выбор Idle/Walk/Jog_Fwd/Jump по реплицированной скорости, поза несения поверх `AnimationPlayer` при `process_priority = 100`. С DIA-60 — третий аддитивный слой, поза прицела: у владельца вес идёт из снимка действий (`&"throw"`), у напарника — из признака `Player.is_aiming()`, который ставит событие `_apply_aim` (T-56).
 - API: `bone_index(bone: String) -> int`, `play_pose(clip: String)`; поле `carry_config: CarryPoseConfig`; константы `LOCOMOTION_CLIPS`, `CARRY_BONES`, `MOVE_SPEED = 0.2`, `AIR_SPEED = 0.5`, `AIM_*` (углы и тайминги позы прицела — заглушки до настоящих анимаций).
 - Зависит от: `CarryPoseRules`, `CarryPoseConfig`, `PlayerCarry.is_carrying()/is_coop()/balance()`, `Player.is_aiming()`, `PlayerActions` (снимок), `AnimationPlayer`, `assets/models/animations/ual_standard.glb`; используется сценой, тестами `test_carry_pose.gd` (поза), `test_player_animator.gd` (выбор клипа), `test_player_animator_pose.gd` (поза прицела у себя и у напарника).
@@ -142,12 +149,25 @@
 - API: `bind_level(level: Node)`, `is_limp() -> bool`.
 - Зависит от: `DropInRagdoll` (аддон), сигналы `LevelRoot`, `SectionReset.Cause`, `PlayerMovement`; используется `Main._on_player_ready()`.
 ### `CaughtFeedback` — `caught_feedback.gd`
-- Роль: у пойманного — наклон `player.pose` и мигание всех мешей общим материалом до `section_reset`.
+- Роль: у пойманного — наклон `player.pose` и мигание до `section_reset`. Мигание — подсветка поверх скина (`CharacterSkinApplier.set_tint`): цвета не закрашиваются одним жёлтым материалом, маска и полосы остаются узнаваемыми. Постоянной константы веса цвета — `BLINK_TINT_WEIGHT`.
 - API: `bind_level(level: Node)`, `is_showing() -> bool`; поле `config: CaughtFeedbackConfig`.
 - Зависит от: `LevelRoot.alarm_started`/`section_reset`, `SectionReset.Cause`; используется `Main._on_player_ready()`.
 ### `CaughtFeedbackConfig` — `caught_feedback_config.gd`
 - Роль и API: данные `data/caught_feedback_config.tres`; `@export tilt_degrees = 28.0`, `blink_color = Color(1.0, 0.9, 0.2)`, `blink_low = Color(1.0, 0.6, 0.2)`, `blink_hz = 5.0`.
 - Связи: читает `CaughtFeedback`.
+### `CharacterSkin` — `character_skin.gd`
+- Роль: скин как данные — цвета по слотам модели. Слот — имя материала в `character_thief.glb`: `Mask` (маска-капюшон), `Accent` (цвет-слот игрока — полосы свитера), `Stripes`, `Pants`, `Gloves`, `Boots`, `Eyes`, `Pupil`. Слот добавили в модель — он сразу доступен в скинах, код не меняется.
+- API: `color_for(slot: StringName, fallback := Color.WHITE) -> Color`, `has_color(slot) -> bool`, `is_complete() -> bool`, `title() -> String`, `slots() -> PackedStringArray` (по алфавиту); константа `REQUIRED_SLOTS = [&"Mask", &"Accent"]`; поля `id: StringName`, `display_name: String`, `colors: Dictionary` (`{&"Accent": Color(...)}`).
+- Связи: данные `data/skins/*.tres`; накладывает `CharacterSkinApplier`, выбирает `SkinCatalog`; тесты `test_character_skin.gd`, контент-тест `test_skin_content.gd`.
+### `CharacterSkinApplier` — `character_skin_applier.gd`
+- Роль: перекрашивает меши **своего** экземпляра персонажа. Материалы `.glb` общие для всех экземпляров, поэтому при первом применении каждый материал копируется и ставится как `surface override material`; повторное применение перекрашивает те же копии (смена скина не размножает материалы). Мигание поимки (`CaughtFeedback`) работает поверх скина свечением: `set_flash(color, energy)` / `clear_flash()`, альбедо не трогается — модель не «желтеет».
+- API: `apply(skin: CharacterSkin)`, `current() -> CharacterSkin`, `skin_id() -> StringName`, `meshes() -> Array[MeshInstance3D]`, `slot_of(mesh, surface) -> StringName`, `clear()`; поле `model: Node3D` (в `player.tscn` — `..`, то есть `Body/Pose`).
+- Жизненный цикл: копии материалов живут, пока узел в дереве. `_exit_tree()` снимает override-материалы (рендерер не держит их после смерти персонажа), `_enter_tree()` применяет скин заново — так уход/возврат в дерево не оставляет грязного состояния.
+- Связи: читает `CharacterSkin`; ставится в `player.tscn` (`Body/Pose/Skin`), вызывает `Player.apply_skin()`; тест `test_character_skin_applier.gd`.
+### `SkinCatalog` — `skin_catalog.gd`
+- Роль: какие скины получают хост и клиент. Скин выбирается по peer id локально на каждом пире (это презентация, не сеть): имя узла персонажа — тот же peer id на всех машинах, картинка совпадает.
+- API: `for_peer(peer_id: int) -> CharacterSkin` (1 — хост, остальные — клиент; неизвестному отдаётся клиентский, чтобы персонаж не остался без раскраски), `by_id(skin_id) -> CharacterSkin`, `all() -> Array[CharacterSkin]`, `is_complete() -> bool`; поля `host`, `client`.
+- Связи: данные `data/skins/catalog.tres`; читают `Player._apply_role_skin()` и превью `scripts/dev/character_preview.gd`; тесты `test_character_skin.gd`, `test_skin_content.gd`.
 
 ## Связи
 
@@ -156,6 +176,25 @@
 - Не знает: правил тревоги и сброса (только слушает сигналы), HUD, локализации и звука (кроме ключей `ui.role.*` в `Player`), транспорта сети, препятствий, охраны, секций, сохранений; не решает, кто несёт алмаз. Сеть в модуле — ровно один RPC события прицела (`Player._apply_aim`, T-56), запросы к алмазу по-прежнему ведёт `Diamond`.
 - Видимость модели и геометрия вида — локальная презентация (T-48): `Body/Pose.visible`, длина пружины, плечо и near не реплицируются, запросов хосту нет. Напарники находятся по группе `players`, их просвет меряется на машине владельца камеры; у напарника модель видна как обычно, а свою он гасит своей камерой.
 - Прицел — тоже презентация: линия и кольцо (`PlayerAim`) считаются и рисуются только на машине владельца и по сети не идут; напарник получает **позу** событием `_apply_aim`, а поворот корпуса — синхронизатором персонажа (`Body:rotation`). Признак `Player.aiming` — одна точка правды для поворота, линии и позы на всех машинах.
+
+## Скины
+
+Модель персонажа — `assets/models/character_thief.glb` (в `player.tscn`), скелет UAL `DEF-*`, два цвет-слота. Скин — это файл данных, а не модель: цвета по слотам. Модель различает игроков двумя
+цвет-слотами — `Mask` (маска-капюшон) и `Accent` (полосы свитера); остальные слоты
+(`Stripes`, `Pants`, `Gloves`, `Boots`, `Eyes`, `Pupil`) — необязательные.
+
+Свой скин добавляется без кода:
+
+1. `data/skins/<id>.tres` — новый `CharacterSkin`: `id`, `display_name`, `colors`
+   (`Mask` и `Accent` обязательны, остальное по вкусу).
+2. В `data/skins/catalog.tres` сослаться на него (поле `host` или `client`; каталог
+   с двумя слотами пока один на роль).
+3. Открыть `scenes/dev/character_preview.tscn` (превью крутит модель и надевает скин
+   `preview_peer` — 1 хост, 2 клиент).
+
+Проверки держат контракт: `test_skin_content.gd` падает, если слот из скина исчез в
+модели или хост с клиентом перестали различаться цветом; `test_character_skin_applier.gd`
+— если перекраска начала портить общий материал `.glb`.
 
 ## Границы и слабые места
 
@@ -167,6 +206,8 @@
 - Компоненты пишут внутренности родителя напрямую: `PlayerMovement` — `player.velocity` и `player.body.rotation.y`, `CaughtFeedback` — `player.pose.rotation.z`, `PlayerRagdoll` — `CollisionShape3D.disabled`.
 - `Player` находит точку появления по строковой группе `spawn_points`, то есть знает соглашение уровня.
 - `PlayerAnimator` жёстко привязан к именам костей `DEF-*` и пути `ual_standard.glb`: у другой модели `bone_index()` вернёт `-1`, и поза молча не применится.
+- `CharacterSkinApplier` держится за имена материалов `.glb` (`resource_name`): переименовали слот в Blender — скин молча не найдёт его. Ловит контент-тест `test_skin_content.gd`, а не редактор.
+- `PlayerAnimator` рассчитывает на совпадение rest-поз персонажа и UAL: если скелет пересобрать с другим поворотом корневой кости, тело ляжет на бок. Ловит `test_character_pose.gd`.
 - `PlayerCamera` пишет состояние чужих `Player`: скрывает напарников из группы `players` через их `set_model_visible()`. Интерфейс узкий, но компонент хранит ссылки на скрытых у себя в `_hidden_players` и обязан чистить список (`is_instance_valid()`, `is_queued_for_deletion()`).
 - `Player.body_clearance()` при теле без `CapsuleShape3D` молча возвращает `INF` — правило гашения для такого персонажа выключено, и редактор об этом не предупреждает: ошибку видно только по камере, проходящей сквозь модель.
 - Радиус сферы пружины дублируется: `spring_radius` в конфиге и форма-заглушка в `player.tscn`. `apply_config()` применяет радиус копией (`duplicate()`), без копии настройка одного персонажа меняла бы форму у всех.
