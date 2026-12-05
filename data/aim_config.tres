@@ -1,15 +1,6 @@
-[gd_resource type="Resource" script_class="AimConfig" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="AimConfig" format=3 uid="uid://dio183dpmcfmy"]
 
-[ext_resource type="Script" path="res://scripts/player/aim_config.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://dkcxbikscwxoe" path="res://scripts/player/aim_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")
-line_length = 14.0
-points = 24
-width = 0.15
-alpha = 0.65
-prediction_seconds = 2.0
-throw_pitch_offset_deg = 25.0
-throw_pitch_min_deg = -50.0
-throw_pitch_max_deg = 50.0
-marker_radius = 0.35
