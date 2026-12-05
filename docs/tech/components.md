@@ -32,7 +32,7 @@
 | Препятствие (утиный) | корень сцены препятствия: `LaserBeam` (`Node3D`) | `Obstacle`, `LaserTouch` | `LaserConfig` | `test_obstacle_contract.gd` | есть (T-16) |
 | Несение | `PlayerCarry` (`Node`) у `Player` | `CarryRules` (пара носильщиков), `Stamina` | `CarryConfig` | `test_carry_rules.gd` | есть; пара — **принято (H2 2026-11-27)** |
 | Движение персонажа | `PlayerMovement` (`Node`) у `Player` | `MovementRules` | `MovementConfig` | — (одна реализация); `test_movement_rules.gd`, `test_player_movement.gd` | есть (DIA-55) |
-| Вид от третьего лица | `PlayerCamera` (`Node`) у `Player` | `CameraRules` | `CameraConfig` | — (одна реализация); `test_camera_rules.gd`, `test_player_camera.gd` | есть (DIA-57) |
+| Вид от третьего лица | `PlayerCamera` (`Node`) у `Player` | `CameraRules`, `CameraClipRules` (правила гашения, DIA-1) | `CameraConfig` | — (одна реализация); `test_camera_rules.gd`, `test_camera_clip_rules.gd`, `test_player_camera.gd`; числа в `.tres` — `test_camera_config.gd` | есть (DIA-57); камера прижата — DIA-1 |
 | Модификатор движения (утиный) | компоненты `Player` в группе `movement_modifiers` (`PlayerCarry`; позже `CoopCarry`, эффекты) | `MovementModifiers` (композиция) | в конфиге модификатора | `test_movement_modifier_contract.gd` | есть (DIA-55) |
 | Модель совместного несения A/B | стратегия в `CoopCarry` (`Node`, ребёнок `Diamond`), узлы `Diamond`/`PlayerCarry` | `BalanceCarry` (DIA-50), `RigidCarry` (позже) | `CoopCarryConfig` (новый) | `test_coop_carry_contract.gd` | **принято (H2 2026-11-27)**; A — отдельной фичей |
 | Поза поимки | `CaughtFeedback` (`Node`) у `Player` | — | `CaughtFeedbackConfig` (новый, № 7) | — | есть, конфиг — DIA-10 |
@@ -220,7 +220,8 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 
 Вид — компонент `PlayerCamera` (`Node`, ребёнок `Player`, узел `Camera`), данные —
 `CameraConfig` (`data/camera_config.tres`), правила — `CameraRules` (`RefCounted`: пределы
-наклона, чувствительность, накопление и обёртка yaw). Компонент владеет поддеревом
+наклона, чувствительность, накопление и обёртка yaw), правила гашения — `CameraClipRules`
+(`RefCounted`, см. «Камера прижата»). Компонент владеет поддеревом
 `Pivot → SpringArm3D → Camera3D` и мышью: при включении камера становится текущей и курсор
 захватывается, `_unhandled_input` читает `InputEventMouseMotion` и зовёт `look(relative)`.
 Публичный метод `look()` — граница для тестов и для эффектов: тряска, наклон, зум,
@@ -231,6 +232,34 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 считает направление относительно вида). Включается компонент сам по праву владения
 персонажем (T-04), у чужих персонажей вид выключен. Соглашения о наклоне и захвате курсора
 на время тревоги секции (T-20) не меняются: блокируется движение, а не вид.
+
+**Камера прижата (DIA-1).** В `CameraConfig` добавились поля геометрии вида и пороги
+гашения, все — в метрах: `min_spring_length` (минимум пружины), `shoulder_offset` (сдвиг
+вбок, плечо), `spring_radius` (радиус сферы `SpringArm3D`), `near_plane` (near камеры,
+меньше `min_spring_length`) и пороги близости `hide_self_distance` / `hide_partner_distance`
+(`0` — гасить только внутри тела, `< 0` — правило выключено; запас порога напарника
+покрывает задержку сети). Числа живут в `data/camera_config.tres`, `player.tscn` и
+`project.godot` не меняются: `apply_config()` ставит из конфига то, что читается один раз
+(near и копию формы сферы); кламп, плечо и пороги гашения читаются каждый кадр.
+
+Правила — `CameraClipRules` (`RefCounted`, только `static`, без узлов и физики — слой
+логики по T-31): `effective_length()` клампит длину пружины, `clearance()` считает просвет
+от точки до поверхности капсулы тела (`max(0, расстояние до отрезка − радиус)`, торцы
+учтены), `should_hide()` решает «ближе порога — не рисовать». `PlayerCamera` меряет
+просвет от фактического положения камеры до поверхности капсулы и гасит `Body/Pose` — не
+`Body`, иначе погас бы алмаз в `HoldPoint`; просвет отдаёт `Player.body_clearance()`,
+видимостью владеет он же (`set_model_visible()/is_model_visible()`). Обновление — в
+`_process` и `_physics_process`, оба с приоритетом 100: `SpringArm3D` ставит камеру в
+своём физическом кадре, и без поправки в обеих фазах между ними камера оказывается ближе
+`min_spring_length`; `set_active(false)` и `_exit_tree` возвращают модели. Маска пружины
+остаётся `world`: напарник камеру не сжимает (decision-02 B), его модель гаснет по тому же
+правилу с другим порогом.
+
+Это локальная презентация по T-48: `pose.visible`, длина пружины, плечо и near не
+реплицируются, новых RPC и синхронизаторов нет — на каждой машине своя камера и своё
+решение. В каталоге §2 контракт по-прежнему «одна реализация»: отдельный контрактный тест
+не заводится, покрытие дают юнит-тесты правил `test_camera_clip_rules.gd` и интеграционные
+`test_player_camera.gd`, а связи чисел в `.tres` и сцене сторожит `test_camera_config.gd`.
 
 ## 9. Уровень и секции (DIA-12)
 
