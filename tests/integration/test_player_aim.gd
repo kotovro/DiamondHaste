@@ -61,6 +61,11 @@ func before_test() -> void:
 	add_child(diamond)
 	host_player.carry.bind_diamond(diamond)
 	partner.carry.bind_diamond(diamond)
+	# Точка сборки, как в игре (`Main._on_player_ready`): алмаз приходит в PlayerAim явным
+	# bind_diamond, а не поиском по группе. Без этой строки линия в тестах держалась бы на
+	# запасном пути, и контракт `PlayerAim.bind_diamond` оставался бы непроверенным.
+	_bind_aim(host_player, diamond)
+	_bind_aim(partner, diamond)
 	diamond_signals = SignalLog.watch(diamond)
 	var actions := host_player.get_node_or_null("Actions")
 	action_signals = SignalLog.watch(actions) if actions != null else null
@@ -260,6 +265,9 @@ func test_view_pitch_changes_line_height_and_reach() -> void:
 	if horizontal == null:
 		return
 	var horizontal_points := _points(horizontal)
+	assert_int(horizontal_points.size()) \
+		.override_failure_message("К4: линия должна быть из ≥2 точек — иначе высоту и дальность конца сравнивать не на чем") \
+		.is_greater_equal(2)
 	if horizontal_points.size() < 2:
 		return
 	var grip: Vector3 = horizontal_points[0]
@@ -273,7 +281,10 @@ func test_view_pitch_changes_line_height_and_reach() -> void:
 	if up == null:
 		return
 	var up_points := _points(up)
-	if up_points.is_empty():
+	assert_int(up_points.size()) \
+		.override_failure_message("К4: линия при взгляде вверх пуста — высоту и дальность конца сравнивать не на чем") \
+		.is_greater_equal(2)
+	if up_points.size() < 2:
 		return
 	var up_end: Vector3 = up_points[up_points.size() - 1]
 	assert_float(up_end.y) \
@@ -292,7 +303,10 @@ func test_view_pitch_changes_line_height_and_reach() -> void:
 	if down == null:
 		return
 	var down_points := _points(down)
-	if down_points.is_empty():
+	assert_int(down_points.size()) \
+		.override_failure_message("К4: линия при взгляде вниз пуста — высоту и дальность конца сравнивать не на чем") \
+		.is_greater_equal(2)
+	if down_points.size() < 2:
 		return
 	var down_end: Vector3 = down_points[down_points.size() - 1]
 	assert_float(down_end.y) \
@@ -387,6 +401,9 @@ func test_line_stops_at_wall() -> void:
 	if open_path == null:
 		return
 	var open_points := _points(open_path)
+	assert_int(open_points.size()) \
+		.override_failure_message("К5: линия без стены пуста — сравнивать длину до стены и без неё не на чем") \
+		.is_greater_equal(2)
 	if open_points.size() < 2:
 		return
 	var grip: Vector3 = open_points[0]
@@ -406,7 +423,10 @@ func test_line_stops_at_wall() -> void:
 	if walled_path == null:
 		return
 	var walled_points := _points(walled_path)
-	if walled_points.is_empty():
+	assert_int(walled_points.size()) \
+		.override_failure_message("К5: линия со стеной пуста — обрыв о поверхность стены не проверить") \
+		.is_greater_equal(2)
+	if walled_points.size() < 2:
 		return
 	var walled_end: Vector3 = walled_points[walled_points.size() - 1]
 	assert_float(absf((walled_end - face).dot(forward))) \
@@ -993,6 +1013,24 @@ func _require_aim(player: Player) -> Node3D:
 		.override_failure_message("К1: у персонажа нет узла Aim (PlayerAim): план DIA-60, «Файлы»") \
 		.is_not_null()
 	return aim
+
+
+## `player.aim.bind_diamond(diamond)` — ровно то, что делает точка сборки
+## `Main._on_player_ready()`. Запасного поиска алмаза по группе в проверяемом контракте нет:
+## линия обязана работать от явного связывания (plan.md, «Узел PlayerAim»; ревью, замечание 2).
+func _bind_aim(player: Player, target: Diamond) -> void:
+	var aim := player.get_node_or_null(^"Aim")
+	assert_object(aim) \
+		.override_failure_message("К1: у персонажа нет узла Aim (PlayerAim): план DIA-60, «Файлы»") \
+		.is_not_null()
+	if aim == null:
+		return
+	assert_bool(aim.has_method(&"bind_diamond")) \
+		.override_failure_message("у PlayerAim нет bind_diamond(): алмаз связывает точка сборки Main (plan.md, «Узел PlayerAim»)") \
+		.is_true()
+	if not aim.has_method(&"bind_diamond"):
+		return
+	aim.call(&"bind_diamond", target)
 
 
 func _is_aiming(player: Player) -> bool:

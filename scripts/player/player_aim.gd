@@ -75,7 +75,6 @@ func path() -> ThrowPath:
 ## Луч зовётся только в физическом кадре (вне его физика мира недоступна) — поэтому и
 ## `_physics_process`, и запрос из тестов идут внутри `physics_frame`.
 func rebuild() -> void:
-	_resolve_diamond()
 	if not is_showing() or config == null:
 		_path = null
 		_hide()
@@ -97,22 +96,11 @@ func rebuild() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	_resolve_diamond()
 	if not is_showing():
 		_path = null
 		_hide()
 		return
 	rebuild()
-
-
-## Алмаз в игре связывает `Main`; если узел не связали (отдельная сцена, тесты), берём
-## единственный алмаз из группы, как чужие сцены по группе.
-func _resolve_diamond() -> void:
-	if _diamond != null and is_instance_valid(_diamond):
-		return
-	if not is_inside_tree():
-		return
-	_diamond = get_tree().get_first_node_in_group("diamond") as Diamond
 
 
 func _build_material() -> StandardMaterial3D:
