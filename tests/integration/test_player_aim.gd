@@ -420,7 +420,7 @@ func test_line_matches_flight() -> void:
 	if aim == null:
 		return
 	await _pick_up()
-	# Наклон вверх, чтобы линия шла на всю длину (8 м), а не обрывалась о пол.
+	# Наклон вверх, чтобы линия шла на всю свою длину, а не обрывалась о пол.
 	_set_pitch(host_player, deg_to_rad(20.0))
 	_press_throw()
 	await TestWorld.physics_frames(self, 3)
