@@ -9,7 +9,7 @@
 
 | файл | класс и слой | роль |
 |---|---|---|
-| `level_root.gd` | `LevelRoot` (`Node3D`) — узлы | скрипт корня уровня (`scenes/level/test_level.tscn` → `Main/Level`): сбор секций и чекпоинтов, тревога, сброс, RPC, часы, полное состояние |
+| `level_root.gd` | `LevelRoot` (`Node3D`) — узлы | скрипт корня уровня (`scenes/level/first_room.tscn` → `Main/Level`, тестовый стенд — `scenes/level/test_level.tscn`): сбор секций и чекпоинтов, тревога, сброс, RPC, часы, полное состояние |
 | `level_flow.gd` | `LevelFlow` (`RefCounted`) — логика | состояния `IDLE/ACTIVE/ALARM/FINISHED`, правило «только следующий чекпоинт» |
 | `section_root.gd` | `SectionRoot` (`Node3D`) — узлы | своё содержимое и препятствия: `Content`, взвод, часы, сообщение о срабатывании |
 | `section_reset.gd` | `SectionReset` (`RefCounted`) — логика | «одно срабатывание — один сброс», причина и виновник; вложен в `LevelFlow` |
@@ -21,6 +21,30 @@
 | `section_audio.gd` | `SectionAudio` (`Node`) — узлы | сирена тревоги и звук сброса |
 | `section_audio_config.gd` | `SectionAudioConfig` (`Resource`) — данные | `data/section_audio_config.tres`: `siren_volume_db`, `reset_volume_db` |
 | — | `SectionClock` (`RefCounted`) — **внешняя зависимость** | `scripts/components/clock/section_clock.gd` (`components.md` §4): часы секции, их ведёт `LevelRoot` |
+
+## Сцены уровня
+
+| сцена | что это |
+|---|---|
+| `scenes/level/first_room.tscn` | играбельный уровень (`Main/Level`): окружение и свет, алмаз, `SpawnPoints`, `LevelAudio`, секции `bank_hall` → `bank_exit` |
+| `scenes/level/test_level.tscn` | тестовый стенд F-001/DIA-14 (лазер, ступени, хранилище-заглушка) — на нём стоят интеграционные тесты, в игру не идёт |
+| `scenes/level/checkpoint.tscn` | чекпоинт секции: `Zone`, `SpawnHost`/`SpawnClient`, `DiamondPoint` |
+| `scenes/sections/bank_hall.tscn` | первая комната: парадный холл банка (геометрия, детали `scenes/props/room/`, лучи, чекпоинт старта, звук секции) |
+
+**Первая комната.** Холл 18 × 30 м, высота 6,6 м; пол в `y = 0`, север — сейфовая дверь,
+юг — двери на улицу. Геометрия — своя у секции, а не у уровня: секция отвечает за своё
+помещение целиком (`SectionRoot._collect_obstacles` находит лучи среди её потомков).
+Детали — повторяемые сцены `scenes/props/room/`: `marble_column`, `teller_window`,
+`vault_door`, `ceiling_lamp`, `exit_door`, `wall_panel`; материалы темы —
+`assets/materials/bank/*.tres`. Препятствия — статичные `LaserBeam` и один `MovingLaser`
+между рядами колонн; высота луча = `config.beam_height` + `position.y`, поэтому узел луча
+ставится на пол на `желаемая_высота − 0,4 м`. Второй чекпоинт (`bank_exit`, финальный) —
+у дверей на улицу; маршрут чекпоинтов строится по секциям (`saves.md` §2), поэтому выхода
+комнаты — отдельная секция без геометрии.
+
+У омни-ламп теней нет: в Compatibility омни-тени только CubeMap (шесть проходов на лампу),
+поэтому тень персонажей дают два `SpotLight3D` с направлением вниз. Тона — Ambient
+цветом плюс лампы, без карт теней от солнца.
 
 ## Классы и API
 

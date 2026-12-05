@@ -1,0 +1,6 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "bank_dark_void"
+shading_mode = 0
+albedo_color = Color(0.09, 0.08, 0.07, 1)
