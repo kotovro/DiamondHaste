@@ -283,7 +283,10 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 отмене не узнаёт, а эффект по-прежнему применяют существующие `request_pick_up` /
 `request_put_down`, поэтому новых RPC нет (`docs/work/DIA-58-player-actions/plan.md`).
 Числа — `ActionConfig` (`data/action_config.tres`): сейчас «взять» 0 с, «положить» 0,45 с,
-отмена движением, прыжком, тревогой и потерей алмаза.
+отмена движением, прыжком, тревогой и потерей алмаза; числа позы-заглушки действий и прицела —
+`ActionPoseConfig` (`data/action_pose_config.tres`). Слой позы пишет только свои оси `Body/Pose`
+(поворот по X и позицию по Y): наклон поимки в `.z` держит `CaughtFeedback`, и аниматор его
+не затирает (DIA-80).
 
 Презентация действием не управляет: `PlayerAnimator` (поза-заглушка на `Body/Pose`) и
 `Hud` (подсказка «кладёшь…») читают один снимок `ActionSnapshot` по контракту T-31
@@ -431,8 +434,8 @@ T-57), и хост проверяет правдоподобие
 **Наблюдатели.** `HudFormatter` отдаёт подсказку `hud.action.aiming` по тому же снимку
 `ActionSnapshot` (T-48, §10), `PlayerAnimator` добавляет аддитивный слой позы прицела: у
 владельца — из снимка, у напарника — из `Player.is_aiming()`; `PlayerMovement` единственный
-пишет `Body.rotation.y` и в прицеле поворачивает корпус к горизонтали вида. Числа позы — константы
-`AIM_*` в аниматоре (заглушки до настоящих анимаций). Тесты: `test_aim_rules.gd`,
-`test_aim_config.gd`, `test_player_aim.gd`, `test_player_animator_pose.gd`,
-`test_hud_action_hint.gd`, `test_net_replication_config.gd`; план и решения —
-`docs/work/DIA-60-aim-throw/`.
+пишет `Body.rotation.y` и в прицеле поворачивает корпус к горизонтали вида. Числа позы —
+`ActionPoseConfig` (`data/action_pose_config.tres`, заглушки до настоящих анимаций).
+Тесты: `test_aim_rules.gd`, `test_aim_config.gd`, `test_player_aim.gd`,
+`test_player_animator_pose.gd`, `test_hud_action_hint.gd`, `test_net_replication_config.gd`;
+план и решения — `docs/work/DIA-60-aim-throw/`.

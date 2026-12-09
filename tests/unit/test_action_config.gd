@@ -2,14 +2,15 @@ extends GdUnitTestSuite
 ## Контент data/action_config.tres (DIA-58, plan.md, «Поля конфига ActionConfig»).
 ##
 ## Числа — из карточки и плана: «положить» 0,45 с, «взять» 0,0 с (решение 01 = C),
-## все правила отмены включены (решение 02 = B), множитель скорости 1,0 (H2: движение
-## и так срывает действие). Тест читает готовый .tres, а не значения по умолчанию класса:
-## числа правятся в данных, без правок кода (T-37, T-49).
+## все правила отмены включены (решение 02 = B). Тест читает готовый .tres, а не значения
+## по умолчанию класса: числа правятся в данных, без правок кода (T-37, T-49).
+##
+## DIA-83: мёртвое поле move_speed_multiplier удалено из ActionConfig и
+## data/action_config.tres — его не читал ни один скрипт, поэтому проверять в нём нечего.
 
 const CONFIG_PATH := "res://data/action_config.tres"
 const EXPECTED_PUT_DOWN_SECONDS := 0.45
 const EXPECTED_PICK_UP_SECONDS := 0.0
-const EXPECTED_MOVE_SPEED_MULTIPLIER := 1.0
 
 var config: Resource
 
@@ -58,13 +59,6 @@ func test_other_actions_are_blocked() -> void:
 		.override_failure_message("К2: пока действие идёт, другие не стартуют").is_true()
 
 
-func test_move_speed_multiplier_does_not_slow_player() -> void:
-	if config == null:
-		return
-	assert_float(float(config.get(&"move_speed_multiplier"))) \
-		.override_failure_message("H2: множитель 1,0 — движение во время действия не замедляем").is_equal_approx(EXPECTED_MOVE_SPEED_MULTIPLIER, 0.0001)
-
-
 # --- Прицел (DIA-60, plan.md, «Правила отмены прицела в ActionConfig») ----------
 
 
@@ -107,8 +101,6 @@ func test_previous_numbers_and_flags_unchanged() -> void:
 			.override_failure_message("прежнее правило %s осталось включённым (DIA-58)" % rule).is_true()
 	assert_bool(bool(config.get(&"block_other_actions"))) \
 		.override_failure_message("прежний флаг block_other_actions не изменился").is_true()
-	assert_float(float(config.get(&"move_speed_multiplier"))) \
-		.override_failure_message("прежний множитель скорости не изменился").is_equal_approx(EXPECTED_MOVE_SPEED_MULTIPLIER, 0.0001)
 
 
 func _property_names(resource: Resource) -> Dictionary:

@@ -317,6 +317,39 @@ func test_caught_pose_tilts_pose_not_replicated_body() -> void:
 		.is_equal_approx(own_pose, Vector3.ONE * 0.0001)
 
 
+## DIA-80: наклон позы поимки живёт во времени, а не только в кадре события. Наклон ставит
+## CaughtFeedback один раз по событию тревоги, а PlayerAnimator пишет Body/Pose каждый кадр
+## (поза действия, DIA-58). При весе 0 он обязан не затирать чужой наклон: иначе пойманный
+## «нелепо» стоит один кадр, а дальше выпрямляется (К9).
+func test_caught_pose_survives_many_frames() -> void:
+	await _build()
+	var own_pose := own.pose.rotation
+	var own_body := own.body.rotation
+	var tilt := deg_to_rad(float(own.caught_feedback.config.tilt_degrees))
+	assert_float(tilt) \
+		.override_failure_message("подготовка: наклон поимки задан в data/caught_feedback_config.tres") \
+		.is_greater(0.0)
+	level.report_caught(SectionReset.Cause.PLAYER_CAUGHT, 1)
+	assert_int(section_signals.count("alarm_started")).override_failure_message("подготовка: тревога началась").is_equal(1)
+
+	# Несколько кадров физики: за это время PlayerAnimator успевает записать позу каждый кадр.
+	await TestWorld.physics_frames(self, 8)
+	assert_float(own.pose.rotation.z) \
+		.override_failure_message("DIA-80: наклон позы поимки (CaughtFeedback) затирается позой действия (PlayerAnimator), которая каждый кадр пишет Body/Pose при весе 0 — пойманный выпрямляется") \
+		.is_equal_approx(own_pose.z + tilt, 0.01)
+	assert_vector(own.body.rotation) \
+		.override_failure_message("Body:rotation (реплицируется синхронизатором) по-прежнему не тронут") \
+		.is_equal_approx(own_body, Vector3.ONE * 0.0001)
+
+	await _wait_for_reset()
+	# Ещё кадры: и снятие наклона должно пережить записи аниматора, а не мелькнуть один кадр.
+	await TestWorld.physics_frames(self, 3)
+	assert_int(section_signals.count("section_reset")).override_failure_message("подготовка: сброс случился").is_equal(1)
+	assert_float(own.pose.rotation.z) \
+		.override_failure_message("после сброса наклон поимки снят") \
+		.is_equal_approx(own_pose.z, 0.01)
+
+
 func test_caught_pose_of_foreign_culprit_shown_here() -> void:
 	await _build()
 	var foreign_pose := foreign.pose.rotation
