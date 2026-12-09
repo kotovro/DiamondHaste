@@ -8,22 +8,12 @@ extends Node
 
 const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
 const CARRY_CONFIG := preload("res://data/carry_pose_config.tres")
+## Поза-заглушка действий (DIA-58) и прицела (DIA-60): числа в данных (DIA-83), без правок
+## кода. Заменяется настоящей анимацией без правок логики действий.
+const POSE_CONFIG := preload("res://data/action_pose_config.tres")
 const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Jump"]
 ## Разница rest-поз кости меньше этого угла — считаем риги совпадающими, трек не добавляем.
 const REST_EPSILON_DEG := 0.5
-## Поза-заглушка действия «положить» (DIA-58): присед и наклон поверх позы несения.
-## Заменяется настоящей анимацией без правок логики действий.
-const ACTION_ENTER_SECONDS := 0.12
-const ACTION_EXIT_SECONDS := 0.2
-const ACTION_CROUCH_DEPTH := 0.14
-const ACTION_LEAN_DEGREES := 6.0
-const ACTION_SPINE_BEND_DEGREES := 14.0
-## Поза прицела-заглушка (DIA-60): корпус наклоняется вперёд, руки поднимаются поверх
-## позы несения. Заменяется настоящей анимацией без правок логики действий.
-const AIM_ENTER_SECONDS := 0.12
-const AIM_EXIT_SECONDS := 0.2
-const AIM_SPINE_BEND_DEGREES := 10.0
-const AIM_ARM_LIFT_DEGREES := 15.0
 ## Кости, которым добавляется поза несения (DIA-65).
 const CARRY_BONES: Array[String] = [
 	"DEF-upper_arm.L", "DEF-upper_arm.R",
@@ -35,6 +25,7 @@ const MOVE_SPEED := 0.2
 const AIR_SPEED := 0.5
 
 @export var carry_config: CarryPoseConfig
+@export var pose_config: ActionPoseConfig
 
 @onready var player: Player = get_parent() as Player
 @onready var _player: AnimationPlayer = $"../AnimationPlayer"
@@ -56,6 +47,8 @@ func _ready() -> void:
 		return
 	if carry_config == null:
 		carry_config = CARRY_CONFIG
+	if pose_config == null:
+		pose_config = POSE_CONFIG
 	_resolve_bones()
 	# Поза накладывается после AnimationPlayer: его приоритет по умолчанию 0.
 	process_priority = 100
@@ -93,9 +86,9 @@ func _process(delta: float) -> void:
 	_pair_weight = CarryPoseRules.approach(_pair_weight, 1.0 if coop else 0.0, delta,
 		carry_config.enter_seconds, carry_config.exit_seconds)
 	_action_weight = CarryPoseRules.approach(_action_weight, _action_target, delta,
-		ACTION_ENTER_SECONDS, ACTION_EXIT_SECONDS)
+		pose_config.action_enter_seconds, pose_config.action_exit_seconds)
 	_aim_weight = CarryPoseRules.approach(_aim_weight, _aim_target, delta,
-		AIM_ENTER_SECONDS, AIM_EXIT_SECONDS)
+		pose_config.aim_enter_seconds, pose_config.aim_exit_seconds)
 	_apply_action_crouch()
 	if _carry_weight > 0.001:
 		_apply_carry_pose()
@@ -116,26 +109,36 @@ func _on_action_changed(snapshot: ActionSnapshot) -> void:
 
 
 ## Присед и наклон всей модели (Body/Pose, не Body): поворот тела реплицируется (план, «Риски»).
+## Аниматор пишет ТОЛЬКО свои оси: наклон по X и присед по Y (DIA-80, field-leak в AGENTS.md).
+## `.z` поворота — не его: там живёт наклон позы поимки, который `CaughtFeedback` ставит один
+## раз по событию тревоги (К9); `rotation.y` и `position.x/z` аниматор тоже не трогает. При
+## весе 0 в ноль возвращаются только свои оси — чужой наклон остаётся на всё время тревоги.
 func _apply_action_crouch() -> void:
 	var weight := clampf(_action_weight, 0.0, 1.0)
-	player.pose.position = Vector3(0.0, -ACTION_CROUCH_DEPTH * weight, 0.0)
-	player.pose.rotation = Vector3(deg_to_rad(ACTION_LEAN_DEGREES) * weight, 0.0, 0.0)
+	var pose_rotation := player.pose.rotation
+	pose_rotation.x = deg_to_rad(pose_config.lean_degrees) * weight
+	player.pose.rotation = pose_rotation
+	var pose_position := player.pose.position
+	pose_position.y = -pose_config.crouch_depth * weight
+	player.pose.position = pose_position
 
 
 func _apply_action_pose() -> void:
 	var weight := clampf(_action_weight, 0.0, 1.0)
-	_pose_spine_weighted("DEF-spine.002", ACTION_SPINE_BEND_DEGREES * 0.5, 0.0, weight)
-	_pose_spine_weighted("DEF-spine.003", ACTION_SPINE_BEND_DEGREES * 0.5, 0.0, weight)
+	_pose_spine_weighted("DEF-spine.002", pose_config.spine_bend_degrees * 0.5, 0.0, weight)
+	_pose_spine_weighted("DEF-spine.003", pose_config.spine_bend_degrees * 0.5, 0.0, weight)
 
 
 ## Поза прицела (DIA-60): добавка к текущей позе, а не замена — несение остаётся, руки
 ## поднимаются, корпус наклоняется вперёд (отрицательный наклон — вперёд, см. _pose_spine).
 func _apply_aim_pose() -> void:
 	var weight := clampf(_aim_weight, 0.0, 1.0)
-	_add_bone_rotation("DEF-spine.002", Vector3.RIGHT, -AIM_SPINE_BEND_DEGREES * 0.5, weight)
-	_add_bone_rotation("DEF-spine.003", Vector3.RIGHT, -AIM_SPINE_BEND_DEGREES * 0.5, weight)
-	_add_bone_rotation("DEF-upper_arm.L", Vector3.LEFT, AIM_ARM_LIFT_DEGREES, weight)
-	_add_bone_rotation("DEF-upper_arm.R", Vector3.LEFT, AIM_ARM_LIFT_DEGREES, weight)
+	_add_bone_rotation("DEF-spine.002", Vector3.RIGHT,
+		-pose_config.aim_spine_bend_degrees * 0.5, weight)
+	_add_bone_rotation("DEF-spine.003", Vector3.RIGHT,
+		-pose_config.aim_spine_bend_degrees * 0.5, weight)
+	_add_bone_rotation("DEF-upper_arm.L", Vector3.LEFT, pose_config.aim_arm_lift_degrees, weight)
+	_add_bone_rotation("DEF-upper_arm.R", Vector3.LEFT, pose_config.aim_arm_lift_degrees, weight)
 
 
 ## Добавить поворот к текущей позе кости (поверх анимации и слоя несения): вес — доля добавки.

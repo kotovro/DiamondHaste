@@ -8,13 +8,22 @@ extends GdUnitTestSuite
 ## К4 — движение/прыжок/тревога срывают действие, эффекта нет; К5 — передача и бросок
 ## работают как раньше.
 ##
-## Машина ещё не реализована: узел Actions и ActionConfig загружаются по пути, и тест
-## падает по понятной причине («нет узла/конфига»), не ломая разбор проекта.
+## Машина реализована (DIA-58): узел Actions есть в scenes/player/player.tscn, числа и
+## правила — в data/action_config.tres. Поэтому тест проверяет поведение действий, а не
+## факт их наличия; отсутствие узла или конфига остаётся отдельной понятной ошибкой.
+##
+## DIA-82: «взять» проверяется через машину при ненулевой pick_up_seconds — так число в
+## конфиге действительно управляет длительностью, а не игнорируется прямым pick_up().
+## DIA-84: отмена по LOST_ITEM проверяется на сцене, через правило PlayerActions.
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
 const ACTION_STATE_PATH := "res://scripts/player/action_state.gd"
 const ACTION_CONFIG_PATH := "res://data/action_config.tres"
+
+## Длительность «взять» в тесте DIA-82: заметно больше кадра, чтобы эффект не мог
+## примениться в том же кадре, что и старт действия.
+const SLOW_PICK_UP_SECONDS := 0.2
 
 var host_player: Player
 var partner: Player
@@ -57,6 +66,38 @@ func test_pick_up_is_instant() -> void:
 	assert_bool(bool(actions.call(&"is_busy"))) \
 		.override_failure_message("после мгновенного «взять» машина снова свободна").is_false()
 	assert_int(diamond_signals.count("picked_up")).is_equal(1)
+	assert_int(diamond_signals.count("put_down")).is_equal(0)
+
+
+## DIA-82: «взять» идёт через машину действий, а не мимо неё прямым pick_up(). Только тогда
+## обещание decision-01 («вернуть вес взятию одной правкой pick_up_seconds в конфиге»)
+## выполняется, а RPC уходит по завершении действия. Длительность подменяется копией
+## data/action_config.tres до старта — числа и правила живут в .tres (T-37, T-49).
+func test_pick_up_goes_through_action_state() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	var data_config := _load_data_config()
+	if data_config == null:
+		return
+	var custom := data_config.duplicate() as Resource
+	custom.set(&"pick_up_seconds", SLOW_PICK_UP_SECONDS)
+	actions.set(&"config", custom)
+	_push_action("interact")
+	assert_bool(bool(actions.call(&"is_busy"))) \
+		.override_failure_message("DIA-82: E у лежащего алмаза стартует действие «взять» в машине, а не зовёт pick_up() напрямую") \
+		.is_true()
+	assert_int(diamond.carrier_id) \
+		.override_failure_message("DIA-82: пока длится «взять», алмаз ещё на полу — эффект применяется по завершении") \
+		.is_equal(0)
+	await TestWorld.physics_frames(self, _frames_for_slow_pick_up() + 8)
+	assert_int(diamond.carrier_id) \
+		.override_failure_message("DIA-82: по завершении «взять» алмаз у персонажа") \
+		.is_equal(1)
+	assert_bool(bool(actions.call(&"is_busy"))) \
+		.override_failure_message("после завершения «взять» машина снова свободна").is_false()
+	assert_int(diamond_signals.count("picked_up")) \
+		.override_failure_message("эффект «взять» применён ровно один раз").is_equal(1)
 	assert_int(diamond_signals.count("put_down")).is_equal(0)
 
 
@@ -136,10 +177,11 @@ func test_move_cancels_put_down() -> void:
 		return
 	_push_action("interact")
 	assert_bool(bool(actions.call(&"is_busy"))).is_true()
+	var finished_before := action_signals.count("action_finished")
 	Input.action_press("move_forward")
 	await TestWorld.physics_frames(self, 2)
 	Input.action_release("move_forward")
-	_assert_cancelled(actions, "MOVE")
+	_assert_cancelled(actions, "MOVE", finished_before)
 	assert_int(diamond.carrier_id) \
 		.override_failure_message("К4: алмаз остался в руках").is_equal(1)
 	assert_int(diamond_signals.count("put_down")) \
@@ -159,10 +201,11 @@ func test_jump_cancels_put_down() -> void:
 		return
 	_push_action("interact")
 	assert_bool(bool(actions.call(&"is_busy"))).is_true()
+	var finished_before := action_signals.count("action_finished")
 	Input.action_press("jump")
 	await TestWorld.physics_frames(self, 2)
 	Input.action_release("jump")
-	_assert_cancelled(actions, "JUMP")
+	_assert_cancelled(actions, "JUMP", finished_before)
 	assert_int(diamond.carrier_id) \
 		.override_failure_message("К4: после прыжка алмаз в руках").is_equal(1)
 	assert_int(diamond_signals.count("put_down")).is_equal(0)
@@ -177,13 +220,41 @@ func test_controls_lock_cancels_put_down() -> void:
 		return
 	_push_action("interact")
 	assert_bool(bool(actions.call(&"is_busy"))).is_true()
+	var finished_before := action_signals.count("action_finished")
 	host_player.set_controls_locked(true)
 	await TestWorld.physics_frames(self, 2)
 	host_player.set_controls_locked(false)
-	_assert_cancelled(actions, "LOCKED")
+	_assert_cancelled(actions, "LOCKED", finished_before)
 	assert_int(diamond.carrier_id) \
 		.override_failure_message("тревога срывает укладку, алмаз остаётся в руках").is_equal(1)
 	assert_int(diamond_signals.count("put_down")).is_equal(0)
+
+
+## DIA-84: потеря алмаза во время укладки — правило `PlayerActions._cancel_reason`, а не
+## прямой cancel(LOST_ITEM). Юнит-тест машины проверял только сам cancel, поэтому путь
+## «событие алмаза → _carrying → причина в снимке» не был покрыт (plan.md, «Тесты»:
+## отмена по каждому правилу, включая LOST_ITEM). Тест зелёный и до правок: он закрывает
+## дыру в покрытии, а не ждёт нового кода.
+func test_lost_item_cancels_put_down() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	await _pick_up()
+	if not host_player.carry.is_carrying():
+		return
+	_push_action("interact")
+	assert_bool(bool(actions.call(&"is_busy"))) \
+		.override_failure_message("подготовка: второе E с алмазом начало «положить»").is_true()
+	var finished_before := action_signals.count("action_finished")
+	# Алмаз пропал: сеттер carrier_id испускает carrier_changed, PlayerCarry обновляет своё
+	# состояние, и правило cancel_on_lost_item срабатывает на ближайшем кадре физики.
+	diamond.carrier_id = 0
+	assert_bool(host_player.carry.is_carrying()) \
+		.override_failure_message("подготовка: персонаж больше не несёт алмаз").is_false()
+	await TestWorld.physics_frames(self, 3)
+	_assert_cancelled(actions, "LOST_ITEM", finished_before)
+	assert_int(diamond_signals.count("put_down")) \
+		.override_failure_message("DIA-84: отмена — эффекта нет, укладки на пол не было").is_equal(0)
 
 
 func test_pass_unchanged() -> void:
@@ -311,7 +382,10 @@ func _snapshot(actions: Node) -> RefCounted:
 	return snapshot as RefCounted
 
 
-func _assert_cancelled(actions: Node, reason_name: String) -> void:
+## Отмена «положить» по причине reason_name. finished_before — сколько раз `action_finished`
+## уже испущен к моменту старта отменяемого действия: отмена не должна добавить ни одного
+## завершения (сравниваем с базой, а не с нулём — «взять» само завершается законно).
+func _assert_cancelled(actions: Node, reason_name: String, finished_before: int) -> void:
 	var reason := _cancel_reason(reason_name)
 	if reason < 0:
 		return
@@ -326,7 +400,8 @@ func _assert_cancelled(actions: Node, reason_name: String) -> void:
 	assert_int(action_signals.count("action_cancelled")).is_equal(1)
 	assert_array(action_signals.args("action_cancelled")).is_equal([&"put_down", reason])
 	assert_int(action_signals.count("action_finished")) \
-		.override_failure_message("отмена не испускает action_finished").is_equal(0)
+		.override_failure_message("отмена %s не испускает finished у отменяемого действия (завершений с его старта не прибавилось)" % reason_name) \
+		.is_equal(finished_before)
 
 
 func _cancel_reason(name: String) -> int:
@@ -366,6 +441,11 @@ func _put_down_seconds() -> float:
 
 func _frames_for_put_down() -> int:
 	return maxi(1, ceili(_put_down_seconds() * float(Engine.physics_ticks_per_second)))
+
+
+## Кадров на «взять» с подменённой длительностью SLOW_PICK_UP_SECONDS (DIA-82).
+func _frames_for_slow_pick_up() -> int:
+	return maxi(1, ceili(SLOW_PICK_UP_SECONDS * float(Engine.physics_ticks_per_second)))
 
 
 func _load_script(path: String) -> GDScript:

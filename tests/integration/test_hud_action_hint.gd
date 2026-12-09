@@ -184,7 +184,7 @@ func _bind() -> bool:
 		return false
 	var script := _load_script(ACTION_SNAPSHOT_PATH)
 	assert_object(script) \
-		.override_failure_message("нет %s: ActionSnapshot ещё не реализован (plan.md, «Снимок»)" % ACTION_SNAPSHOT_PATH) \
+		.override_failure_message("нет %s: ActionSnapshot — снимок действия для подсказки HUD (plan.md, «Снимок»)" % ACTION_SNAPSHOT_PATH) \
 		.is_not_null()
 	if script == null:
 		return false

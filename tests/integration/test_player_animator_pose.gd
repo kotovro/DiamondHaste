@@ -7,8 +7,8 @@ extends GdUnitTestSuite
 ## позу не меняет, Body.rotation не трогается (поворот тела реплицируется).
 ##
 ## Анимация замораживается (speed_scale = 0), чтобы сравнение поз не ловило движение клипа:
-## позу тогда пишут только слои PlayerAnimator. Узел Actions и конфиг ещё не реализованы —
-## тест падает по понятной причине и не ломает разбор проекта.
+## позу тогда пишут только слои PlayerAnimator. Узел Actions и конфиг data/action_config.tres
+## реализованы (DIA-58): отсутствие любого из них — отдельная понятная ошибка теста.
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
