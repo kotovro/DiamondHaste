@@ -59,6 +59,17 @@ const CORRIDOR_MIN_WIDTH := 2.5
 ## игрока после старта и первого сброса. Допуск 0,001 по базису — это ≈ 0,06°.
 const SPAWN_ROTATION_TOLERANCE := 0.001
 
+## Позднее подключение: персонаж второго игрока появляется уже после рассылки
+## `_apply_level_started`, и точку ему обязан раздать уровень (`place_local_player`), а не
+## запасные `spawn_points` первой комнаты (иначе выбравший старт во второй комнате гость
+## оказывался в холле).
+const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
+## Допуск позиции персонажа на точке чекпоинта, м.
+const CHECKPOINT_SPAWN_TOLERANCE := 0.6
+## Запасные spawn_points уровня стоят в первой комнате (z ≈ −9,5): персонаж не должен
+## оказаться ближе этого расстояния к ним после старта со второго чекпоинта.
+const FALLBACK_SPAWN_MIN_DISTANCE := 10.0
+
 
 ## Секции в порядке прохождения: bank_hall → operations_hall → bank_exit, ID непусты и
 ## уникальны (saves.md §2).
@@ -209,6 +220,91 @@ func test_spawn_points_do_not_rotate_player() -> void:
 			"%s повёрнут на %.1f°: после сброса камера развернётся — точки появления не поворачиваем (plan.md, «Грабли: поворот точки появления»)"
 			% [str(place["label"]), angle]
 		).is_less_equal(SPAWN_ROTATION_TOLERANCE)
+
+
+## Позднее подключение: персонаж второго игрока появляется уже после рассылки
+## `_apply_level_started`, поэтому точку ему раздаёт сборка через `place_local_player` —
+## текущий чекпоинт, а не запасные `spawn_points` уровня у первого чекпоинта (иначе гость,
+## выбравший старт во второй комнате, оказывался в холле; main.gd, `_on_player_ready`).
+func test_late_join_lands_on_current_checkpoint() -> void:
+	var packed := load(LEVEL_PATH) as PackedScene
+	assert_object(packed).override_failure_message(
+		"нет сцены уровня %s (plan.md, «Уровень»)" % LEVEL_PATH
+	).is_not_null()
+	if packed == null:
+		return
+	var level := packed.instantiate()
+	assert_object(level).override_failure_message(
+		"%s не инстанцируется" % LEVEL_PATH
+	).is_not_null()
+	if level == null:
+		return
+	auto_free(level)
+	add_child(level)
+	# Дождаться, пока физика и _ready секций зарегистрируют сцену.
+	await TestWorld.physics_frames(self, 2)
+	assert_bool(level is LevelRoot).override_failure_message(
+		"%s: корень сцены — не LevelRoot (game-flow.md §1)" % LEVEL_PATH
+	).is_true()
+	if not (level is LevelRoot):
+		return
+	var root := level as LevelRoot
+	assert_bool(root.start_level(1)).override_failure_message(
+		"уровень должен принять старт с чекпоинта 1"
+	).is_true()
+	if root.flow.current != 1:
+		return
+
+	var player_packed := load(PLAYER_SCENE_PATH) as PackedScene
+	assert_object(player_packed).override_failure_message(
+		"нет сцены персонажа %s" % PLAYER_SCENE_PATH
+	).is_not_null()
+	if player_packed == null:
+		return
+	var player := player_packed.instantiate()
+	assert_object(player).override_failure_message(
+		"%s не инстанцируется" % PLAYER_SCENE_PATH
+	).is_not_null()
+	if player == null:
+		return
+	# Имя задаёт владельца: Player._enter_tree берёт authority из имени (так же main.gd).
+	player.name = "1"
+	auto_free(player)
+	add_child(player)
+	# Дать пройти _ready персонажа: он ставит себя на запасные spawn_points уровня.
+	await get_tree().process_frame
+
+	var body := player as Node3D
+	assert_bool(root.place_local_player(body)).override_failure_message(
+		"place_local_player должен поставить своего персонажа на текущий чекпоинт"
+	).is_true()
+
+	var checkpoint := root.checkpoint_at(1)
+	assert_object(checkpoint).override_failure_message(
+		"уровень должен знать чекпоинт 1 — зал (plan.md, «Уровень»)"
+	).is_not_null()
+	if checkpoint == null:
+		return
+	var expected: Vector3 = checkpoint.spawn_point(body.get_multiplayer_authority()).origin
+	var actual := body.global_position
+	var offset := actual.distance_to(expected)
+	assert_float(offset).override_failure_message(
+		"подключившийся персонаж должен встать на чекпоинт зала (z ≈ 17,8), а не на запасные spawn_points (z ≈ −9,5): до точки чекпоинта %.2f м"
+		% offset
+	).is_less_equal(CHECKPOINT_SPAWN_TOLERANCE)
+
+	var fallback: Array[Node] = _group_under(level, "spawn_points")
+	assert_int(fallback.size()).override_failure_message(
+		"у уровня есть запасные spawn_points (группа spawn_points)"
+	).is_greater(0)
+	var nearest := INF
+	for point: Node in fallback:
+		if point is Node3D:
+			nearest = minf(nearest, actual.distance_to((point as Node3D).global_position))
+	assert_float(nearest).override_failure_message(
+		"персонаж встал у запасных spawn_points первой комнаты (z ≈ −9,5): до них %.2f м, а должен быть дальше %.1f м"
+		% [nearest, FALLBACK_SPAWN_MIN_DISTANCE]
+	).is_greater(FALLBACK_SPAWN_MIN_DISTANCE)
 
 
 ## Точки появления (группа spawn_points и SpawnHost/SpawnClient всех чекпоинтов) и алмаз
