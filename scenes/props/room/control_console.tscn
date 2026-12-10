@@ -1,0 +1,171 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/materials/ops/ops_metal_dark.tres" id="1_c0pqq"]
+[ext_resource type="Material" path="res://assets/materials/ops/ops_metal.tres" id="2_75mb4"]
+[ext_resource type="Material" path="res://assets/materials/ops/ops_screen.tres" id="3_8gccd"]
+[ext_resource type="Material" path="res://assets/materials/ops/ops_lamp_amber.tres" id="4_b1vdb"]
+[ext_resource type="Material" path="res://assets/materials/ops/ops_lamp_white.tres" id="5_8wgjt"]
+[ext_resource type="Material" path="res://assets/materials/ops/ops_cable.tres" id="6_1kg7m"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_s82sr"]
+size = Vector3(2.4, 1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_nphb2"]
+size = Vector3(2.4, 0.92, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_xyh7n"]
+size = Vector3(2.42, 0.08, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lxwpw"]
+size = Vector3(2.4, 0.08, 0.86)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wgkml"]
+size = Vector3(0.58, 0.02, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_d3pdx"]
+size = Vector3(0.58, 0.02, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ufayf"]
+size = Vector3(0.58, 0.02, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wver7"]
+size = Vector3(0.16, 0.03, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lay71"]
+size = Vector3(0.16, 0.03, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ry4of"]
+size = Vector3(0.16, 0.03, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_m0dn2"]
+size = Vector3(0.16, 0.03, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_7ouvo"]
+size = Vector3(0.16, 0.03, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_k6qer"]
+size = Vector3(0.16, 0.03, 0.1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_xilkj"]
+top_radius = 0.028
+bottom_radius = 0.028
+height = 0.9
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_1pphx"]
+top_radius = 0.028
+bottom_radius = 0.028
+height = 0.9
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_r0o4p"]
+top_radius = 0.028
+bottom_radius = 0.028
+height = 0.9
+radial_segments = 8
+rings = 1
+
+[node name="ControlConsole" type="Node3D" unique_id=936592166]
+
+[node name="Body" type="StaticBody3D" parent="." unique_id=1339714229]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=28801434]
+shape = SubResource("BoxShape3D_s82sr")
+
+[node name="Base" type="MeshInstance3D" parent="." unique_id=1396092532]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, 0)
+material_override = ExtResource("1_c0pqq")
+mesh = SubResource("BoxMesh_nphb2")
+
+[node name="Kick" type="MeshInstance3D" parent="." unique_id=1859350118]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0.48)
+material_override = ExtResource("2_75mb4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_xyh7n")
+
+[node name="Panel" type="MeshInstance3D" parent="." unique_id=551976963]
+transform = Transform3D(1, 0, 0, 0, 0.95105654, 0.309017, 0, -0.309017, 0.95105654, 0, 1.02, 0.1)
+material_override = ExtResource("2_75mb4")
+mesh = SubResource("BoxMesh_lxwpw")
+
+[node name="ScreenW" type="MeshInstance3D" parent="." unique_id=1759318537]
+transform = Transform3D(1, 0, 0, 0, 0.95105654, 0.309017, 0, -0.309017, 0.95105654, -0.72, 1.071, 0.16)
+material_override = ExtResource("3_8gccd")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_wgkml")
+
+[node name="ScreenC" type="MeshInstance3D" parent="." unique_id=214889250]
+transform = Transform3D(1, 0, 0, 0, 0.95105654, 0.309017, 0, -0.309017, 0.95105654, 0, 1.071, 0.16)
+material_override = ExtResource("3_8gccd")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_d3pdx")
+
+[node name="ScreenE" type="MeshInstance3D" parent="." unique_id=13764917]
+transform = Transform3D(1, 0, 0, 0, 0.95105654, 0.309017, 0, -0.309017, 0.95105654, 0.72, 1.071, 0.16)
+material_override = ExtResource("3_8gccd")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_ufayf")
+
+[node name="Button0" type="MeshInstance3D" parent="." unique_id=493999436]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.965, 0.44)
+material_override = ExtResource("4_b1vdb")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_wver7")
+
+[node name="Button1" type="MeshInstance3D" parent="." unique_id=1336092155]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0.965, 0.44)
+material_override = ExtResource("5_8wgjt")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_lay71")
+
+[node name="Button2" type="MeshInstance3D" parent="." unique_id=985959156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.965, 0.44)
+material_override = ExtResource("5_8wgjt")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_ry4of")
+
+[node name="Button3" type="MeshInstance3D" parent="." unique_id=1637022054]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.965, 0.44)
+material_override = ExtResource("4_b1vdb")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_m0dn2")
+
+[node name="Button4" type="MeshInstance3D" parent="." unique_id=307185047]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.965, 0.44)
+material_override = ExtResource("5_8wgjt")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_7ouvo")
+
+[node name="Button5" type="MeshInstance3D" parent="." unique_id=2025169694]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.965, 0.44)
+material_override = ExtResource("5_8wgjt")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_k6qer")
+
+[node name="Cable0" type="MeshInstance3D" parent="." unique_id=913191075]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.5, 0.24, -0.52)
+material_override = ExtResource("6_1kg7m")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_xilkj")
+
+[node name="Cable1" type="MeshInstance3D" parent="." unique_id=2132075549]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.24, -0.52)
+material_override = ExtResource("6_1kg7m")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_1pphx")
+
+[node name="Cable2" type="MeshInstance3D" parent="." unique_id=617599082]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.5, 0.24, -0.52)
+material_override = ExtResource("6_1kg7m")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_r0o4p")
+
+[node name="Glow" type="OmniLight3D" parent="." unique_id=669197098]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0.2)
+light_color = Color(0.35, 0.85, 1, 1)
+light_energy = 0.8
+omni_range = 4.5

@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
-## Первая комната F-002 — парадный холл банка: состав уровня и секций, чекпоинты,
-## свободный проход, покой алмаза и подключение уровня в main.tscn
-## (card.md К1–К4, plan.md «Тесты (для тест-инженера)»).
+## Уровень после F-004 — три секции по маршруту: парадный холл банка (bank_hall),
+## операционный зал (operations_hall) и выход (bank_exit). Здесь состав уровня и секций,
+## чекпоинты, проход между холлом и залом, свободный коридор зала, зазор от лучей, покой
+## алмаза и подключение уровня в main.tscn (card.md К1–К4, plan.md «Тесты»).
 ##
 ## Сцены фичи собираются параллельно с этим тестом, поэтому уровень грузится по пути через
 ## load(), а не preload(): пока файла нет, тест падает с понятным сообщением, а не роняет
@@ -10,11 +11,14 @@ extends GdUnitTestSuite
 const LEVEL_PATH := "res://scenes/level/first_room.tscn"
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
 const FIRST_SECTION_ID := "bank_hall"
+const MIDDLE_SECTION_ID := "operations_hall"
 const FINAL_SECTION_ID := "bank_exit"
+## Маршрут ограбления в порядке прохождения — тот же, что в сейвах (saves.md §2).
+const ROUTE_ORDER := [FIRST_SECTION_ID, MIDDLE_SECTION_ID, FINAL_SECTION_ID]
 
 ## Слой физики world (project.godot, layer_names).
 const WORLD_LAYER := 1
-## Сечения зала для проверки прохода: старт у сейфовой двери, середина, выход.
+## Сечения зала банка для проверки прохода: старт у сейфовой двери, середина, выход.
 const PASSAGE_SECTIONS := [-13.0, 0.0, 13.0]
 ## Поперечный луч на высоте 0,5 м: лазеры — Area3D на слое 0, луч их не ловит.
 const PASSAGE_HEIGHT := 0.5
@@ -28,16 +32,38 @@ const COLUMN_TOLERANCE := 0.02
 const RAY_ADVANCE := 0.05
 const MAX_RAY_STEPS := 512
 
+## Проём холл → операционный зал: 3,8 м в стене z = 15…15,5, открыт, без двери.
+## Луч идёт по z на высоте 0,6 м по центру и у краёв проёма.
+const OPENING_HEIGHT := 0.6
+const OPENING_XS := [-1.2, 0.0, 1.2]
+const OPENING_FROM_Z := 14.0
+const OPENING_TO_Z := 17.0
 
-## Секции в порядке прохождения: bank_hall → bank_exit, ID непусты и уникальны (saves.md §2).
-func test_level_has_two_sections_in_route_order() -> void:
+## Свободный коридор операционного зала: мебель (стойки, пульты, щиты) в сечении стоять
+## может, но непрерывная полоса поперёк зала должна оставаться проходимой — не меньше 2,5 м
+## (игрок ⌀0,7 м, запас на камеру и на двоих). Стойки стоят на |x| ≥ 6,2, поэтому полоса
+## ищется по x = ±6,0.
+const CORRIDOR_SECTIONS := [18.0, 20.5, 23.0, 25.5, 28.0, 30.5, 33.0, 35.5, 37.0, 38.0]
+const CORRIDOR_HEIGHT := 0.5
+const CORRIDOR_FROM_X := -6.0
+const CORRIDOR_TO_X := 6.0
+## Шаг сетки лучей вдоль x и глубина полосы вдоль z (лучи вперёд и назад от сечения).
+const CORRIDOR_STEP := 0.1
+const CORRIDOR_DEPTH := 1.2
+## Минимальная ширина прохода, м.
+const CORRIDOR_MIN_WIDTH := 2.5
+
+
+## Секции в порядке прохождения: bank_hall → operations_hall → bank_exit, ID непусты и
+## уникальны (saves.md §2).
+func test_level_has_three_sections_in_route_order() -> void:
 	var level := _open_level()
 	if level == null:
 		return
 	var sections := _group_under(level, "sections")
 	assert_int(sections.size()).override_failure_message(
-		"в first_room две секции: bank_hall → bank_exit (plan.md, «Уровень»)"
-	).is_equal(2)
+		"в first_room три секции: bank_hall → operations_hall → bank_exit (plan.md, «Уровень»)"
+	).is_equal(3)
 	var ids: Array[String] = []
 	for section: Node in sections:
 		var section_id := str(section.get("section_id"))
@@ -50,12 +76,13 @@ func test_level_has_two_sections_in_route_order() -> void:
 		).is_false()
 		ids.append(section_id)
 	assert_array(ids).override_failure_message(
-		"секции в порядке прохождения: [«bank_hall», «bank_exit»]"
-	).is_equal([FIRST_SECTION_ID, FINAL_SECTION_ID])
+		"секции в порядке прохождения: [«bank_hall», «operations_hall», «bank_exit»]"
+	).is_equal(ROUTE_ORDER)
 
 
-## У каждой секции свой чекпоинт, финальный — только у bank_exit; в парадном зале есть
-## препятствия и хотя бы один подвижный объект (plan.md «Препятствия», game-flow.md §3).
+## У каждой секции свой чекпоинт, финальный — только у bank_exit; в холле и в операционном
+## зале есть препятствия и хотя бы один подвижный объект (К1, К4; plan.md «Препятствия»,
+## game-flow.md §3).
 func test_sections_have_one_checkpoint_and_hall_has_obstacles() -> void:
 	var level := _open_level()
 	if level == null:
@@ -63,8 +90,8 @@ func test_sections_have_one_checkpoint_and_hall_has_obstacles() -> void:
 	var sections := _group_under(level, "sections")
 	var checkpoints := _group_under(level, "checkpoints")
 	assert_int(checkpoints.size()).override_failure_message(
-		"чекпоинтов два — по одному у каждой секции (saves.md §2, plan.md)"
-	).is_equal(2)
+		"чекпоинтов три — по одному у каждой секции (bank_hall, operations_hall, bank_exit)"
+	).is_equal(3)
 	var finale_sections: Array[String] = []
 	for section: Node in sections:
 		var own: Array[Node] = []
@@ -82,22 +109,79 @@ func test_sections_have_one_checkpoint_and_hall_has_obstacles() -> void:
 		"is_finale только у чекпоинта последней секции bank_exit (game-flow.md §3)"
 	).is_equal([FINAL_SECTION_ID])
 
-	var hall := _section_with_id(sections, FIRST_SECTION_ID)
-	assert_object(hall).override_failure_message(
+	var bank_hall := _section_with_id(sections, FIRST_SECTION_ID)
+	assert_object(bank_hall).override_failure_message(
 		"в уровне есть секция bank_hall"
 	).is_not_null()
-	if hall == null:
+	var operations_hall := _section_with_id(sections, MIDDLE_SECTION_ID)
+	assert_object(operations_hall).override_failure_message(
+		"в уровне есть секция operations_hall (plan.md, «Уровень»)"
+	).is_not_null()
+	if bank_hall == null or operations_hall == null:
 		return
-	assert_int(_group_under(hall, "obstacles").size()).override_failure_message(
-		"в bank_hall минимум четыре препятствия (plan.md, «Препятствия»)"
-	).is_greater_equal(4)
-	assert_int(_group_under(hall, "path_movers").size()).override_failure_message(
-		"в bank_hall хотя бы один подвижный объект — MovingLaser (plan.md, «Препятствия»)"
-	).is_greater_equal(1)
+	_assert_section_obstacles(bank_hall, FIRST_SECTION_ID, 4, 1)
+	_assert_section_obstacles(operations_hall, MIDDLE_SECTION_ID, 10, 1)
 
 
-## Точки появления (группа spawn_points и SpawnHost/SpawnClient чекпоинтов) и алмаз дальше
-## beam_thickness / 2 + 1 м от каждого луча (К2; как К13 в test_test_level.gd).
+## Проём холл → операционный зал открыт: в стене z = 15…15,5 нет преграды ни по центру
+## 3,8-метрового проёма, ни у его краёв (x = 0 и ±1,2) — двери на улицу переехали в конец
+## зала (К2; plan.md, «Габариты и расстановка»).
+func test_passage_between_hall_and_operations_hall_is_open() -> void:
+	var level := _open_level()
+	if level == null:
+		return
+	# Дождаться, пока физика зарегистрирует коллизии только что добавленной сцены.
+	await TestWorld.physics_frames(self, 2)
+	var space := level.get_world_3d().direct_space_state
+	var problems: Array[String] = []
+	for x: float in OPENING_XS:
+		var hit := _cast_ray(
+			space,
+			Vector3(x, OPENING_HEIGHT, OPENING_FROM_Z),
+			Vector3(x, OPENING_HEIGHT, OPENING_TO_Z)
+		)
+		if hit.is_empty():
+			continue
+		var point: Vector3 = hit["position"]
+		problems.append("x = %.1f: %s в z = %.2f" % [x, _hit_owner_name(hit), point.z])
+	assert_bool(problems.is_empty()).override_failure_message(
+		"проём между холлом и операционным залом должен быть открыт, стены поперёк нет: %s (К2)"
+		% "; ".join(problems)
+	).is_true()
+
+
+## Свободный коридор операционного зала: мебель в сечениях стоять может, но в каждом
+## сечении обязана остаться непрерывная свободная полоса не меньше 2,5 м. В сечении z
+## лучи идут по сетке x с шагом 0,1 м на высоте 0,5 м полосой ±1,2 м вдоль z; свободен
+## луч, который не попал в статичную геометрию (слой world). Отдельно важны сечения
+## z = 23,0 (перед решёткой) и z = 37,0 (перед дверями) — они в списке и проверяются теми
+## же правилами (К3; plan.md, «Габариты и расстановка»).
+func test_operations_hall_has_free_corridor() -> void:
+	var level := _open_level()
+	if level == null:
+		return
+	# Дождаться, пока физика зарегистрирует коллизии только что добавленной сцены.
+	await TestWorld.physics_frames(self, 2)
+	var space := level.get_world_3d().direct_space_state
+	for z: float in CORRIDOR_SECTIONS:
+		var widest := 0.0
+		var widest_left := ""
+		var widest_right := ""
+		for span: Dictionary in _corridor_spans(space, z):
+			var width := float(span["width"])
+			if width <= widest:
+				continue
+			widest = width
+			widest_left = str(span["left"])
+			widest_right = str(span["right"])
+		assert_float(widest).override_failure_message(
+			"в сечении z = %.1f ширина прохода %.1f м, нужно ≥ %.1f м%s (К3)"
+			% [z, widest, CORRIDOR_MIN_WIDTH, _corridor_edges(widest_left, widest_right)]
+		).is_greater_equal(CORRIDOR_MIN_WIDTH)
+
+
+## Точки появления (группа spawn_points и SpawnHost/SpawnClient всех чекпоинтов) и алмаз
+## дальше beam_thickness / 2 + 1 м от каждого луча (К4; как К13 в test_test_level.gd).
 func test_spawn_points_and_diamond_are_clear_of_beams() -> void:
 	var level := _open_level()
 	if level == null:
@@ -136,13 +220,13 @@ func test_spawn_points_and_diamond_are_clear_of_beams() -> void:
 			var closest := Geometry3D.get_closest_point_to_segment(position, segment[0], segment[1])
 			var distance := closest.distance_to(position)
 			assert_float(distance).override_failure_message(
-				"%s в %.2f м от луча %s, нужно больше %.2f м (К2)"
+				"%s в %.2f м от луча %s, нужно больше %.2f м (К4)"
 				% [str(place["name"]), distance, str(beam.name), clearance]
 			).is_greater(clearance)
 
 
 ## Алмаз стоит на полу с первого кадра: за 2 с физики не смещается больше 0,1 м и не теряет
-## прочность (К3, plan.md «Тесты»).
+## прочность (К3 у F-002, plan.md «Тесты»).
 func test_diamond_rests_on_floor_without_damage() -> void:
 	var level := _open_level()
 	if level == null:
@@ -157,17 +241,17 @@ func test_diamond_rests_on_floor_without_damage() -> void:
 	await TestWorld.physics_frames(self, 120)
 	var moved := diamond.global_position.distance_to(start)
 	assert_float(moved).override_failure_message(
-		"алмаз лежит на ковре, а не висит над полом: сдвиг %.3f м за 2 с (К3)" % moved
+		"алмаз лежит на ковре, а не висит над полом: сдвиг %.3f м за 2 с (К3 F-002)" % moved
 	).is_less(0.1)
 	assert_float(diamond.durability_value).override_failure_message(
-		"за 2 с покоя прочность алмаза не меняется (К3)"
+		"за 2 с покоя прочность алмаза не меняется (К3 F-002)"
 	).is_equal(diamond.max_durability())
 
 
-## Поперечный проход в трёх сечениях зала: от ряда колонн до стены и между рядами нет стены
-## во всю ширину зала. Годится только попадание в колонну (|x| 5,0…6,2 м); попадание в
-## средний коридор (|x| < 5,0) или в боковой проход (|x| > 6,2) — это застрявшая стена или
-## дверь поперёк зала (К4, plan.md «Тесты»).
+## Поперечный проход в трёх сечениях зала банка: от ряда колонн до стены и между рядами нет
+## стены во всю ширину зала. Годится только попадание в колонну (|x| 5,0…6,2 м); попадание
+## в средний коридор (|x| < 5,0) или в боковой проход (|x| > 6,2) — это застрявшая стена или
+## дверь поперёк зала (К4 F-002, plan.md «Тесты»).
 func test_hall_has_free_passage_in_three_cross_sections() -> void:
 	var level := _open_level()
 	if level == null:
@@ -184,15 +268,16 @@ func test_hall_has_free_passage_in_three_cross_sections() -> void:
 					or abs_x > COLUMN_FAR_X + COLUMN_TOLERANCE:
 				problems.append("x = %.2f (%s)" % [point.x, _collider_label(hit)])
 		assert_bool(problems.is_empty()).override_failure_message(
-			"z = %.1f: перекрыт поперечный проход от колонн до стены — %s (К4)"
+			"z = %.1f: перекрыт поперечный проход от колонн до стены — %s (К4 F-002)"
 			% [z, "; ".join(problems)]
 		).is_true()
 
 
-## main.tscn играет первую комнату: Main/Level — LevelRoot с секциями bank_hall → bank_exit.
-## Main в дерево не добавляем: его _ready поднимает сессию, прогресс и сеть (game-flow.md §1),
-## а проверить нужно только сборку уровня (plan.md «Тесты»).
-func test_main_level_is_first_room_with_two_sections() -> void:
+## main.tscn играет первую комнату: Main/Level — LevelRoot с секциями маршрута
+## bank_hall → operations_hall → bank_exit. Main в дерево не добавляем: его _ready
+## поднимает сессию, прогресс и сеть (game-flow.md §1), а проверить нужно только сборку
+## уровня (plan.md «Тесты»).
+func test_main_level_is_first_room_with_three_sections() -> void:
 	var packed := load(MAIN_SCENE_PATH) as PackedScene
 	assert_object(packed).override_failure_message(
 		"нет сцены %s" % MAIN_SCENE_PATH
@@ -228,8 +313,8 @@ func test_main_level_is_first_room_with_two_sections() -> void:
 		if child is SectionRoot:
 			ids.append((child as SectionRoot).section_id)
 	assert_array(ids).override_failure_message(
-		"Main/Level — первая комната: секции bank_hall → bank_exit (plan.md, «Уровень»)"
-	).is_equal([FIRST_SECTION_ID, FINAL_SECTION_ID])
+		"Main/Level — first_room: секции bank_hall → operations_hall → bank_exit (plan.md, «Уровень»)"
+	).is_equal(ROUTE_ORDER)
 
 
 # --- Помощники -------------------------------------------------------------------
@@ -274,6 +359,99 @@ func _section_with_id(sections: Array[Node], section_id: String) -> Node:
 	return null
 
 
+## Препятствия секции: их не меньше minimum, и есть хотя бы movers подвижных объектов
+## (группа path_movers) — иначе зал проходится без вызова (plan.md, «Препятствия»).
+func _assert_section_obstacles(
+	section: Node, section_id: String, minimum: int, movers: int
+) -> void:
+	assert_int(_group_under(section, "obstacles").size()).override_failure_message(
+		"в %s не меньше %d препятствий (plan.md, «Препятствия»)" % [section_id, minimum]
+	).is_greater_equal(minimum)
+	assert_int(_group_under(section, "path_movers").size()).override_failure_message(
+		"в %s не меньше %d подвижного объекта — иначе зал проходится без вызова (plan.md, «Препятствия»)"
+		% [section_id, movers]
+	).is_greater_equal(movers)
+
+
+## Непрерывные свободные отрезки сечения z: по сетке x с шагом CORRIDOR_STEP и лучом полосой
+## ±CORRIDOR_DEPTH вдоль z. Ширина — между крайними свободными точками, то есть нижняя
+## оценка (за крайней точкой до препятствия остаётся ещё до шага сетки). У отрезка — имя
+## узла слева и справа, если он есть: сразу видно, чем проход перекрыт.
+func _corridor_spans(space: PhysicsDirectSpaceState3D, z: float) -> Array[Dictionary]:
+	var spans: Array[Dictionary] = []
+	var steps := int(round((CORRIDOR_TO_X - CORRIDOR_FROM_X) / CORRIDOR_STEP))
+	var run_start := -1
+	var run_left := ""
+	var blocker := ""
+	for index in steps + 1:
+		var x := CORRIDOR_FROM_X + float(index) * CORRIDOR_STEP
+		var hit := _cast_ray(
+			space,
+			Vector3(x, CORRIDOR_HEIGHT, z - CORRIDOR_DEPTH),
+			Vector3(x, CORRIDOR_HEIGHT, z + CORRIDOR_DEPTH)
+		)
+		if hit.is_empty():
+			if run_start < 0:
+				run_start = index
+				run_left = blocker
+			continue
+		blocker = _hit_owner_name(hit)
+		if run_start >= 0:
+			spans.append(_corridor_span(run_start, index - 1, run_left, blocker))
+			run_start = -1
+	if run_start >= 0:
+		spans.append(_corridor_span(run_start, steps, run_left, ""))
+	return spans
+
+
+func _corridor_span(from_index: int, to_index: int, left: String, right: String) -> Dictionary:
+	return {
+		"from": CORRIDOR_FROM_X + float(from_index) * CORRIDOR_STEP,
+		"to": CORRIDOR_FROM_X + float(to_index) * CORRIDOR_STEP,
+		"width": float(to_index - from_index) * CORRIDOR_STEP,
+		"left": left,
+		"right": right,
+	}
+
+
+## Чем перекрыт проход по краям самой широкой полосы — имена узлов, если они есть.
+func _corridor_edges(left: String, right: String) -> String:
+	var sides: Array[String] = []
+	if not left.is_empty():
+		sides.append("слева " + left)
+	if not right.is_empty():
+		sides.append("справа " + right)
+	if sides.is_empty():
+		return ""
+	return " (" + ", ".join(sides) + ")"
+
+
+## Один луч по слою world: тела ловим, Area3D (лазеры, зоны чекпоинтов) — нет, они не
+## геометрия, и их касание судится отдельно (obstacles.md §3).
+func _cast_ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_LAYER)
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	return space.intersect_ray(query)
+
+
+## Что стоит на пути: у CollisionShape3D — владелец формы с путём, чтобы в отчёте было
+## видно, чей это коробок. У стен тело — сам узел (WallWest), у пропсов форма лежит в Body,
+## а читаемое имя даёт родитель (Console0, RackW00).
+func _hit_owner_name(hit: Dictionary) -> String:
+	var collider: Variant = hit.get("collider")
+	if collider is CollisionShape3D:
+		var owner_body: Node = (collider as CollisionShape3D).get_parent()
+		if owner_body != null:
+			var label: Node = owner_body
+			if label.name == &"Body" and label.get_parent() != null:
+				label = label.get_parent()
+			return "%s (%s)" % [str(label.name), str(label.get_path())]
+	if collider is Node:
+		return str((collider as Node).get_path())
+	return "не узел"
+
+
 func _diamond_in(level: Node) -> Diamond:
 	for node: Node in _group_under(level, "diamond"):
 		if node is Diamond:
@@ -281,7 +459,7 @@ func _diamond_in(level: Node) -> Diamond:
 	return null
 
 
-## Места, которые должны быть чисты от лучей: маркеры уровня и точки обоих чекпоинтов.
+## Места, которые должны быть чисты от лучей: маркеры уровня и точки всех чекпоинтов.
 func _spawn_places(level: Node) -> Array[Dictionary]:
 	var places: Array[Dictionary] = []
 	var seen: Array[Node] = []
