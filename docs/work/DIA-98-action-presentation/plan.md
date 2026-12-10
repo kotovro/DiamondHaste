@@ -689,3 +689,33 @@ DIA-42 (поле `sound` в записи добавит она); перевод 
    H2 2026-12-10 подтвердил: `.tres` — единственный источник истины по презентации, поэтому
    удаление `ActionPoseConfig` и перенос чисел — часть утверждённого формата данных; ревью
    проверяет, что числа совпали.
+
+## Реализация шагов 1–4 (уточнено по коду, 2026-12-10)
+
+Сделано в рабочем дереве ветки `feature/DIA-98-action-presentation`: реестр
+(`ActionPresentationConfig`/`Record`/`PoseOffset` + `data/action_presentation_config.tres`),
+`ActionPresentationRules`, `Player.presentation()`/`presentation_changed`/RPC
+`_apply_action_presentation`, `PlayerActions.action_started`, `PlayerAnimator` на реестр;
+`ActionPoseConfig` + `data/action_pose_config.tres` удалены; `Player.aiming` и `_apply_aim`
+удалены, `is_aiming()` производный; `player.tscn` — `presentation_config` у `Animator`.
+
+Где код уточнил план (расхождений в контракте нет, есть детали реализации):
+
+- `kind` — поле записи (`ActionPresentationRecord.Kind`), а не свойство машины: по нему
+  аниматор выставляет режим клипа (`HOLD` — `LOOP_LINEAR`, `ONE_SHOT` — `LOOP_NONE`); журнал
+  T-60 помечен «уточнено по коду»;
+- кроссфейд **клипа** — фиксированный `play(clip, 0.1)`, а `enter_seconds`/`exit_seconds`
+  записи управляют весом слоя (вход/выход позы); конец клипа — `AnimationPlayer.stop()` и
+  возврат локомоушена его фейдом 0,15 с. План не задавал кроссфейд клипа — на контракт это не
+  влияет, но при подборе чисел на H3 помнить: это разные числа;
+- `ActionPresentationConfig.record()` нормализует и id записей, а не только входной id (данные
+  и так канонические, это страховка);
+- `PlayerAnimator.bone_index()` ищет кость из данных лениво и кеширует: поза действия не
+  зависит от списка `CARRY_BONES`;
+- `Player._publish_presentation()` нормализует id до рассылки и не шлёт пакет, если пара не
+  изменилась.
+
+Не сделано и остаётся шагами плана: прогон тестов на зелёный (тесты канала уже в ветке —
+коммит «тесты канала презентации по плану (красные до кода)», код шагов 1–4 в рабочем дереве),
+клип укладки (шаг 5 — записи пока с `clip = ""`, показ позой), `qa-manual.md` (шаг 7), звук
+(DIA-42).

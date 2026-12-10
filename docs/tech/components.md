@@ -45,7 +45,7 @@
 | Статус переноса (событийный снимок) | владелец — `PlayerCarry` (`Node`); подписчики — `Hud`, звук | `CarryStatus` (снимок) | `CarryConfig` | `test_status_events.gd` | новый, DIA-56 |
 | **Действия персонажа** | `PlayerActions` (`Node`) у `Player` | `ActionState` (машина), `ActionSnapshot` (снимок) | `ActionConfig` (новый) | — (одна реализация); `test_action_state.gd`, `test_player_actions.gd` | новый, DIA-58 |
 | **Прицел броска** | `PlayerAim` (`MeshInstance3D`, узел `Aim`) у `Player` | `AimRules` (направление, предсказание, лента), `ThrowPath` (снимок) | `AimConfig` (новый) | — (одна реализация); `test_aim_rules.gd`, `test_aim_config.gd`, `test_player_aim.gd` | новый, DIA-60 |
-| **Презентация действий** | канал в `Player`; читатели — `PlayerAnimator`, позже `ActionAudio` | `ActionPresentation` (снимок), `ActionPresentationRules` | `ActionPresentationConfig` + `ActionPresentationRecord` + `ActionPoseOffset` (новые) | — (данные); `test_action_presentation.gd`, `test_action_presentation_config.gd`, `test_player_action_presentation.gd` | **принято (H2 DIA-98 2026-12-10)**; реализуется |
+| **Презентация действий** | канал в `Player`; читатели — `PlayerAnimator`, позже `ActionAudio` | `ActionPresentation` (снимок), `ActionPresentationRules` | `ActionPresentationConfig` + `ActionPresentationRecord` + `ActionPoseOffset` (новые) | — (данные); `test_action_presentation.gd`, `test_action_presentation_config.gd`, `test_player_action_presentation.gd` | **есть (DIA-98, H2 2026-12-10)** |
 
 ## 3. Прочность — `DurabilityComponent` (T-32, decision-03 B, 04 A)
 
@@ -285,15 +285,15 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
 `request_put_down`, поэтому новых RPC нет (`docs/work/DIA-58-player-actions/plan.md`).
 Числа — `ActionConfig` (`data/action_config.tres`): сейчас «взять» 0 с, «положить» 0,45 с,
 отмена движением, прыжком, тревогой и потерей алмаза; числа позы-заглушки действий и прицела —
-`ActionPoseConfig` (`data/action_pose_config.tres`). Слой позы пишет только свои оси `Body/Pose`
-(поворот по X и позицию по Y): наклон поимки в `.z` держит `CaughtFeedback`, и аниматор его
-не затирает (DIA-80).
+записи реестра `ActionPresentationConfig` (`data/action_presentation_config.tres`, DIA-98).
+Слой позы пишет только свои оси `Body/Pose` (поворот по X и позицию по Y): наклон поимки в `.z`
+держит `CaughtFeedback`, и аниматор его не затирает (DIA-80).
 
-Презентация действием не управляет: `PlayerAnimator` (поза-заглушка на `Body/Pose`) и
-`Hud` (подсказка «кладёшь…») читают один снимок `ActionSnapshot` по контракту T-31
-(сигнал `action_changed(snapshot)` и метод `snapshot()`), как `CarryStatus` в DIA-56
-(DIA-98: аниматор читает общий канал `presentation()`, HUD остаётся на снимке машины —
-подраздел ниже).
+Презентация действием не управляет: `PlayerAnimator` (поза на `Body/Pose`, клип через
+`AnimationPlayer`) читает общий канал `Player.presentation()` (DIA-98, подраздел ниже), `Hud`
+(подсказка «кладёшь…») — локальный снимок машины `ActionSnapshot` по контракту T-31
+(сигнал `action_changed(snapshot)` и метод `snapshot()`), как `CarryStatus` в DIA-56; сети это
+не касается.
 Настоящая анимация и звук добавляются подписчиками, без правок машины. Машина не знает про
 алмаз: идентификаторы действий и правила приходят из конфига, а «что значит действие» —
 в `PlayerCarry`; перевод всех действий на машину — DIA-59; прицел броска — DIA-60, он уже в этой
@@ -317,9 +317,11 @@ now_usec: int)`; `elapsed_now()` — обёртка с `Time.get_ticks_usec()`. 
   записи `action_id → clip` (клип библиотеки `AnimationPlayer`) либо `pose` (`ActionPoseOffset`:
   кость, ось, градусы) плюс `kind` (`ONE_SHOT`/`HOLD`), тайминги входа/выхода, присед и наклон
   `Body/Pose`. Новая анимация существующего действия — запись и клип, правок кода ноль; нет
-  записи (неизвестный `action_id`, сборка другой версии) — молча ничего. Числа поз-заглушек
-  DIA-83 переезжают в записи без изменения значений, `ActionPoseConfig` и
-  `data/action_pose_config.tres` заменяются.
+  записи (неизвестный `action_id`, сборка другой версии) — молча ничего. `kind` — поле записи
+  (`ActionPresentationRecord.Kind`): по нему аниматор выставляет режим клипа (`HOLD` —
+  `LOOP_LINEAR`, `ONE_SHOT` — `LOOP_NONE`, один раз и последний кадр; уточнено по коду).
+  Числа поз-заглушек DIA-83 переехали в записи без изменения значений, `ActionPoseConfig` и
+  `data/action_pose_config.tres` удалены.
 - **Наблюдатели.** `PlayerAnimator` играет клип или накладывает позу по записи — на всех
   машинах одинаково, ветки «владелец/напарник» нет; `ActionAudio` (DIA-42) подпишется на тот же
   снимок, поле `sound` появится в записи. `Hud` остаётся на `ActionSnapshot`: подсказка нужна
@@ -436,8 +438,9 @@ H2 не требовался.
 как и линия: у напарника его нет, по сети оно не идёт. Полоса по полу как индикатор дальности
 отклонена владельцем: на перебросах через препятствия она врёт.
 
-**Событие прицела для напарника** (T-56, decision-03 = B). Поза и разворот корпуса читаются
-напарником, но `ActionSnapshot` локальный, поэтому признак прицела реплицируется отдельно:
+**Событие прицела для напарника** (T-56, decision-03 = B; **канал заменён T-61, DIA-98** — см.
+следующий абзац, код уже на общем канале). Поза и разворот корпуса читаются
+напарником, но `ActionSnapshot` локальный, поэтому признак прицела реплицировался отдельно:
 `Player.aiming` и RPC `@rpc("authority", "call_local", "reliable") _apply_aim(aiming_now: bool)`.
 Шлёт только владелец персонажа — Godot сам проверяет это режимом `authority` (авторитет узла
 `Player` — его владелец, T-04), у себя событие выходит сразу (`call_local`) и ничего не
@@ -450,11 +453,12 @@ H2 не требовался.
 широковещание клиента рассчитано на двух игроков (`Network.MAX_PLAYERS = 2`).
 
 **Прицел вливается в общий канал презентации действий (DIA-98, T-61; принято H2 2026-12-10,
-`decision-01` = A).** `_apply_aim` и поле `Player.aiming` уходят; прицел ездит тем же событием
-`_apply_action_presentation(&"throw", active)` (T-59), потому что это то же удерживаемое действие
-той же машины, а отдельный канал заставлял бы заводить новый RPC на каждое будущее удерживаемое
-действие и оставлял в аниматоре ветку «владелец/напарник». `Player.is_aiming()` остаётся
-публичным запросом и считается из `presentation()`; `PlayerMovement` и `PlayerAim` не меняются.
+`decision-01` = A).** `_apply_aim` и поле `Player.aiming` ушли из кода; прицел ездит тем же
+событием `_apply_action_presentation(&"throw", active)` (T-59), потому что это то же
+удерживаемое действие той же машины, а отдельный канал заставлял бы заводить новый RPC на
+каждое будущее удерживаемое действие и оставлял в аниматоре ветку «владелец/напарник».
+`Player.is_aiming()` остаётся публичным запросом и считается из `presentation()`;
+`PlayerMovement` и `PlayerAim` не меняются.
 Ограничение позднего подключения сохраняется и записывается явно. Подробности —
 `docs/work/DIA-98-action-presentation/plan.md`, «Прицел: вливается в канал».
 
@@ -475,13 +479,15 @@ T-57), и хост проверяет правдоподобие
 `test_aim_config.gd`. Полёт хост не пересчитывает — скорость и подъём прежние
 (`throw_speed`, `throw_lift`).
 
-**Наблюдатели.** `HudFormatter` отдаёт подсказку `hud.action.aiming` по тому же снимку
+**Наблюдатели.** `HudFormatter` отдаёт подсказку `hud.action.aiming` по локальному снимку
 `ActionSnapshot` (T-48, §10), `PlayerAnimator` держит позу прицела из одного снимка канала:
 `presentation()` — на всех машинах (DIA-98), `is_aiming()` остаётся запросом для `PlayerMovement`
 и `PlayerAim`; `PlayerMovement` единственный пишет `Body.rotation.y` и в прицеле поворачивает
 корпус к горизонтали вида. Числа позы — записи реестра
-(`data/action_presentation_config.tres`; переносятся из `ActionPoseConfig` без изменения чисел,
+(`data/action_presentation_config.tres`; перенесены из `ActionPoseConfig` без изменения чисел,
 DIA-98).
 Тесты: `test_aim_rules.gd`, `test_aim_config.gd`, `test_player_aim.gd`,
-`test_player_animator_pose.gd`, `test_hud_action_hint.gd`, `test_net_replication_config.gd`;
-план и решения — `docs/work/DIA-60-aim-throw/`.
+`test_player_animator_pose.gd`, `test_hud_action_hint.gd`, `test_net_replication_config.gd`,
+`test_action_presentation.gd`, `test_action_presentation_config.gd`,
+`test_player_action_presentation.gd`; план и решения — `docs/work/DIA-60-aim-throw/`,
+`docs/work/DIA-98-action-presentation/`.

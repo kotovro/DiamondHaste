@@ -355,7 +355,10 @@ func test_action_started_emitted_before_action_changed() -> void:
 	var partner_actions := partner.get_node_or_null("Actions")
 	var partner_signals: SignalLog = SignalLog.watch(partner_actions) if partner_actions != null else null
 	await _pick_up()
+	# «Взять» с DIA-82 идёт через машину и законно испускает action_started(&"pick_up"):
+	# база счётчика снимается после него, иначе «ровно один старт» ловил бы чужой старт.
 	order.clear()
+	action_signals.clear()
 	_push_action("interact")
 	assert_bool(bool(actions.call(&"is_busy"))) \
 		.override_failure_message("подготовка: второе E с алмазом начало «положить»") \
