@@ -34,20 +34,20 @@ ambient_light_color = Color(0.78, 0.74, 0.68, 1)
 ambient_light_energy = 0.42
 tonemap_mode = 2
 
-[node name="FirstRoom" type="Node3D" unique_id=1260907329]
+[node name="FirstRoom" type="Node3D" unique_id=268125758]
 script = ExtResource("1_1xgn8")
 config = ExtResource("2_ke1a2")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2131450369]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1648385820]
 environment = SubResource("Environment_ss838")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1770445790]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=363416444]
 transform = Transform3D(0.8480481, 0.41758206, -0.32625088, 0, 0.6156615, 0.7880107, 0.52991927, -0.668271, 0.5221106, 0, 0, 0)
 light_color = Color(1, 0.95, 0.86, 1)
 light_energy = 0.22
 
-[node name="Diamond" type="RigidBody3D" parent="." unique_id=1477204172 instance=ExtResource("3_vyhqy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, -8.5)
+[node name="Diamond" type="RigidBody3D" parent="." unique_id=843348965 instance=ExtResource("3_vyhqy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, -10.5)
 collision_layer = 4
 mass = 5.0
 continuous_cd = true
@@ -57,46 +57,46 @@ angular_damp = 3.0
 script = ExtResource("4_uydwj")
 config = ExtResource("5_qp1aa")
 
-[node name="SpawnPoints" type="Node3D" parent="." unique_id=1656027034]
+[node name="SpawnPoints" type="Node3D" parent="." unique_id=194450865]
 
-[node name="SpawnHost" type="Marker3D" parent="SpawnPoints" unique_id=192807750 groups=["spawn_points"]]
+[node name="SpawnHost" type="Marker3D" parent="SpawnPoints" unique_id=953594915 groups=["spawn_points"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -9.5)
 
-[node name="SpawnClient" type="Marker3D" parent="SpawnPoints" unique_id=1067879648 groups=["spawn_points"]]
+[node name="SpawnClient" type="Marker3D" parent="SpawnPoints" unique_id=99697389 groups=["spawn_points"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.1, -9.5)
 
-[node name="Sections" type="Node3D" parent="." unique_id=1746819213]
+[node name="Sections" type="Node3D" parent="." unique_id=1126811921]
 
-[node name="BankHall" type="Node3D" parent="Sections" unique_id=835391049 instance=ExtResource("6_d7lyk")]
+[node name="BankHall" type="Node3D" parent="Sections" unique_id=175425858 instance=ExtResource("6_d7lyk")]
 script = ExtResource("7_qum4w")
 section_id = "bank_hall"
 
-[node name="OperationsHall" type="Node3D" parent="Sections" unique_id=1421571433 instance=ExtResource("8_gc4k2")]
+[node name="OperationsHall" type="Node3D" parent="Sections" unique_id=230699973 instance=ExtResource("8_gc4k2")]
 script = ExtResource("7_qum4w")
 section_id = "operations_hall"
 
-[node name="BankExit" type="Node3D" parent="Sections" unique_id=1814643604]
+[node name="BankExit" type="Node3D" parent="Sections" unique_id=742029524]
 script = ExtResource("7_qum4w")
 section_id = "bank_exit"
 
-[node name="Checkpoint" type="Node3D" parent="Sections/BankExit" unique_id=849107955 instance=ExtResource("9_tj0qs")]
+[node name="Checkpoint" type="Node3D" parent="Sections/BankExit" unique_id=284386074 instance=ExtResource("9_tj0qs")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 39.2)
 script = ExtResource("10_37ht3")
 config = ExtResource("11_5bgls")
 is_finale = true
 
-[node name="LevelAudio" type="Node" parent="." unique_id=1120929791]
+[node name="LevelAudio" type="Node" parent="." unique_id=868492714]
 script = ExtResource("12_4epkr")
 config = ExtResource("13_2wva6")
 
-[node name="Start" type="AudioStreamPlayer" parent="LevelAudio" unique_id=1551454036]
+[node name="Start" type="AudioStreamPlayer" parent="LevelAudio" unique_id=250509304]
 stream = ExtResource("14_17mup")
 bus = &"SFX"
 
-[node name="Checkpoint" type="AudioStreamPlayer" parent="LevelAudio" unique_id=1715815125]
+[node name="Checkpoint" type="AudioStreamPlayer" parent="LevelAudio" unique_id=2080419730]
 stream = ExtResource("15_lvn2i")
 bus = &"SFX"
 
-[node name="Finale" type="AudioStreamPlayer" parent="LevelAudio" unique_id=51164294]
+[node name="Finale" type="AudioStreamPlayer" parent="LevelAudio" unique_id=16819650]
 stream = ExtResource("16_pukep")
 bus = &"SFX"

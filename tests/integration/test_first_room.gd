@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
 ## Уровень после F-004 — три секции по маршруту: парадный холл банка (bank_hall),
 ## операционный зал (operations_hall) и выход (bank_exit). Здесь состав уровня и секций,
-## чекпоинты, проход между холлом и залом, свободный коридор зала, зазор от лучей, покой
-## алмаза и подключение уровня в main.tscn (card.md К1–К4, plan.md «Тесты»).
+## чекпоинты, поворот точек появления, проход между холлом и залом, свободный коридор зала,
+## зазор от лучей, покой алмаза и подключение уровня в main.tscn (card.md К1–К4,
+## plan.md «Тесты»).
 ##
 ## Сцены фичи собираются параллельно с этим тестом, поэтому уровень грузится по пути через
 ## load(), а не preload(): пока файла нет, тест падает с понятным сообщением, а не роняет
@@ -52,6 +53,11 @@ const CORRIDOR_STEP := 0.1
 const CORRIDOR_DEPTH := 1.2
 ## Минимальная ширина прохода, м.
 const CORRIDOR_MIN_WIDTH := 2.5
+
+## Точки появления не поворачивают персонажа: Player.respawn_at ставит корень по
+## Checkpoint.spawn_point() целиком (player.gd), поэтому поворот точки развернул бы камеру
+## игрока после старта и первого сброса. Допуск 0,001 по базису — это ≈ 0,06°.
+const SPAWN_ROTATION_TOLERANCE := 0.001
 
 
 ## Секции в порядке прохождения: bank_hall → operations_hall → bank_exit, ID непусты и
@@ -178,6 +184,31 @@ func test_operations_hall_has_free_corridor() -> void:
 			"в сечении z = %.1f ширина прохода %.1f м, нужно ≥ %.1f м%s (К3)"
 			% [z, widest, CORRIDOR_MIN_WIDTH, _corridor_edges(widest_left, widest_right)]
 		).is_greater_equal(CORRIDOR_MIN_WIDTH)
+
+
+## Точки появления не поворачивают персонажа: Player.respawn_at ставит корень по
+## Checkpoint.spawn_point() целиком (player.gd), поэтому поворот точки развернул бы камеру
+## после старта и первого сброса — владелец видел это как инвертированную анимацию ходьбы
+## (plan.md, «Грабли: поворот точки появления»).
+func test_spawn_points_do_not_rotate_player() -> void:
+	var level := _open_level()
+	if level == null:
+		return
+	var places := _spawn_point_nodes(level)
+	assert_int(places.size()).override_failure_message(
+		"на уровне есть точки появления: spawn_points и SpawnHost/SpawnClient чекпоинтов"
+	).is_greater(0)
+	for place: Dictionary in places:
+		var point: Node3D = place["node"]
+		var basis := point.global_transform.basis
+		var deviation := 0.0
+		for axis: int in range(3):
+			deviation = maxf(deviation, basis[axis].distance_to(Basis.IDENTITY[axis]))
+		var angle := rad_to_deg(basis.get_rotation_quaternion().get_angle())
+		assert_float(deviation).override_failure_message(
+			"%s повёрнут на %.1f°: после сброса камера развернётся — точки появления не поворачиваем (plan.md, «Грабли: поворот точки появления»)"
+			% [str(place["label"]), angle]
+		).is_less_equal(SPAWN_ROTATION_TOLERANCE)
 
 
 ## Точки появления (группа spawn_points и SpawnHost/SpawnClient всех чекпоинтов) и алмаз
@@ -479,6 +510,40 @@ func _add_place(places: Array[Dictionary], seen: Array[Node], node: Node, label:
 		return
 	seen.append(node)
 	places.append({"name": label, "position": (node as Node3D).global_position})
+
+
+## Точки появления с подписями для отчёта: маркеры уровня и SpawnHost/SpawnClient всех
+## чекпоинтов. У маркера чекпоинта в подписи — точка самого чекпоинта, чтобы в отчёте было
+## видно, какой это чекпоинт.
+func _spawn_point_nodes(level: Node) -> Array[Dictionary]:
+	var places: Array[Dictionary] = []
+	var seen: Array[Node] = []
+	for point: Node in _group_under(level, "spawn_points"):
+		if not (point is Node3D):
+			continue
+		var spot: Vector3 = (point as Node3D).global_position
+		_add_spawn_point(places, seen, point,
+			"`%s` уровня (%.1f, %.1f, %.1f)" % [str(point.name), spot.x, spot.y, spot.z])
+	for checkpoint: Node in _group_under(level, "checkpoints"):
+		if not (checkpoint is Node3D):
+			continue
+		var at: Vector3 = (checkpoint as Node3D).global_position
+		for marker_name: String in ["SpawnHost", "SpawnClient"]:
+			var marker := checkpoint.get_node_or_null(marker_name)
+			if marker != null:
+				_add_spawn_point(places, seen, marker,
+					"`%s` у чекпоинта (%.1f, %.1f, %.1f)"
+					% [marker_name, at.x, at.y, at.z])
+	return places
+
+
+func _add_spawn_point(
+	places: Array[Dictionary], seen: Array[Node], node: Node, label: String
+) -> void:
+	if seen.has(node):
+		return
+	seen.append(node)
+	places.append({"node": node, "label": label})
 
 
 ## Один поперечный луч, который после каждого попадания продолжается за препятствие:
