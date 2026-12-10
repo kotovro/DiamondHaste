@@ -396,7 +396,14 @@ func _load_clips(names: Array[String]) -> void:
 	var library := AnimationLibrary.new()
 	var relative := player.get_path_to(_skeleton)
 	for clip_name: String in names:
-		var clip: Animation = source.get_animation(clip_name).duplicate()
+		# Клип из реестра может отсутствовать в ual_standard.glb (опечатка в данных или
+		# новая запись без ассета): без проверки duplicate() у null даёт SCRIPT ERROR посреди
+		# сборки библиотеки, и персонаж остаётся вообще без анимации. Неизвестный клип
+		# пропускаем — он просто не играется, как и обещает README модуля.
+		var animation := source.get_animation(clip_name)
+		if animation == null:
+			continue
+		var clip: Animation = animation.duplicate()
 		var remove: Array[int] = []
 		var animated: Dictionary = {}
 		for i in clip.get_track_count():
