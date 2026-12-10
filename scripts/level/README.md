@@ -55,11 +55,11 @@
 
 **Подключившийся второй игрок.** Его персонаж создаётся уже после рассылки
 `_apply_level_started` (хост спавнит его по `confirm_start`, после старта уровня), поэтому
-рассылка уровня его не двигает. Точку раздаёт сборка: `Main._on_player_ready` →
-`LevelRoot.place_local_player(player)` — на машине владельца персонаж встаёт на точку
-текущего чекпоинта. Без этого он оказывался на запасных `spawn_points` уровня, то есть
-в первой комнате, при любом выбранном старте. Чужого персонажа метод не двигает: у
-остальных позиция приходит синхронизатором.
+рассылка уровня его не двигает. Точку раздаёт сборка (`Main._on_player_ready`): берёт
+`checkpoint_at(current_index())` и вызывает `player.respawn_at(checkpoint.spawn_point(peer))`
+— те же методы, что и в самой рассылке, нового API у уровня нет. Двигается только свой
+персонаж: у остальных позиция приходит синхронизатором. Без этого он оказывался на
+запасных `spawn_points` уровня, то есть в первой комнате, при любом выбранном старте.
 
 **Точки появления не поворачиваем.** `Checkpoint.spawn_point()` отдаёт полный
 `Transform3D`, а `Player.respawn_at` поворачивает весь корень персонажа — вместе с камерой
@@ -79,9 +79,6 @@
   сигналы `alarm_started(cause: int, actor_id: int)`, `reset_scheduled(delay: float)`, `section_reset(section_id: String)`,
   `checkpoint_reached(index: int, checkpoint_id: String)`, `finale_reached()`, `level_started(checkpoint_id: String)`,
   `full_state_applied()`.
-- `place_local_player(player: Node3D) -> bool` — поставить персонажа этой машины на точку
-  текущего чекпоинта; зовёт сборка (`main.gd`), когда персонаж появляется после старта
-  уровня (иначе его ставит запасная группа `spawn_points` — у первого чекпоинта).
 - `bind_diamond(diamond: Diamond)`, `sections() -> Array[SectionRoot]`, `is_alarm() -> bool`, `current_index() -> int`,
   `is_finished() -> bool`, `checkpoints() -> Array[Checkpoint]`, `checkpoint_at(index: int)`, `start_level(index: int) -> bool`,
   `set_local_controls_locked(locked: bool)`, `report_caught(cause, actor_id) -> void` (только хост).

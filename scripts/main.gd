@@ -113,10 +113,13 @@ func _on_player_ready(player: Player) -> void:
 	player.ragdoll.bind_level(level)
 	if player.is_multiplayer_authority():
 		# Второй игрок входит уже после старта уровня: его узел появляется позже
-		# `_apply_level_started`, поэтому точку раздаёт не рассылка уровня, а сборка.
-		# Без этого персонаж вставал на запасные `spawn_points` уровня — у первого
-		# чекпоинта, — и выбранный старт (вторая комната) его не касался.
-		level.place_local_player(player)
+		# `_apply_level_started`, поэтому точку раздаёт не рассылка уровня, а сборка —
+		# теми же методами, которыми пользуется сама рассылка (`checkpoint_at`,
+		# `spawn_point`, `respawn_at`). Иначе его ставит запасная группа `spawn_points`
+		# уровня, то есть первая комната, при любом выбранном старте.
+		var checkpoint := level.checkpoint_at(level.current_index())
+		if checkpoint != null:
+			player.respawn_at(checkpoint.spawn_point(player.get_multiplayer_authority()))
 		player.view.set_active(true)
 		hud.bind_status_source(player.carry)
 		# Подсказка действия — только своему игроку: источник снимка его компонент Actions.

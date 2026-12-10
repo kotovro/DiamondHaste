@@ -227,33 +227,32 @@ func test_spawn_points_do_not_rotate_player() -> void:
 ## текущий чекпоинт, а не запасные `spawn_points` уровня у первого чекпоинта (иначе гость,
 ## выбравший старт во второй комнате, оказывался в холле; main.gd, `_on_player_ready`).
 func test_late_join_lands_on_current_checkpoint() -> void:
-	var packed := load(LEVEL_PATH) as PackedScene
-	assert_object(packed).override_failure_message(
-		"нет сцены уровня %s (plan.md, «Уровень»)" % LEVEL_PATH
+	# Идём тем же путём, что реальная сборка: Main поднимает уровень, хост выбирает старт
+	# со второй комнаты, и только потом появляется персонаж второго игрока.
+	var main_packed := load(MAIN_SCENE_PATH) as PackedScene
+	assert_object(main_packed).override_failure_message(
+		"нет сцены сборки %s" % MAIN_SCENE_PATH
 	).is_not_null()
-	if packed == null:
+	if main_packed == null:
 		return
-	var level := packed.instantiate()
-	assert_object(level).override_failure_message(
-		"%s не инстанцируется" % LEVEL_PATH
-	).is_not_null()
-	if level == null:
-		return
-	auto_free(level)
-	add_child(level)
-	# Дождаться, пока физика и _ready секций зарегистрируют сцену.
+	var main := main_packed.instantiate()
+	auto_free(main)
+	add_child(main)
+	# Дождаться _ready сборки: она подписывается на появление персонажей.
 	await TestWorld.physics_frames(self, 2)
-	assert_bool(level is LevelRoot).override_failure_message(
-		"%s: корень сцены — не LevelRoot (game-flow.md §1)" % LEVEL_PATH
-	).is_true()
-	if not (level is LevelRoot):
+
+	var level := main.get_node_or_null("Level") as LevelRoot
+	var players := main.get_node_or_null("Players") as Node3D
+	assert_object(level).override_failure_message("в main.tscn нет основного уровня").is_not_null()
+	assert_object(players).override_failure_message("в main.tscn нет узла Players").is_not_null()
+	if level == null or players == null:
 		return
-	var root := level as LevelRoot
-	assert_bool(root.start_level(1)).override_failure_message(
+
+	# Хост выбрал старт со второй комнаты — до появления персонажа второго игрока.
+	assert_bool(level.start_level(1)).override_failure_message(
 		"уровень должен принять старт с чекпоинта 1"
 	).is_true()
-	if root.flow.current != 1:
-		return
+	await TestWorld.physics_frames(self, 2)
 
 	var player_packed := load(PLAYER_SCENE_PATH) as PackedScene
 	assert_object(player_packed).override_failure_message(
@@ -261,7 +260,7 @@ func test_late_join_lands_on_current_checkpoint() -> void:
 	).is_not_null()
 	if player_packed == null:
 		return
-	var player := player_packed.instantiate()
+	var player := player_packed.instantiate() as Node3D
 	assert_object(player).override_failure_message(
 		"%s не инстанцируется" % PLAYER_SCENE_PATH
 	).is_not_null()
@@ -270,30 +269,26 @@ func test_late_join_lands_on_current_checkpoint() -> void:
 	# Имя задаёт владельца: Player._enter_tree берёт authority из имени (так же main.gd).
 	player.name = "1"
 	auto_free(player)
-	add_child(player)
-	# Дать пройти _ready персонажа: он ставит себя на запасные spawn_points уровня.
+	players.add_child(player, true)
+	# Персонаж ставит себя в _ready (запасная группа spawn_points), затем сборка — на чекпоинт.
 	await get_tree().process_frame
+	await TestWorld.physics_frames(self, 2)
 
-	var body := player as Node3D
-	assert_bool(root.place_local_player(body)).override_failure_message(
-		"place_local_player должен поставить своего персонажа на текущий чекпоинт"
-	).is_true()
-
-	var checkpoint := root.checkpoint_at(1)
+	var checkpoint := level.checkpoint_at(level.current_index())
 	assert_object(checkpoint).override_failure_message(
-		"уровень должен знать чекпоинт 1 — зал (plan.md, «Уровень»)"
+		"уровень должен знать текущий чекпоинт — зал (plan.md, «Уровень»)"
 	).is_not_null()
 	if checkpoint == null:
 		return
-	var expected: Vector3 = checkpoint.spawn_point(body.get_multiplayer_authority()).origin
-	var actual := body.global_position
+	var expected: Vector3 = checkpoint.spawn_point(player.get_multiplayer_authority()).origin
+	var actual := player.global_position
 	var offset := actual.distance_to(expected)
 	assert_float(offset).override_failure_message(
 		"подключившийся персонаж должен встать на чекпоинт зала (z ≈ 17,8), а не на запасные spawn_points (z ≈ −9,5): до точки чекпоинта %.2f м"
 		% offset
 	).is_less_equal(CHECKPOINT_SPAWN_TOLERANCE)
 
-	var fallback: Array[Node] = _group_under(level, "spawn_points")
+	var fallback: Array[Node] = _group_under(main, "spawn_points")
 	assert_int(fallback.size()).override_failure_message(
 		"у уровня есть запасные spawn_points (группа spawn_points)"
 	).is_greater(0)

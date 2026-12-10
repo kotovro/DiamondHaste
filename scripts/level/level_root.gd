@@ -418,25 +418,6 @@ func _section_at(index: int) -> SectionRoot:
 	return null
 
 
-## Поставить персонажа этой машины на точку текущего чекпоинта. Вызывает сборка, когда
-## персонаж появляется: второй игрок входит уже после рассылки `_apply_level_started`,
-## и без этого его ставит запасная группа `spawn_points` уровня — у первого чекпоинта
-## (см. «Грабли: поворот точки появления» и план F-004). Чужого персонажа не двигает:
-## точку раздаёт машина владельца, у остальных позиция приходит синхронизатором.
-func place_local_player(player: Node3D) -> bool:
-	if player == null or not is_instance_valid(player):
-		return false
-	if not player.is_multiplayer_authority():
-		return false
-	if not player.has_method(&"respawn_at"):
-		return false
-	var checkpoint := checkpoint_at(flow.current)
-	if checkpoint == null:
-		return false
-	player.call(&"respawn_at", checkpoint.spawn_point(player.get_multiplayer_authority()))
-	return true
-
-
 ## Заблокировать управление персонажами этой машины (итог сессии, DIA-68): мир и камера
 ## остаются живыми, ввод движения и действий не проходит.
 func set_local_controls_locked(locked: bool) -> void:
