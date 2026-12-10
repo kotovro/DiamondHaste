@@ -334,6 +334,55 @@ func test_cancel_on_move_disabled_does_not_cancel() -> void:
 	assert_int(diamond_signals.count("put_down")).is_equal(1)
 
 
+# --- DIA-98, T-59: сигнал action_started для общего канала презентации --------------
+
+
+## Каналу нужен точный старт, которого нет в action_changed (тот несёт снимок «что
+## сейчас»): action_started испускается до action_changed, ровно один раз на старт и
+## только у владельца — машина действий напарника не тикает (plan.md DIA-98, «Сигналы»).
+func test_action_started_emitted_before_action_changed() -> void:
+	var actions := _require_actions()
+	if actions == null:
+		return
+	assert_bool(actions.has_signal(&"action_started")) \
+		.override_failure_message("у PlayerActions нет сигнала action_started(action_id): общий канал презентации не узнает о старте (plan.md DIA-98, «Сигналы», T-59)") \
+		.is_true()
+	if not actions.has_signal(&"action_started"):
+		return
+	var order: Array[String] = []
+	actions.connect(&"action_started", func(_action_id: StringName) -> void: order.append("action_started"))
+	actions.connect(&"action_changed", func(_snapshot: ActionSnapshot) -> void: order.append("action_changed"))
+	var partner_actions := partner.get_node_or_null("Actions")
+	var partner_signals: SignalLog = SignalLog.watch(partner_actions) if partner_actions != null else null
+	await _pick_up()
+	# «Взять» с DIA-82 идёт через машину и законно испускает action_started(&"pick_up"):
+	# база счётчика снимается после него, иначе «ровно один старт» ловил бы чужой старт.
+	order.clear()
+	action_signals.clear()
+	_push_action("interact")
+	assert_bool(bool(actions.call(&"is_busy"))) \
+		.override_failure_message("подготовка: второе E с алмазом начало «положить»") \
+		.is_true()
+	await TestWorld.physics_frames(self, 2)
+	assert_int(order.size()) \
+		.override_failure_message("на старт действия — ровно два сигнала: action_started и action_changed") \
+		.is_equal(2)
+	if order.size() == 2:
+		assert_str(order[0]) \
+			.override_failure_message("порядок фиксирован: action_started до action_changed — иначе переход A→B потерял бы «конец A» (plan.md DIA-98, «Сигналы»)") \
+			.is_equal("action_started")
+		assert_str(order[1]) \
+			.override_failure_message("после старта идёт снимок action_changed (HUD и поза читают его)") \
+			.is_equal("action_changed")
+	assert_int(action_signals.count("action_started")) \
+		.override_failure_message("ровно один action_started на старт действия") \
+		.is_equal(1)
+	if partner_signals != null:
+		assert_int(partner_signals.count("action_started")) \
+			.override_failure_message("у напарника машина действий не тикает — action_started испускается только у владельца") \
+			.is_equal(0)
+
+
 # --- Помощники -----------------------------------------------------------------
 
 

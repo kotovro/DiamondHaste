@@ -9,6 +9,12 @@ extends GdUnitTestSuite
 ## Анимация замораживается (speed_scale = 0), чтобы сравнение поз не ловило движение клипа:
 ## позу тогда пишут только слои PlayerAnimator. Узел Actions и конфиг data/action_config.tres
 ## реализованы (DIA-58): отсутствие любого из них — отдельная понятная ошибка теста.
+##
+## DIA-98 (T-59…T-61): аниматор больше не читает локальный снимок действий и не зовёт
+## is_aiming() — у него один вход, снимок общего канала Player.presentation(). Поэтому поза
+## прицела и поза укладки у напарника проверяются событием канала
+## `_apply_action_presentation(&"id", true/false)`: `_apply_aim` (T-56) заменён общим каналом
+## по решению владельца decision-01 = A. Ожидания прежних кейсов не ослаблены.
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
@@ -205,32 +211,77 @@ func test_aim_pose_returns_on_cancel() -> void:
 		.is_less(POSE_EPSILON)
 
 
-## decision-03 = B: у напарника поза прицела включается событием Player._apply_aim, а не
-## его машиной действий (снимок действий локален). Тест зовёт обработчик напрямую: сеть
-## в сьюте не поднимается, доставку пакета проверить нечем.
+## DIA-98 (T-61): поза прицела у напарника включается событием общего канала презентации,
+## а не его машиной действий (машина тикает только у владельца). Тест зовёт обработчик RPC
+## напрямую: сеть в сьюте не поднимается, доставку пакета проверить нечем (как в
+## test_player_aim).
 func test_partner_aim_pose_comes_from_aim_event() -> void:
 	var partner := _spawn_player(2, Vector3(1.5, 0.0, 0.0))
 	_freeze_animation(partner)
 	await TestWorld.physics_frames(self, 30)
 	var before := _fingerprint_of(partner)
-	var present := partner.has_method(&"_apply_aim")
-	assert_bool(present) \
-		.override_failure_message("у Player нет _apply_aim(aiming): событие прицела не объявлено (decision-03 = B)") \
-		.is_true()
-	if not present:
+	if not _apply_presentation(partner, &"throw", true):
 		return
-	partner.call(&"_apply_aim", true)
 	await TestWorld.physics_frames(self, 40)
 	var during := _fingerprint_of(partner)
 	assert_float(_pose_delta(before, during)) \
-		.override_failure_message("поза прицела у напарника включается признаком из события") \
+		.override_failure_message("поза прицела у напарника включается признаком из события канала (&\"throw\", true)") \
 		.is_greater(POSE_EPSILON)
-	partner.call(&"_apply_aim", false)
+	if not _apply_presentation(partner, &"throw", false):
+		return
 	await TestWorld.physics_frames(self, 40)
 	var after := _fingerprint_of(partner)
 	assert_float(_pose_delta(before, after)) \
-		.override_failure_message("_apply_aim(false) возвращает позу напарника") \
+		.override_failure_message("(&\"throw\", false) возвращает позу напарника") \
 		.is_less(POSE_EPSILON)
+
+
+## Исходный баг DIA-98: поза укладки у напарника приходит тем же событием канала и держится,
+## пока действие активно, а по концу гаснет. Это не ослабление прежних кейсов: они
+## проверяли позу у владельца, здесь — тот же снимок у не-владельца (П1, П6).
+func test_partner_put_down_pose_comes_from_presentation_event() -> void:
+	var partner := _spawn_player(2, Vector3(1.5, 0.0, 0.0))
+	_freeze_animation(partner)
+	await TestWorld.physics_frames(self, 30)
+	var before := _fingerprint_of(partner)
+	var body_rotation := partner.body.rotation
+	if not _apply_presentation(partner, &"put_down", true):
+		return
+	await TestWorld.physics_frames(self, 12)
+	var during := _fingerprint_of(partner)
+	assert_float(_pose_delta(before, during)) \
+		.override_failure_message("П1: поза «кладёт» у напарника включается событием канала") \
+		.is_greater(POSE_EPSILON)
+	await TestWorld.physics_frames(self, 10)
+	var later := _fingerprint_of(partner)
+	assert_float(_pose_delta(before, later)) \
+		.override_failure_message("П1: поза укладки у напарника держится несколько кадров, а не один") \
+		.is_greater(POSE_EPSILON)
+	assert_bool(partner.body.rotation.is_equal_approx(body_rotation)) \
+		.override_failure_message("поза укладки идёт в Body/Pose, а поворот тела (реплицируемый) не трогается") \
+		.is_true()
+	if not _apply_presentation(partner, &"put_down", false):
+		return
+	await TestWorld.physics_frames(self, 40)
+	var after := _fingerprint_of(partner)
+	assert_float(_pose_delta(before, after)) \
+		.override_failure_message("(&\"put_down\", false) возвращает позу напарника") \
+		.is_less(POSE_EPSILON)
+
+
+# --- Помощники -----------------------------------------------------------------
+
+
+## Вызвать обработчик общего канала презентации (то, что выполнит машина, приняв RPC).
+func _apply_presentation(player: Player, action_id: StringName, active: bool) -> bool:
+	var present := player.has_method(&"_apply_action_presentation")
+	assert_bool(present) \
+		.override_failure_message("у Player нет _apply_action_presentation(action_id, active): общий канал презентации действий (DIA-98, plan.md, «RPC»; заменил _apply_aim по T-61)") \
+		.is_true()
+	if not present:
+		return false
+	player.call(&"_apply_action_presentation", action_id, active)
+	return true
 
 
 # --- Помощники -----------------------------------------------------------------

@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Resource" path="res://data/movement_config.tres" id="2_movement"]
@@ -17,6 +17,7 @@
 [ext_resource type="Resource" path="res://data/action_config.tres" id="14_action_config"]
 [ext_resource type="Script" path="res://scripts/player/player_aim.gd" id="15_aim"]
 [ext_resource type="Resource" path="res://data/aim_config.tres" id="16_aim_config"]
+[ext_resource type="Resource" path="res://data/action_presentation_config.tres" id="17_presentation_config"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -96,6 +97,7 @@ config = ExtResource("14_action_config")
 
 [node name="Animator" type="Node" parent="."]
 script = ExtResource("10_animator")
+presentation_config = ExtResource("17_presentation_config")
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 
