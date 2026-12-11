@@ -1,7 +1,7 @@
 # F-002 — Первая комната: парадный холл банка
 
 Ветка: `feature/F-002-first-room` (от `origin/dev`, `9e0fcfe`)
-Сейчас: шаг 5 — ревью пройдено; ждёт H3 владельца (проверка в двух окнах)
+Сейчас: влито в `dev`; ждёт H3 владельца (проверка в двух окнах)
 Обновлено: 2026-12-05
 
 | Шаг | Роль | Артефакт | Состояние |
@@ -14,7 +14,7 @@
 | 3 | test-engineer | `tests/integration/test_first_room.gd`, `qa-manual.md` | ✓ |
 | 4 | ведущий (программист + левел-дизайнер) | `scenes/props/room/`, `scenes/sections/bank_hall.tscn`, `scenes/level/first_room.tscn`, `assets/materials/bank/`, `main.tscn` | ✓ |
 | 5 | reviewer | `review.md` | ✓ (одобрено, 6 неблокирующих замечаний) |
-| PR | ведущий | PR в `dev` | ⏳ |
+| PR | ведущий | влито в `dev` (`5161f8a`) | ✓ |
 | H3 | владелец | `qa-manual.md` | ⏳ |
 
 ## Отступления от регламента
