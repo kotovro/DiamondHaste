@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "bank_wood_dark"
+albedo_color = Color(0.22, 0.13, 0.08, 1)
+roughness = 0.6
+metallic = 0.05

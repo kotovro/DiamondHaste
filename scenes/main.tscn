@@ -1,7 +1,7 @@
 [gd_scene load_steps=9 format=3 uid="uid://d1omk3im5uc37"]
 
 [ext_resource type="Script" uid="uid://buimifpps8la2" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/level/test_level.tscn" id="2_level"]
+[ext_resource type="PackedScene" path="res://scenes/level/first_room.tscn" id="2_level"]
 [ext_resource type="PackedScene" path="res://scenes/ui/main_menu.tscn" id="3_menu"]
 [ext_resource type="Script" uid="uid://crxogwxkkn1al" path="res://scripts/ui/hud.gd" id="4_hud"]
 [ext_resource type="Resource" path="res://data/hud_config.tres" id="5_hud_config"]
