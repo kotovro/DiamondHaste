@@ -43,7 +43,8 @@
 
 Узел-адаптер препятствия: луч — отрезок вдоль локальной X длиной `length` на высоте
 `config.beam_height`; видимый меш и `BoxShape3D` зоны строятся в `_ready` из одних чисел.
-`@export var config: LaserConfig`, `@export var length: float = 2.2`, `var touch: LaserTouch`.
+`@export var config: LaserConfig`, `@export var length: float = 2.2`, `var touch: LaserTouch`;
+`bind_authority(value: Authority)` — роль машины (по умолчанию реальный `Authority.new()`).
 
 - Сигналы: `tripped(target: int, actor_id: int, point: Vector3)` (на каждом пире, от хоста),
   `calmed` (луч снова спокоен после сброса).
@@ -55,7 +56,7 @@
 - `_on_body_entered`: `Player` — только свой (`is_multiplayer_authority()`) и при `touch.counts(PLAYER)`,
   дальше отчёт хосту; `Diamond` — только хост, сразу `_host_trip`. Кто судит — `Obstacle.judges_here`.
 - Вид: `_build()` (`CylinderMesh`, излучатели, `OmniLight3D`, искра, `UNSHADED`), `_show_calm()`, `_show_alarm(point)` — `Tween` с циклами, не `_process`.
-- Зависит от `LaserConfig`, `LaserTouch`, `Obstacle`, `Player`, `Diamond`; используется `SectionRoot` (группа `obstacles`), `LaserAudio`, `PathMover`; тест `tests/integration/test_laser_beam.gd`.
+- Зависит от `LaserConfig`, `LaserTouch`, `Obstacle`, `Authority` (`scripts/net/authority.gd`), `Player`, `Diamond`; используется `SectionRoot` (группа `obstacles`), `LaserAudio`, `PathMover`; тест `tests/integration/test_laser_beam.gd`.
 
 ### `LaserAudio` (`Node3D`, узлы)
 

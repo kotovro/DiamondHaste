@@ -38,13 +38,14 @@
 
 ### `DurabilityComponent` — `durability_component.gd`
 - Роль: узел-адаптер; хранит `Durability`, принимает решения хоста и рассылает их RPC.
-- API: `@export config: DurabilityConfig`, `var rules: Durability`; сигналы `damaged(amount, current,
-  maximum)`, `durability_changed(current, maximum)`, `stage_changed(stage, previous)`, `destroyed`,
-  `restored`, `full_state_applied`; `static of(node)`; чтение `current()`, `maximum()`,
-  `ratio()`, `stage()`, `is_broken()`; хост `apply_impact(speed)`, `destroy()`,
-  `restore()`; догон `apply_full_state(current)`, `set_current_remote(value)`; RPC `_apply_durability()`,
+- API: `@export config: DurabilityConfig`, `var rules: Durability`, `bind_authority(value: Authority)`;
+  сигналы `damaged(amount, current, maximum)`, `durability_changed(current, maximum)`,
+  `stage_changed(stage, previous)`, `destroyed`, `restored`, `full_state_applied`; `static of(node)`;
+  чтение `current()`, `maximum()`, `ratio()`, `stage()`, `is_broken()`; хост `apply_impact(speed)`,
+  `destroy()`, `restore()`; догон `apply_full_state(current)`, `set_current_remote(value)`; RPC `_apply_durability()`,
   `_apply_destroy()`, `_apply_restore()` — `authority`, `call_local`, `reliable`.
-- Зависит от: `Durability`, `DurabilityConfig`, `multiplayer.is_server()`.
+- Зависит от: `Durability`, `DurabilityConfig`, `Authority` (`scripts/net/authority.gd`; по умолчанию
+  реальный `Authority.new()`, подмена — `bind_authority` до `add_child`).
 - Используется: `Diamond` (`$Durability`), `TrainingCrate` (`$Durability`), `DurabilityLook`,
   `DurabilityAudio`, `tests/integration/test_durability_contract.gd`.
 

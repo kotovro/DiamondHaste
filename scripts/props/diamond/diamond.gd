@@ -50,6 +50,8 @@ const DISTANCE_TOLERANCE := 0.5
 
 @export var config: DiamondConfig
 
+var _authority: Authority = Authority.new()
+
 ## Кто несёт алмаз (peer id) или 0. Меняется только событием от хоста.
 var carrier_id := 0:
 	set(value):
@@ -120,6 +122,10 @@ func _ready() -> void:
 	_apply_physics_mode()
 
 
+func bind_authority(value: Authority) -> void:
+	_authority = value
+
+
 func is_carried() -> bool:
 	return carrier_id != 0
 
@@ -134,8 +140,9 @@ func is_coop() -> bool:
 	return carrier_id != 0 and second_carrier_id != 0
 
 
+## Роль этой машины в сети узла алмаза (хост управляет состоянием).
 func is_host() -> bool:
-	return multiplayer.is_server()
+	return _authority.is_host(self)
 
 
 func max_durability() -> float:

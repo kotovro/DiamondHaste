@@ -29,6 +29,11 @@
 
 ### Изменено
 
+- Роль машины «хост/клиент» в игровых узлах вынесена в слой `Authority` (`scripts/net/authority.gd`,
+  `bind_authority(value: Authority)`): `Diamond`, `LaserBeam`, `DurabilityComponent`, `LevelRoot`
+  и `Main` больше не вызывают `multiplayer.is_server()` напрямую, а читают роль через
+  `node.multiplayer`; в тестах подмена — `FakeAuthority`. `Session.is_host()` и маршрутизация
+  RPC не менялись.
 - Направление броска — с вертикалью из вида: наклон камеры меняет дальность и высоту
   полёта, хост проверяет диапазон направления (DIA-60).
 - `DESIGN.md`: визуальный стиль выбран по референс-кадрам владельца — мультяшный 3D, банк

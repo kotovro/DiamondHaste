@@ -79,7 +79,7 @@
   сигналы `alarm_started(cause: int, actor_id: int)`, `reset_scheduled(delay: float)`, `section_reset(section_id: String)`,
   `checkpoint_reached(index: int, checkpoint_id: String)`, `finale_reached()`, `level_started(checkpoint_id: String)`,
   `full_state_applied()`.
-- `bind_diamond(diamond: Diamond)`, `sections() -> Array[SectionRoot]`, `is_alarm() -> bool`, `current_index() -> int`,
+- `bind_authority(value: Authority)`, `bind_diamond(diamond: Diamond)`, `sections() -> Array[SectionRoot]`, `is_alarm() -> bool`, `current_index() -> int`,
   `is_finished() -> bool`, `checkpoints() -> Array[Checkpoint]`, `checkpoint_at(index: int)`, `start_level(index: int) -> bool`,
   `set_local_controls_locked(locked: bool)`, `report_caught(cause, actor_id) -> void` (только хост).
 - RPC: `request_report_checkpoint(index: int)` — `any_peer`, `call_remote`, `reliable`;
@@ -88,7 +88,7 @@
   `_apply_full_state(state: Dictionary)` — `authority`, `call_remote`, `reliable`.
 
 Зависит: `LevelFlow`, `SectionRoot`, `Checkpoint`, `SectionConfig`, `Diamond`, `SectionReset`
-(типы причин), `Player` (`respawn_at`, `respawn`, `set_controls_locked`, `get_multiplayer_authority`),
+(типы причин), `Authority` (`scripts/net/authority.gd`; роль хоста узла, подмена — `bind_authority` до `add_child`), `Player` (`respawn_at`, `respawn`, `set_controls_locked`, `get_multiplayer_authority`),
 `LevelAudio`, группы `players`/`sections`. Используется: `Main`, `Session`, `Hud`, `CaughtFeedback`,
 `PlayerRagdoll`, `SectionAudio`.
 

@@ -19,6 +19,11 @@ signal full_state_applied
 @export var config: DurabilityConfig
 
 var rules: Durability
+var _authority: Authority = Authority.new()
+
+
+func bind_authority(value: Authority) -> void:
+	_authority = value
 
 
 func _ready() -> void:
@@ -62,7 +67,7 @@ func is_broken() -> bool:
 ## Хост: удар со сменой скорости impact_speed. Возвращает фактически нанесённый урон.
 ## Урон считает логика, рассылку делает событие: значение прочности везде одинаково.
 func apply_impact(impact_speed: float) -> float:
-	if not _is_host():
+	if not _authority.is_host(self):
 		return 0.0
 	var damage := minf(rules.damage_for_impact(impact_speed), rules.current)
 	if damage <= 0.0:
@@ -73,14 +78,14 @@ func apply_impact(impact_speed: float) -> float:
 
 ## Хост: мгновенное разрушение (алмаз упал за пределы уровня, ящик разбит).
 func destroy() -> void:
-	if not _is_host():
+	if not _authority.is_host(self):
 		return
 	_apply_destroy.rpc()
 
 
 ## Хост: восстановить прочность до максимума (чекпоинт, T-24).
 func restore() -> void:
-	if not _is_host():
+	if not _authority.is_host(self):
 		return
 	_apply_restore.rpc()
 
@@ -88,10 +93,6 @@ func restore() -> void:
 ## Значение прочности пришло из полного состояния (подключение).
 func apply_full_state(current: float) -> void:
 	set_current_remote(current)
-
-
-func _is_host() -> bool:
-	return multiplayer.is_server()
 
 
 @rpc("authority", "call_local", "reliable")

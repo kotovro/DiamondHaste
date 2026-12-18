@@ -38,12 +38,12 @@ HUD и текстов: он сообщает события, а последст
 - События хоста: `_apply_carry_event(event, new_carrier, actor, other, second)` и `_apply_leveled(peer_id)` —
   `@rpc("authority", "call_local", "reliable")`; `_apply_full_state(new_carrier, current_durability, second = 0, balance = Vector2.ZERO)` —
   `@rpc("authority", "call_remote", "reliable")`, шлётся по `peer_connected`.
-- Публичные методы: `is_carried()`, `is_carried_by(peer_id)`, `is_coop()`, `is_host()`, `max_durability()`,
+- Публичные методы: `bind_authority(value: Authority)`, `is_carried()`, `is_carried_by(peer_id)`, `is_coop()`, `is_host()`, `max_durability()`,
   `host_balance_lost(lean)` (хост), `reset_to_start()`, `restore_full()`, `place_at(point: Transform3D)`.
 - Сигналы: `carrier_changed(carrier_id)`, `picked_up(peer_id)`, `put_down(peer_id)`, `passed(from_id, to_id)`, `thrown(peer_id)`,
   `caught(peer_id, thrower_id)`, `settled`, `damaged(amount, current, maximum)`, `durability_changed(current, maximum)`, `destroyed`, `restored`,
   `coop_joined(peer_id)`, `coop_left(peer_id)`, `balance_changed(lean, ratio, stage)`, `balance_stage_changed(stage, previous)`, `balance_lost(lean)`, `leveled(peer_id)`.
-- Зависит от `DiamondConfig`, `CarryRules`, `DurabilityComponent` (`scripts/components/durability`), `CoopCarry` и API `Player`
+- Зависит от `DiamondConfig`, `CarryRules`, `DurabilityComponent` (`scripts/components/durability`), `Authority` (`scripts/net/authority.gd`; `is_host()` идёт через `_authority.is_host(self)`, подмена — `bind_authority` до `add_child`), `CoopCarry` и API `Player`
   (`get_hold_transform()`, `get_drop_position()`, `facing_yaw()`, `facing_direction()`), группы `players`. Используется `Main`
   (`bind_diamond` в `Hud`, `LevelRoot`, `PlayerCarry`), `LevelRoot` (`place_at`, `is_carried_by`), `Hud`, `LaserBeam` (тело в `Area3D`).
 
