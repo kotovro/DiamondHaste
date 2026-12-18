@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/materials/bank/bank_gold.tres" id="1_7ehie"]
+[ext_resource type="Material" path="res://assets/materials/bank/bank_lamp_glow.tres" id="2_twc2k"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_rbrvp"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 1.4
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_h2enj"]
+top_radius = 0.16
+bottom_radius = 0.09
+height = 0.14
+radial_segments = 24
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_j322g"]
+top_radius = 0.2
+bottom_radius = 0.62
+height = 0.36
+radial_segments = 24
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_q1qj3"]
+height = 0.05
+radial_segments = 24
+rings = 1
+
+[node name="CeilingLamp" type="Node3D" unique_id=940317447]
+
+[node name="Rod" type="MeshInstance3D" parent="." unique_id=2129945633]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.7, 0)
+material_override = ExtResource("1_7ehie")
+mesh = SubResource("CylinderMesh_rbrvp")
+
+[node name="Cap" type="MeshInstance3D" parent="." unique_id=773470229]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.48, 0)
+material_override = ExtResource("1_7ehie")
+mesh = SubResource("CylinderMesh_h2enj")
+
+[node name="Shade" type="MeshInstance3D" parent="." unique_id=2024672317]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.73, 0)
+material_override = ExtResource("1_7ehie")
+mesh = SubResource("CylinderMesh_j322g")
+
+[node name="Glow" type="MeshInstance3D" parent="." unique_id=206980615]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.88, 0)
+material_override = ExtResource("2_twc2k")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_q1qj3")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=1476301568]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.1, 0)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 2.1
+omni_range = 10.5

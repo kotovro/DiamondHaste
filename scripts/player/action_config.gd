@@ -31,5 +31,3 @@ extends Resource
 @export_group("Правила")
 ## Пока действие идёт, другие не стартуют (К2).
 @export var block_other_actions: bool = true
-## Множитель скорости во время действия; 1,0 — движение не замедляем (H2).
-@export var move_speed_multiplier: float = 1.0

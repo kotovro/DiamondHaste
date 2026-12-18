@@ -26,13 +26,16 @@
   `durability_value` и `max_durability()`.
 - `bind_status_source(source: Node) -> void` — утиный контракт T-31: сигнал
   `status_changed(status: CarryStatus)` и метод `status() -> CarryStatus` для первого снимка.
+- `bind_actions(source: Node) -> void` — утиный контракт T-31 для подсказки действия (DIA-58):
+  сигнал `action_changed(snapshot)` и метод `snapshot() -> ActionSnapshot` для первого снимка.
+  Подключён только к своему персонажу (`Main`): подсказка — локальному игроку.
 - `bind_level(source: Node) -> void` — `reset_scheduled(delay)` и `section_reset(section_id)`.
 - `bind_progress(store: Node) -> void` — `checkpoint_recorded(index, checkpoint_id, record_changed)`.
 - `show_event(key: StringName) -> void` — служебное сообщение в ленту (например `ui.save.error`).
 - Своих сигналов нет. Виджеты — по `%`: `DurabilityScale`, `StaminaPanel`, `StaminaBar`,
   `StaminaHint`, `EventLabel`, `ResetFade`, `BalancePanel`, `BalanceBar`.
-- Зависит от `Diamond`, `CarryStatus`, `CoopCarry.Stage`, `HudConfig`, `HudFormatter`,
-  `HudMessage`, `multiplayer` (свой peer id). Использует `Main`.
+- Зависит от `Diamond`, `CarryStatus`, `ActionSnapshot`, `CoopCarry.Stage`, `HudConfig`,
+  `HudFormatter`, `HudMessage`, `multiplayer` (свой peer id). Использует `Main`.
 
 ### `HudConfig` — данные (`Resource`)
 
@@ -66,6 +69,9 @@
   `set_local_id(peer_id: int) -> void`.
 - `who(peer_id: int) -> StringName` — `ui.role.you`, `ui.role.host` (id 1), иначе `ui.role.player_2`.
 - `stamina_hint(carrying, ratio, min_ratio_to_pick_up, coop := false) -> HudMessage`.
+- `action_hint(action_id: StringName, active: bool) -> HudMessage` — подсказка идущего действия
+  (DIA-58), `null` — показывать нечего. Ключи `hud.action.putting_down` (укладка) и
+  `hud.action.aiming` (прицел броска, DIA-60); мгновенное «взять» (0 с) подсказки не получает.
 - `durability(current, maximum) -> HudMessage` — процент через `roundi`.
 - Лента: `picked_up`, `put_down`, `thrown`, `caught`, `destroyed`, `damaged`,
   `checkpoint(number)`, `passed(from_id, to_id)` (три варианта ключа по локальному id).
@@ -94,15 +100,17 @@
 
 `Main._ready()` — точка сборки: `hud.bind_diamond(diamond)`, `hud.bind_level(level)`,
 `hud.bind_progress(progress)`; в `_on_player_ready()` для своего персонажа —
-`hud.bind_status_source(player.carry)`. `Main` же переключает `hud.visible` по состоянию
+`hud.bind_status_source(player.carry)` и `hud.bind_actions(player.actions)` (узел `Actions`
+персонажа, DIA-58). `Main` же переключает `hud.visible` по состоянию
 сессии и сам заполняет `$UI/HUD/Status` (`ui.status`, `ui.role.host`/`ui.role.client`).
 `Session.bind_ui(menu, overlay)` соединяет сигналы меню и оверлея; `Session.notice_requested`
 идёт в `overlay.show_notice`, `partner_changed` — в `overlay.apply_state`;
 `overlay.start_selected`/`start_confirmed` вызывают `session.choose_start()`/`confirm_start()`.
 
 HUD читает только снимки: `CarryStatus` из `status_changed` (никаких чтений полей
-`PlayerCarry`), `ActionSnapshot` HUD пока не использует. Тайминг затемнения приходит
-событием `reset_scheduled(delay)`, а числа (`fade_seconds`) — из `HudConfig`.
+`PlayerCarry`) и `ActionSnapshot` из `action_changed` — по нему `HudFormatter.action_hint()`
+даёт подсказку действия. Тайминг затемнения приходит событием `reset_scheduled(delay)`,
+а числа (`fade_seconds`) — из `HudConfig`.
 
 Текст: в сценах в `text` лежат ключи (`scenes/ui/main_menu.tscn`: `text = "ui.menu.title"`),
 их переводит сам Godot; в коде перевод — только на границе вида: `Hud._text()` делает

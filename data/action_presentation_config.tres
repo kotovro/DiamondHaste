@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="ActionPresentationConfig" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/action_presentation_config.gd" id="1_config"]
+[ext_resource type="Script" path="res://scripts/player/action_presentation_record.gd" id="2_record"]
+[ext_resource type="Script" path="res://scripts/player/action_pose_offset.gd" id="3_offset"]
+
+[sub_resource type="Resource" id="Offset_put_down_spine_002"]
+script = ExtResource("3_offset")
+bone = &"DEF-spine.002"
+axis = Vector3(1, 0, 0)
+degrees = 7.0
+
+[sub_resource type="Resource" id="Offset_put_down_spine_003"]
+script = ExtResource("3_offset")
+bone = &"DEF-spine.003"
+axis = Vector3(1, 0, 0)
+degrees = 7.0
+
+[sub_resource type="Resource" id="Offset_throw_spine_002"]
+script = ExtResource("3_offset")
+bone = &"DEF-spine.002"
+axis = Vector3(1, 0, 0)
+degrees = -5.0
+
+[sub_resource type="Resource" id="Offset_throw_spine_003"]
+script = ExtResource("3_offset")
+bone = &"DEF-spine.003"
+axis = Vector3(1, 0, 0)
+degrees = -5.0
+
+[sub_resource type="Resource" id="Offset_throw_upper_arm_l"]
+script = ExtResource("3_offset")
+bone = &"DEF-upper_arm.L"
+axis = Vector3(-1, 0, 0)
+degrees = 15.0
+
+[sub_resource type="Resource" id="Offset_throw_upper_arm_r"]
+script = ExtResource("3_offset")
+bone = &"DEF-upper_arm.R"
+axis = Vector3(-1, 0, 0)
+degrees = 15.0
+
+[sub_resource type="Resource" id="Record_put_down"]
+script = ExtResource("2_record")
+action_id = &"put_down"
+kind = 0
+enter_seconds = 0.12
+exit_seconds = 0.2
+crouch_depth = 0.14
+lean_degrees = 6.0
+pose = Array[ExtResource("3_offset")]([SubResource("Offset_put_down_spine_002"), SubResource("Offset_put_down_spine_003")])
+
+[sub_resource type="Resource" id="Record_throw"]
+script = ExtResource("2_record")
+action_id = &"throw"
+kind = 1
+enter_seconds = 0.12
+exit_seconds = 0.2
+pose = Array[ExtResource("3_offset")]([SubResource("Offset_throw_spine_002"), SubResource("Offset_throw_spine_003"), SubResource("Offset_throw_upper_arm_l"), SubResource("Offset_throw_upper_arm_r")])
+
+[resource]
+script = ExtResource("1_config")
+default_enter_seconds = 0.12
+default_exit_seconds = 0.2
+records = Array[ExtResource("2_record")]([SubResource("Record_put_down"), SubResource("Record_throw")])

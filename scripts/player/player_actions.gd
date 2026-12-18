@@ -10,6 +10,10 @@ extends Node
 ## Наблюдатели (поза `PlayerAnimator`, подсказка `Hud`) подписываются на снимок
 ## `ActionSnapshot` по контракту T-31: сигнал `action_changed(snapshot)` и метод `snapshot()`.
 
+## Действие стартовало (DIA-98, T-59): точная пара «id + старт» для общего канала
+## презентации. Испускается до `action_changed`: тот несёт снимок «что сейчас», и по нему
+## переход A→B потерял бы «конец A». Единственный подписчик — `Player`.
+signal action_started(action_id: StringName)
 ## Состояние действия изменилось (старт, завершение, отмена).
 signal action_changed(snapshot: ActionSnapshot)
 ## Действие доиграло до конца — точка для эффекта в конце (сейчас мапит `PlayerCarry`).
@@ -126,8 +130,11 @@ func _on_carrying_changed(carrying: bool) -> void:
 	_carrying = carrying
 
 
-func _on_state_started(_action_id: StringName) -> void:
+func _on_state_started(action_id: StringName) -> void:
 	_started_carrying = _carrying
+	# Порядок фиксирован (DIA-98, plan.md, «Сигналы»): канал узнаёт о старте раньше, чем
+	# наблюдатели получат снимок «что сейчас», иначе смена A→B потеряла бы «конец A».
+	action_started.emit(action_id)
 	action_changed.emit(_state.snapshot())
 
 

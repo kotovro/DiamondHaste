@@ -20,10 +20,15 @@ const SKIN_CATALOG_PATH := "res://data/skins/catalog.tres"
 @export var movement: MovementConfig
 @export var skin_catalog: SkinCatalog
 
-## Идёт ли прицел броска у этого персонажа (DIA-60). У владельца признак ставится по снимку
-## своей машины действий; у напарника — событием прицела `_apply_aim` (T-56). Читают
-## PlayerMovement (поворот корпуса), PlayerAim (линия) и PlayerAnimator (поза).
-var aiming := false
+## Снимок канала презентации действий сменился (DIA-98, T-59). Испускается на каждой машине:
+## у владельца — по своей публикации, у остальных — по RPC. Подписан `PlayerAnimator`, позже
+## `ActionAudio` (DIA-42); оба читают один и тот же снимок, веток «владелец/напарник» нет.
+signal presentation_changed(presentation: ActionPresentation)
+
+## Что сейчас показывается у персонажа — снимок общего канала (DIA-98, T-59, контракт T-31).
+## Начальное значение — пустой снимок: канал сообщает только о смене, идущая презентация
+## задним числом не играет (поздний подключившийся её не видит).
+var _presentation: ActionPresentation = ActionPresentation.idle()
 ## Зажат прицел на месте (правая кнопка мыши, решение владельца 2026-12-05): направление броска
 ## и разворот корпуса заморожены, камеру можно свободно вести по коридору и смотреть на дугу.
 var aim_locked := false
@@ -65,11 +70,13 @@ func _ready() -> void:
 	if is_multiplayer_authority():
 		name_label.hide()
 		_move_to_spawn()
-		# Признак прицела у владельца — по снимку своей машины действий (DIA-60), напарнику
-		# он уходит событием прицела (T-56); синхронизатор персонажа не меняется.
+		# Канал презентации (DIA-98, T-59): у владельца снимок ставится локально по сигналам
+		# компонента действий — событием на смене, а не опросом (T-08). Подписка на компонент,
+		# а не на машину: пересборка `ActionState` по сеттеру config канал не рвёт (plan.md, «Риски»).
 		if actions != null:
-			actions.action_changed.connect(_on_action_changed)
-			_on_action_changed(actions.snapshot())
+			actions.action_started.connect(_on_action_started)
+			actions.action_finished.connect(_on_action_finished)
+			actions.action_cancelled.connect(_on_action_cancelled)
 
 	print("[Player] %s готов: владелец=%d, локальный id=%d" % [name, owner_id, multiplayer.get_unique_id()])
 
@@ -140,16 +147,24 @@ func _free_aim_direction() -> Vector3:
 			config.throw_pitch_min_deg, config.throw_pitch_max_deg)
 
 
-## Идёт ли прицел у этого персонажа. У владельца — из своей машины действий (DIA-60);
-## у напарника признак ставит событие прицела `_apply_aim` (T-56).
+## Снимок канала презентации действий (контракт T-31, как `CarryStatus`/`ActionSnapshot`):
+## текущее состояние и начальное состояние подписчика.
+func presentation() -> ActionPresentation:
+	return _presentation
+
+
+## Идёт ли прицел у этого персонажа — производный запрос от снимка канала (DIA-98, T-61),
+## а не отдельное поле: прицел — то же удерживаемое действие `&"throw"`, и его пара
+## `(id, active)` едет общим каналом. Читают `PlayerMovement` (поворот корпуса), `PlayerAim`
+## (линия) и `PlayerAnimator` (поза) — их контракт не меняется.
 func is_aiming() -> bool:
-	return aiming
+	return _presentation.active and _presentation.action_id == ActionState.DURATIONS_KEY_THROW
 
 
 ## Заморозить прицел на месте (зажата правая кнопка мыши) или отпустить: направление броска
 ## и разворот корпуса замирают, камера свободна — так дугу и точку падения видно со стороны.
 func set_aim_lock(engaged: bool) -> void:
-	if engaged and not aiming:
+	if engaged and not is_aiming():
 		return
 	if engaged:
 		_locked_aim = _free_aim_direction()
@@ -164,16 +179,61 @@ func is_aim_locked() -> bool:
 	return aim_locked
 
 
-## Начал/кончил целиться (DIA-60, T-56): событие, а не синхронизатор (T-07), — признак
-## дискретный и меняется два раза на бросок. Шлёт только владелец персонажа, Godot проверяет
-## это режимом "authority" (авторитет узла `Player` — владелец, T-04). У владельца
-## `call_local` даёт ранний выход: там состояние идёт из своей машины действий и событие его
-## не перебивает. Синхронизатор персонажа не меняется.
+## Показ действия на остальных пирах (DIA-98, T-59): один метод на все действия и на прицел
+## (T-61 заменяет канал T-56), событие на смене, а не синхронизатор (T-07) — признак
+## дискретный и меняется два раза на действие. Шлёт только владелец персонажа, Godot
+## проверяет это режимом "authority" (авторитет узла `Player` — владелец, T-04). У владельца
+## `call_local` даёт ранний выход: там снимок уже поставлен локальной публикацией, и своё же
+## событие не должно его перебивать. Синхронизатор персонажа не меняется.
 @rpc("authority", "call_local", "reliable")
-func _apply_aim(aiming_now: bool) -> void:
+func _apply_action_presentation(action_id: StringName, active: bool) -> void:
 	if is_multiplayer_authority():
 		return
-	aiming = aiming_now
+	_set_presentation(action_id, active)
+
+
+## Владелец начал действие (сигнал компонента `PlayerActions`, испускается до `action_changed`).
+func _on_action_started(action_id: StringName) -> void:
+	_publish_presentation(action_id, true)
+
+
+## Владелец доиграл действие: показ гаснет, эффект приходит обычным путём.
+func _on_action_finished(action_id: StringName) -> void:
+	_publish_presentation(action_id, false)
+
+
+## Владелец сорвал действие (движение, тревога, потеря алмаза): то же событие `active = false`,
+## отдельного «сброса канала» не пишется — канал сообщает только о смене.
+func _on_action_cancelled(action_id: StringName, _reason: int) -> void:
+	_publish_presentation(action_id, false)
+
+
+## Поставить снимок локально и, если мы владелец, разослать пару остальным. У себя состояние
+## появляется в том же кадре (задержки нет), у напарника — на одностороннюю задержку позже.
+func _publish_presentation(action_id: StringName, active: bool) -> void:
+	var normalized := ActionPresentationRules.normalize_id(action_id)
+	if not _set_presentation(normalized, active):
+		return
+	if is_multiplayer_authority():
+		_apply_action_presentation.rpc(normalized, active)
+
+
+## Применить пару к снимку. false — менять нечего (повтор пары или пустой id): повтор не
+## перезапускает клип и не дёргает позу (plan.md, «Требования к реестру»).
+func _set_presentation(action_id: StringName, active: bool) -> bool:
+	var next_state := ActionPresentationRules.next(_presentation, action_id, active)
+	if next_state == null:
+		return false
+	var was_aiming := is_aiming()
+	_presentation = next_state
+	# T-58: прицел кончился — заморозка снимается сама, иначе следующее нажатие F начало бы
+	# прицел со старым направлением (решение владельца 2026-12-05). Срабатывает на любом
+	# переходе `throw` в неактивное, а не только на завершении: отмена гасит так же.
+	if was_aiming and not is_aiming():
+		aim_locked = false
+		_locked_aim = Vector3.ZERO
+	presentation_changed.emit(_presentation)
+	return true
 
 
 ## Видимость модели: узел Body/Pose, а не Body — в Body лежит HoldPoint, и алмаз в руках
@@ -235,24 +295,6 @@ func respawn_at(point: Transform3D) -> void:
 		return
 	velocity = Vector3.ZERO
 	global_transform = point
-
-
-## Снимок действий владельца изменился: единственный источник признака прицела (T-48).
-## Смена признака уходит напарнику событием `_apply_aim` — на смене, а не опросом (T-08).
-func _on_action_changed(snapshot: ActionSnapshot) -> void:
-	if snapshot == null:
-		return
-	var now := snapshot.active and snapshot.action_id == ActionState.DURATIONS_KEY_THROW
-	if now == aiming:
-		return
-	aiming = now
-	# Прицел кончился — заморозка снимается сама: иначе следующее нажатие F начало бы
-	# прицел со старым направлением (решение владельца 2026-12-05).
-	if not aiming:
-		aim_locked = false
-		_locked_aim = Vector3.ZERO
-	if is_multiplayer_authority():
-		_apply_aim.rpc(now)
 
 
 func _move_to_spawn() -> void:

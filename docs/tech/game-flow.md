@@ -208,6 +208,11 @@ MAIN_MENU ◄─ back ────┤                      │ back             
 | `LevelRoot._apply_level_started(index: int)` | хост | все | `authority`, `call_local`, `reliable` | — |
 | `LevelRoot._apply_full_state(state: Dictionary)` | хост при `peer_connected` | новый пир | `authority`, `call_remote`, `reliable` | — (`index`, `alarm`, `cause`, `actor_id`, `alarm_remaining`, `clocks`) |
 | `Network._apply_host_ended()` | хост перед закрытием | клиент | `authority`, `call_remote`, `reliable` | — |
+| `Player._apply_action_presentation(action_id: StringName, active: bool)` | владелец персонажа на смене действия (начало, конец, отмена) | остальные пиры (у владельца `call_local` — ранний выход, состояние ставится локально) | `authority`, `call_local`, `reliable` | — (Godot режимом `authority`: отправитель обязан быть владельцем узла `Player`, T-04) |
+
+Строка `Player._apply_action_presentation` — канал презентации действий персонажа (DIA-98, T-59;
+принято H2 2026-12-10). Сессию и уровень он не задевает: владелец персонажа — сам пир, полное
+состояние сессии/уровня не расширяется, синхронизатор персонажа не меняется (T-07).
 
 После `_apply_session_started` хост спавнит персонажа второго игрока (сейчас — сразу по
 `peer_joined`; T-27 переносит спавн на выбор). Если выбран текущий чекпоинт — уровень не
@@ -273,6 +278,12 @@ MAIN_MENU ◄─ back ────┤                      │ back             
 Полное состояние препятствия — его собственный RPC `LaserBeam._apply_full_state(tripped:
 bool, point: Vector3)` (`obstacles.md`, раздел 6). Тест: подключение во время паузы →
 у нового пира `is_tripped()`, `CaughtFeedback.is_showing()`, затемнение видимо.
+
+**Презентация действий персонажа — тоже разовая** (DIA-98, T-59; принято H2 2026-12-10). Канал
+`Player._apply_action_presentation` в полное состояние не входит: пир, подключившийся во время
+чужой укладки или прицела, позу не увидит, пока действие не начнётся снова. Это осознанное
+следствие правила «при догоне разовое не играет», а не забывчивость (ограничение T-56
+сохраняется и после перехода прицела в общий канал, T-61).
 
 ## 7. Звук
 

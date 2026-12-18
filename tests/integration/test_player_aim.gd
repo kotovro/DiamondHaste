@@ -8,9 +8,14 @@ extends GdUnitTestSuite
 ## существующий Diamond.request_throw. Азимут броска — от корпуса (`facing_direction()`),
 ## высота — наклон вида плюс поправка AimConfig, поэтому наклон меняет высоту и дальность, а
 ## не сторону. Стена слоя world обрывает линию, потеря алмаза и блок управления снимают
-## прицел без броска, а признак прицела у напарника идёт событием Player._apply_aim
-## (decision-03 = B). Кольцо-маркер показывает точку падения, если полное предсказание до неё
-## дотягивается, даже когда нарисованная линия оборвалась раньше (решение владельца).
+## прицел без броска, а признак прицела у напарника идёт событием канала
+## Player._apply_action_presentation(&"throw", true/false) (DIA-98, T-61). Раньше это был
+## отдельный RPC `_apply_aim` (T-56, decision-03 = B); decision-01 = A владельца от
+## 2026-12-10 заменил его общим каналом презентации действий: ожидания этих кейсов те же,
+## поэтому это замена контракта, а не ослабление. Режим RPC сторожит
+## test_net_replication_config. Кольцо-маркер показывает точку падения, если полное
+## предсказание до неё дотягивается, даже когда нарисованная линия оборвалась раньше
+## (решение владельца).
 ##
 ## Локальный пир (id 1) — хост; персонаж «2» стоит рядом как напарник. Сеть не поднимается:
 ## доставку пакета проверить нечем, поэтому обработчик события зовётся напрямую, а
@@ -1381,7 +1386,12 @@ func test_lost_hold_cancels_aim_without_throw() -> void:
 	assert_int(diamond_signals.count("thrown")).is_equal(0)
 
 
-# --- decision-03 = B: событие прицела и поза напарника --------------------------
+# --- T-61: прицел идёт общим каналом презентации; поза у напарника ----------------
+#
+# DIA-98, decision-01 = A: отдельного события T-56 (`_apply_aim`) больше нет. Прицел — то же
+# удерживаемое действие &"throw", и его пара (id, active) едет тем же RPC, что и любое
+# действие. Ожидания кейсов прежние; проверка режима RPC переехала в
+# test_net_replication_config (plan.md, «Какие тесты меняются»).
 
 
 func test_aim_event_sets_partner_state_and_pose() -> void:
@@ -1400,29 +1410,29 @@ func test_aim_event_sets_partner_state_and_pose() -> void:
 	assert_bool(_is_aiming(partner)) \
 		.override_failure_message("до события напарник не целится") \
 		.is_false()
-	# Ровно то, что выполнит машина напарника, приняв событие прицела.
-	if not _apply_aim(partner, true):
+	# Ровно то, что выполнит машина напарника, приняв событие канала: (&"throw", true).
+	if not _apply_presentation(partner, &"throw", true):
 		return
 	await TestWorld.physics_frames(self, 40)
 	assert_bool(_is_aiming(partner)) \
-		.override_failure_message("decision-03 = B: Player._apply_aim(true) ставит признак прицела напарнику") \
+		.override_failure_message("T-61: _apply_action_presentation(&\"throw\", true) ставит признак прицела напарнику — is_aiming() производный от снимка канала") \
 		.is_true()
 	var during := _pose_fingerprint(partner)
 	assert_float(_pose_delta(before, during)) \
-		.override_failure_message("признак прицела поднимает позу напарника (PlayerAnimator читает player.is_aiming())") \
+		.override_failure_message("признак прицела поднимает позу напарника (PlayerAnimator читает снимок presentation())") \
 		.is_greater(POSE_EPSILON)
 	assert_bool(partner_aim.visible) \
 		.override_failure_message("напарнику приходит поза, а не линия: узел Aim остаётся скрыт") \
 		.is_false()
-	if not _apply_aim(partner, false):
+	if not _apply_presentation(partner, &"throw", false):
 		return
 	await TestWorld.physics_frames(self, 40)
 	assert_bool(_is_aiming(partner)) \
-		.override_failure_message("Player._apply_aim(false) снимает признак прицела") \
+		.override_failure_message("_apply_action_presentation(&\"throw\", false) снимает признак прицела") \
 		.is_false()
 	var after := _pose_fingerprint(partner)
 	assert_float(_pose_delta(before, after)) \
-		.override_failure_message("после _apply_aim(false) поза напарника возвращается") \
+		.override_failure_message("после (&\"throw\", false) поза напарника возвращается") \
 		.is_less(POSE_EPSILON)
 
 
@@ -1432,7 +1442,7 @@ func test_owner_ignores_own_aim_event_and_flag_is_steady() -> void:
 		return
 	await _pick_up()
 	# Прямой вызов события на машине владельца ничего не меняет: состояние — из своей машины.
-	if not _apply_aim(host_player, true):
+	if not _apply_presentation(host_player, &"throw", true):
 		return
 	await TestWorld.physics_frames(self, 3)
 	assert_bool(_is_aiming(host_player)) \
@@ -1450,7 +1460,7 @@ func test_owner_ignores_own_aim_event_and_flag_is_steady() -> void:
 			.override_failure_message("признак прицела держится всё удержание и не мигает (кадр %d)" % index) \
 			.is_true()
 	# Чужое (своё) событие не снимает прицел, пока удержание идёт.
-	if not _apply_aim(host_player, false):
+	if not _apply_presentation(host_player, &"throw", false):
 		return
 	await TestWorld.physics_frames(self, 2)
 	assert_bool(_is_aiming(host_player)) \
@@ -1462,45 +1472,6 @@ func test_owner_ignores_own_aim_event_and_flag_is_steady() -> void:
 		.override_failure_message("признак снимается один раз по отпусканию") \
 		.is_false()
 	assert_int(diamond_signals.count("thrown")).is_equal(1)
-
-
-func test_aim_event_rpc_is_authority_reliable() -> void:
-	var script := host_player.get_script() as Script
-	assert_object(script) \
-		.override_failure_message("у персонажа нет скрипта Player") \
-		.is_not_null()
-	if script == null:
-		return
-	assert_bool(script.has_method(&"get_rpc_config")) \
-		.override_failure_message("у Script нет get_rpc_config(): сверься со справочником классов Godot 4.7") \
-		.is_true()
-	if not script.has_method(&"get_rpc_config"):
-		return
-	assert_bool(host_player.has_method(&"_apply_aim")) \
-		.override_failure_message("у Player нет _apply_aim(aiming): событие прицела не объявлено (plan.md, «Событие прицела»)")\
-		.is_true()
-	var config: Variant = script.call(&"get_rpc_config")
-	assert_bool(config is Dictionary) \
-		.override_failure_message("Script.get_rpc_config() -> Dictionary (Godot 4.7)") \
-		.is_true()
-	if not (config is Dictionary):
-		return
-	var entry: Variant = (config as Dictionary).get(&"_apply_aim", null)
-	assert_bool(entry is Dictionary) \
-		.override_failure_message("у Player._apply_aim нет @rpc-конфигурации (plan.md, «Событие прицела»)") \
-		.is_true()
-	if not (entry is Dictionary):
-		return
-	var rpc_config: Dictionary = entry
-	assert_int(int(rpc_config.get("rpc_mode", -1))) \
-		.override_failure_message("режим RPC — authority: подделать чужую позу нельзя (T-04)") \
-		.is_equal(MultiplayerAPI.RPC_MODE_AUTHORITY)
-	assert_bool(bool(rpc_config.get("call_local", false))) \
-		.override_failure_message("call_local: у себя событие выполняется локально (ранний выход в теле)") \
-		.is_true()
-	assert_int(int(rpc_config.get("transfer_mode", -1))) \
-		.override_failure_message("доставка reliable: событие прицела не теряется") \
-		.is_equal(MultiplayerPeer.TRANSFER_MODE_RELIABLE)
 
 
 # --- Помощники: ввод ------------------------------------------------------------
@@ -1722,15 +1693,16 @@ func _aim_direction(player: Player) -> Vector3:
 	return player.call(&"aim_direction")
 
 
-## Вызвать обработчик события прицела (то, что выполнит машина, приняв RPC).
-func _apply_aim(player: Player, aiming: bool) -> bool:
-	var present := player.has_method(&"_apply_aim")
+## Вызвать обработчик общего канала презентации (то, что выполнит машина, приняв RPC).
+## DIA-98, T-61: отдельного `_apply_aim` больше нет — прицел едет парой (&"throw", active).
+func _apply_presentation(player: Player, action_id: StringName, active: bool) -> bool:
+	var present := player.has_method(&"_apply_action_presentation")
 	assert_bool(present) \
-		.override_failure_message("у Player нет _apply_aim(aiming): событие прицела не объявлено (decision-03 = B)") \
+		.override_failure_message("у Player нет _apply_action_presentation(action_id, active): общий канал презентации действий (DIA-98, plan.md, «RPC»; заменил _apply_aim по T-61)") \
 		.is_true()
 	if not present:
 		return false
-	player.call(&"_apply_aim", aiming)
+	player.call(&"_apply_action_presentation", action_id, active)
 	return true
 
 

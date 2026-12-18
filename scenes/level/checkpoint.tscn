@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/level/checkpoint.gd" id="1_checkpoint"]
 [ext_resource type="Resource" path="res://data/checkpoint_config.tres" id="2_config"]
@@ -10,7 +10,18 @@ height = 0.04
 
 [sub_resource type="StandardMaterial3D" id="Mat_pad"]
 transparency = 1
-albedo_color = Color(0.3, 0.9, 0.6, 0.35)
+albedo_color = Color(0.35, 1, 0.62, 0.45)
+shading_mode = 0
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring"]
+inner_radius = 1.36
+outer_radius = 1.5
+rings = 32
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="Mat_ring"]
+transparency = 1
+albedo_color = Color(0.4, 1, 0.62, 0.85)
 shading_mode = 0
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_zone"]
@@ -32,6 +43,12 @@ shape = SubResource("SphereShape3D_zone")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
 mesh = SubResource("CylinderMesh_pad")
 material_override = SubResource("Mat_pad")
+
+[node name="Ring" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+cast_shadow = 0
+mesh = SubResource("TorusMesh_ring")
+material_override = SubResource("Mat_ring")
 
 [node name="SpawnHost" type="Marker3D" parent="."]
 

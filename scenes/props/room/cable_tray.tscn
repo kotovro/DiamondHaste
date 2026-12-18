@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/materials/ops/ops_metal_dark.tres" id="1_8tctp"]
+[ext_resource type="Material" path="res://assets/materials/ops/ops_cable.tres" id="2_johl3"]
+[ext_resource type="Material" path="res://assets/materials/ops/ops_metal.tres" id="3_sy8ab"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_q5e73"]
+size = Vector3(0.6, 0.04, 4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mi6mk"]
+size = Vector3(0.04, 0.18, 4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bhl6d"]
+size = Vector3(0.04, 0.18, 4)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4mbv8"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 4.0
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_lvcbu"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 4.0
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hs3cl"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 4.0
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5pyb1"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 4.0
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_lq3cv"]
+size = Vector3(0.07, 0.55, 0.07)
+
+[sub_resource type="BoxMesh" id="BoxMesh_g1j34"]
+size = Vector3(0.62, 0.06, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pxnka"]
+size = Vector3(0.07, 0.55, 0.07)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lngj6"]
+size = Vector3(0.62, 0.06, 0.06)
+
+[node name="CableTray" type="Node3D" unique_id=104784448]
+
+[node name="TrayFloor" type="MeshInstance3D" parent="." unique_id=1759621069]
+material_override = ExtResource("1_8tctp")
+mesh = SubResource("BoxMesh_q5e73")
+
+[node name="TraySideW" type="MeshInstance3D" parent="." unique_id=730148989]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0.09, 0)
+material_override = ExtResource("1_8tctp")
+mesh = SubResource("BoxMesh_mi6mk")
+
+[node name="TraySideE" type="MeshInstance3D" parent="." unique_id=301687170]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.09, 0)
+material_override = ExtResource("1_8tctp")
+mesh = SubResource("BoxMesh_bhl6d")
+
+[node name="Cable0" type="MeshInstance3D" parent="." unique_id=185978768]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.21, 0.06, 0)
+material_override = ExtResource("2_johl3")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_4mbv8")
+
+[node name="Cable1" type="MeshInstance3D" parent="." unique_id=68411505]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.07, 0.06, 0)
+material_override = ExtResource("2_johl3")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_lvcbu")
+
+[node name="Cable2" type="MeshInstance3D" parent="." unique_id=1284674352]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.07, 0.06, 0)
+material_override = ExtResource("2_johl3")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_hs3cl")
+
+[node name="Cable3" type="MeshInstance3D" parent="." unique_id=1784073189]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.21, 0.06, 0)
+material_override = ExtResource("2_johl3")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_5pyb1")
+
+[node name="BracketN" type="MeshInstance3D" parent="." unique_id=1796818010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -1.6)
+material_override = ExtResource("3_sy8ab")
+mesh = SubResource("BoxMesh_lq3cv")
+
+[node name="BracketArmN" type="MeshInstance3D" parent="." unique_id=1643997537]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, -1.6)
+material_override = ExtResource("3_sy8ab")
+mesh = SubResource("BoxMesh_g1j34")
+
+[node name="BracketS" type="MeshInstance3D" parent="." unique_id=785689921]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 1.6)
+material_override = ExtResource("3_sy8ab")
+mesh = SubResource("BoxMesh_pxnka")
+
+[node name="BracketArmS" type="MeshInstance3D" parent="." unique_id=1598130462]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 1.6)
+material_override = ExtResource("3_sy8ab")
+mesh = SubResource("BoxMesh_lngj6")

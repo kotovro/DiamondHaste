@@ -49,7 +49,7 @@
 
 | Слой | Класс / файл | Ответственность |
 |---|---|---|
-| Данные | `ActionConfig` (`scripts/player/action_config.gd`) → `data/action_config.tres` | длительности, отмена, множитель скорости, блокировка других действий |
+| Данные | `ActionConfig` (`scripts/player/action_config.gd`) → `data/action_config.tres` | длительности, отмена, блокировка других действий |
 | Логика | `ActionState` (`scripts/player/action_state.gd`, `RefCounted`) | какое действие идёт, остаток времени, отмена, приоритет; без узлов, сети, `Input` |
 | Логика | `ActionSnapshot` (`scripts/player/action_snapshot.gd`, `RefCounted`) | типизированный снимок для наблюдателей (id, активно, прогресс, причина) |
 | Узлы | `PlayerActions` (`scripts/player/player_actions.gd`, `Node`) | ввод и мир → машина; по завершении → действие `PlayerCarry`; сигнал снимка |
@@ -70,7 +70,9 @@
 | `cancel_on_controls_locked` | bool | — | `true` | тревога секции срывает действие (T-20) |
 | `cancel_on_lost_item` | bool | — | `true` | потерял алмаз — действие сорвано |
 | `block_other_actions` | bool | — | `true` | пока действие идёт, другие не стартуют (К2) |
-| `move_speed_multiplier` | float | — | `1.0` | скорость во время действия; 1,0 — не замедляем (H2: движение и так срывает) |
+
+`move_speed_multiplier` убран из конфига как мёртвое поле (DIA-83): его не читал ни один
+скрипт, движение и так срывает действие (H2, решение 02 = B).
 
 ### Методы логики `ActionState`
 
@@ -186,8 +188,8 @@ DIA-42, здесь только точки подписки.
   `progress()` 0…1; `reset()`/`cancel` при простое — `false`; после отмены можно начать
   снова.
 - `tests/unit/test_action_config.gd` (контент `data/action_config.tres`):
-  `put_down_seconds = 0.45`, `pick_up_seconds = 0.0`, все `cancel_*` включены,
-  `move_speed_multiplier = 1.0` — по числам карточки.
+  `put_down_seconds = 0.45`, `pick_up_seconds = 0.0`, все `cancel_*` включены — по числам
+  карточки. `move_speed_multiplier` убран из конфига и теста как мёртвое поле (DIA-83).
 
 Интеграционные:
 - `tests/integration/test_player_actions.gd` (сцена персонажа, локальный пир — хост, как в

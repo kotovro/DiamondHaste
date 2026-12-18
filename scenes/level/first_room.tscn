@@ -1,0 +1,102 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/level/level_root.gd" id="1_1xgn8"]
+[ext_resource type="Resource" path="res://data/section_config.tres" id="2_ke1a2"]
+[ext_resource type="PackedScene" path="res://scenes/props/diamond.tscn" id="3_vyhqy"]
+[ext_resource type="Script" path="res://scripts/props/diamond/diamond.gd" id="4_uydwj"]
+[ext_resource type="Resource" path="res://data/diamond_config.tres" id="5_qp1aa"]
+[ext_resource type="PackedScene" path="res://scenes/sections/bank_hall.tscn" id="6_d7lyk"]
+[ext_resource type="Script" path="res://scripts/level/section_root.gd" id="7_qum4w"]
+[ext_resource type="PackedScene" path="res://scenes/sections/operations_hall.tscn" id="8_gc4k2"]
+[ext_resource type="PackedScene" path="res://scenes/level/checkpoint.tscn" id="9_tj0qs"]
+[ext_resource type="Script" path="res://scripts/level/checkpoint.gd" id="10_37ht3"]
+[ext_resource type="Resource" path="res://data/checkpoint_config.tres" id="11_5bgls"]
+[ext_resource type="Script" path="res://scripts/level/level_audio.gd" id="12_4epkr"]
+[ext_resource type="Resource" path="res://data/level_audio_config.tres" id="13_2wva6"]
+[ext_resource type="AudioStream" path="res://audio/sfx/level/level_start.wav" id="14_17mup"]
+[ext_resource type="AudioStream" path="res://audio/sfx/level/checkpoint.wav" id="15_lvn2i"]
+[ext_resource type="AudioStream" path="res://audio/sfx/level/finale.wav" id="16_pukep"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_nxld0"]
+sky_top_color = Color(0.07, 0.09, 0.16, 1)
+sky_horizon_color = Color(0.2, 0.18, 0.22, 1)
+ground_bottom_color = Color(0.05, 0.05, 0.06, 1)
+ground_horizon_color = Color(0.16, 0.14, 0.16, 1)
+
+[sub_resource type="Sky" id="Sky_dqe3n"]
+sky_material = SubResource("ProceduralSkyMaterial_nxld0")
+
+[sub_resource type="Environment" id="Environment_ss838"]
+background_mode = 2
+sky = SubResource("Sky_dqe3n")
+ambient_light_source = 2
+ambient_light_color = Color(0.78, 0.74, 0.68, 1)
+ambient_light_energy = 0.42
+tonemap_mode = 2
+
+[node name="FirstRoom" type="Node3D" unique_id=268125758]
+script = ExtResource("1_1xgn8")
+config = ExtResource("2_ke1a2")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1648385820]
+environment = SubResource("Environment_ss838")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=363416444]
+transform = Transform3D(0.8480481, 0.41758206, -0.32625088, 0, 0.6156615, 0.7880107, 0.52991927, -0.668271, 0.5221106, 0, 0, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.22
+
+[node name="Diamond" type="RigidBody3D" parent="." unique_id=843348965 instance=ExtResource("3_vyhqy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, -10.5)
+collision_layer = 4
+mass = 5.0
+continuous_cd = true
+contact_monitor = true
+max_contacts_reported = 4
+angular_damp = 3.0
+script = ExtResource("4_uydwj")
+config = ExtResource("5_qp1aa")
+
+[node name="SpawnPoints" type="Node3D" parent="." unique_id=194450865]
+
+[node name="SpawnHost" type="Marker3D" parent="SpawnPoints" unique_id=953594915 groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -9.5)
+
+[node name="SpawnClient" type="Marker3D" parent="SpawnPoints" unique_id=99697389 groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.1, -9.5)
+
+[node name="Sections" type="Node3D" parent="." unique_id=1126811921]
+
+[node name="BankHall" type="Node3D" parent="Sections" unique_id=175425858 instance=ExtResource("6_d7lyk")]
+script = ExtResource("7_qum4w")
+section_id = "bank_hall"
+
+[node name="OperationsHall" type="Node3D" parent="Sections" unique_id=230699973 instance=ExtResource("8_gc4k2")]
+script = ExtResource("7_qum4w")
+section_id = "operations_hall"
+
+[node name="BankExit" type="Node3D" parent="Sections" unique_id=742029524]
+script = ExtResource("7_qum4w")
+section_id = "bank_exit"
+
+[node name="Checkpoint" type="Node3D" parent="Sections/BankExit" unique_id=284386074 instance=ExtResource("9_tj0qs")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 39.2)
+script = ExtResource("10_37ht3")
+config = ExtResource("11_5bgls")
+is_finale = true
+
+[node name="LevelAudio" type="Node" parent="." unique_id=868492714]
+script = ExtResource("12_4epkr")
+config = ExtResource("13_2wva6")
+
+[node name="Start" type="AudioStreamPlayer" parent="LevelAudio" unique_id=250509304]
+stream = ExtResource("14_17mup")
+bus = &"SFX"
+
+[node name="Checkpoint" type="AudioStreamPlayer" parent="LevelAudio" unique_id=2080419730]
+stream = ExtResource("15_lvn2i")
+bus = &"SFX"
+
+[node name="Finale" type="AudioStreamPlayer" parent="LevelAudio" unique_id=16819650]
+stream = ExtResource("16_pukep")
+bus = &"SFX"

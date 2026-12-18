@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
 ## Машина действий ActionState (DIA-58, plan.md, «Методы логики ActionState»).
 ##
-## Тест пишется до реализации: классы ActionConfig/ActionState/ActionSnapshot ещё не
-## созданы, поэтому оба скрипта загружаются по пути и проверяются на существование —
-## красный по понятной причине, без ошибок разбора всего проекта.
+## Классы реализованы (DIA-58): ActionConfig/ActionState/ActionSnapshot лежат в
+## scripts/player/. Тест по-прежнему загружает оба скрипта по пути: так отсутствие класса
+## или метода даёт понятную ошибку, а не ломает разбор всего проекта.
 ##
 ## Контракт из плана: start/update/cancel/is_busy/current/progress/snapshot, сигналы
 ## started/finished/cancelled и enum CancelReason {MOVE, JUMP, LOCKED, LOST_ITEM, RESET}.
@@ -366,13 +366,13 @@ func test_start_throw_rejected_when_busy() -> void:
 func _make_state() -> RefCounted:
 	var config_script := _load_script(ACTION_CONFIG_PATH)
 	assert_object(config_script) \
-		.override_failure_message("нет %s: слой «Данные» плана DIA-58 ещё не реализован" % ACTION_CONFIG_PATH) \
+		.override_failure_message("нет %s: файл слоя «Данные» плана DIA-58" % ACTION_CONFIG_PATH) \
 		.is_not_null()
 	if config_script == null:
 		return null
 	var state_script := _load_script(ACTION_STATE_PATH)
 	assert_object(state_script) \
-		.override_failure_message("нет %s: слой «Логика» плана DIA-58 ещё не реализован" % ACTION_STATE_PATH) \
+		.override_failure_message("нет %s: файл слоя «Логика» плана DIA-58" % ACTION_STATE_PATH) \
 		.is_not_null()
 	if state_script == null:
 		return null
@@ -425,7 +425,7 @@ func _reason(reasons: Dictionary, name: String) -> int:
 
 func _require_method(object: Object, method: StringName) -> bool:
 	assert_bool(object.has_method(method)) \
-		.override_failure_message("у ActionState нет %s: удержание DIA-60 ещё не реализовано (plan.md, «Машина действий: удержание»)" % method) \
+		.override_failure_message("у ActionState нет %s: удержание DIA-60 (plan.md, «Машина действий: удержание»)" % method) \
 		.is_true()
 	return object.has_method(method)
 

@@ -1,0 +1,102 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/materials/ops/ops_wall_metal.tres" id="1_abse2"]
+[ext_resource type="Material" path="res://assets/materials/ops/ops_metal_dark.tres" id="2_cqcxe"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_qekhm"]
+size = Vector3(1, 0.6, 4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_3ae2q"]
+size = Vector3(0.86, 0.02, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_45vl3"]
+size = Vector3(0.86, 0.02, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gmp4c"]
+size = Vector3(0.86, 0.02, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_oxj7h"]
+size = Vector3(0.86, 0.02, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_apb22"]
+size = Vector3(0.86, 0.02, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_iikds"]
+size = Vector3(0.86, 0.02, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4scog"]
+size = Vector3(0.86, 0.02, 0.06)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_b66n6"]
+top_radius = 0.03
+bottom_radius = 0.03
+height = 0.5
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_vddu0"]
+top_radius = 0.03
+bottom_radius = 0.03
+height = 0.5
+radial_segments = 6
+rings = 1
+
+[node name="CeilingDuct" type="Node3D" unique_id=1171069010]
+
+[node name="Duct" type="MeshInstance3D" parent="." unique_id=2084017583]
+material_override = ExtResource("1_abse2")
+mesh = SubResource("BoxMesh_qekhm")
+
+[node name="Grille0" type="MeshInstance3D" parent="." unique_id=1232843493]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.31, -1.7)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_3ae2q")
+
+[node name="Grille1" type="MeshInstance3D" parent="." unique_id=1833635199]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.31, -1.14)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_45vl3")
+
+[node name="Grille2" type="MeshInstance3D" parent="." unique_id=1354260826]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.31, -0.58)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_gmp4c")
+
+[node name="Grille3" type="MeshInstance3D" parent="." unique_id=269177128]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.31, -0.02)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_oxj7h")
+
+[node name="Grille4" type="MeshInstance3D" parent="." unique_id=270878752]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.31, 0.54)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_apb22")
+
+[node name="Grille5" type="MeshInstance3D" parent="." unique_id=1105033441]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.31, 1.1)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_iikds")
+
+[node name="Grille6" type="MeshInstance3D" parent="." unique_id=1303568924]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.31, 1.66)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4scog")
+
+[node name="HangerN" type="MeshInstance3D" parent="." unique_id=1378989944]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, -1.5)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_b66n6")
+
+[node name="HangerS" type="MeshInstance3D" parent="." unique_id=900717216]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 1.5)
+material_override = ExtResource("2_cqcxe")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_vddu0")
