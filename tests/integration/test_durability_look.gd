@@ -14,7 +14,7 @@ func test_material_follows_stage() -> void:
 	var intact := (mesh.material_override as StandardMaterial3D).albedo_color
 	assert_bool(intact.is_equal_approx(look.config.color_for(Durability.Stage.INTACT))).is_true()
 
-	component.apply_impact(component.rules.min_impact_speed + 3.75)  # −30 ед.: 60→30, DAMAGED
+	component.apply_impact(component.config.min_impact_speed + 3.75)  # −30 ед.: 60→30, DAMAGED
 	var damaged := (mesh.material_override as StandardMaterial3D).albedo_color
 	assert_bool(damaged.is_equal_approx(look.config.color_for(Durability.Stage.DAMAGED))).is_true()
 

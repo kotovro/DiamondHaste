@@ -79,10 +79,6 @@ var net_balance := Vector2.ZERO
 ## Только на хосте: правила переноса. Прочность — у компонента Durability (DIA-13).
 var rules: CarryRules
 
-var durability: Durability:
-	get:
-		return durability_component.rules
-
 @onready var durability_component: DurabilityComponent = $Durability
 @onready var coop_carry: CoopCarry = $CoopCarry
 

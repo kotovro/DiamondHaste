@@ -82,6 +82,8 @@
 - `static func from_durability_config(config: DurabilityConfig) -> Durability`.
 
 **Узел** `DurabilityComponent` (`scripts/components/durability/durability_component.gd`, `extends Node`):
+живой `Durability` лежит во внутреннем поле `_rules` и наружу не отдаётся — снаружи только узкий
+API компонента ниже.
 
 | Что | Сигнатура | Где / кто |
 |---|---|---|
@@ -102,7 +104,7 @@
 Сигналы компонента при уроне и разрушении идут в порядке `durability_changed → stage_changed
 (если сменилась) → damaged → destroyed (если стал BROKEN)`; слабый удар не испускает ничего.
 RPC: `_apply_durability(damage: float)` — `authority`, `call_local`, `reliable`: передаёт только
-урон, все пиры (включая хоста) применяют его через `rules.apply_damage(damage)` — один путь
+урон, все пиры (включая хоста) применяют его через `Durability.apply_damage(damage)` — один путь
 перехода и один набор сигналов. `_apply_destroy()` и `_apply_restore()` — тот же режим;
 `apply_full_state(current: float)` идёт через `Durability.set_current()` и испускает только
 `durability_changed`. Стадия на каждом пире вычисляется из `current` (`stage_for`) — одинаково
@@ -113,7 +115,7 @@ RPC: `_apply_durability(damage: float)` — `authority`, `call_local`, `reliable
 `durability_changed`, `destroyed` **оставляет и переиспускает** от компонента — подписчики
 (`Hud`, `LevelRoot`) и тесты F-002/F-003 не меняются (К28). `durability_value` —
 read-геттер компонента (сеттер убран), `max_durability()`, `reset_to_start()` остаются;
-`Diamond` не пишет `rules.current`, внутренняя проверка разрушения идёт через
+`Diamond` не обращается к внутреннему `_rules` компонента, внутренняя проверка разрушения идёт через
 `durability_component.is_broken()`. `Diamond._apply_full_state` по-прежнему принимает
 `current_durability` и передаёт его в `durability_component.apply_full_state()`.
 

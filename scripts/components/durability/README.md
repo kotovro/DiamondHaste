@@ -43,18 +43,19 @@
 
 ### `DurabilityComponent` — `durability_component.gd`
 - Роль: узел-адаптер; хранит `Durability`, принимает решения хоста и рассылает их RPC.
-- API: `@export config: DurabilityConfig`, `var rules: Durability`, `bind_authority(value: Authority)`;
-  сигналы `damaged(amount, current, maximum)`, `durability_changed(current, maximum)`,
-  `stage_changed(stage, previous)`, `destroyed`, `restored`, `full_state_applied`; `static of(node)`;
-  чтение `current()`, `maximum()`, `ratio()`, `stage()`, `is_broken()`; хост `apply_impact(speed)`,
-  `destroy()`, `restore()`; догон `apply_full_state(current)`, `set_current_remote(value)`; RPC
+- API: `@export config: DurabilityConfig`, `bind_authority(value: Authority)`; внутренний
+  `_rules: Durability` снаружи не отдаётся; сигналы `damaged(amount, current, maximum)`,
+  `durability_changed(current, maximum)`, `stage_changed(stage, previous)`, `destroyed`,
+  `restored`, `full_state_applied`; `static of(node)`; чтение `current()`, `maximum()`,
+  `ratio()`, `stage()`, `is_broken()`; хост `apply_impact(speed)`, `destroy()`, `restore()`;
+  догон `apply_full_state(current)`, `set_current_remote(value)`; RPC
   `_apply_durability(damage: float)`, `_apply_destroy()`, `_apply_restore()` — `authority`,
   `call_local`, `reliable`.
 - Единый переход: хост в `apply_impact()` считает урон и шлёт только его RPC, не меняя состояние
   до вызова; на всех пирах, включая хоста, `_apply_durability()` вызывает
-  `rules.apply_damage(damage)` — сигналы компонента `durability_changed → stage_changed → damaged
+  `_rules.apply_damage(damage)` — сигналы компонента `durability_changed → stage_changed → damaged
   → destroyed` приходят из одного перехода без ручных записей и дублей. `apply_full_state()`
-  идёт через `rules.set_current()` и испускает только `durability_changed` (без `damaged`,
+  идёт через `_rules.set_current()` и испускает только `durability_changed` (без `damaged`,
   `stage_changed`, `destroyed`; `full_state_applied` по-прежнему не испускается).
 - Зависит от: `Durability`, `DurabilityConfig`, `Authority` (`scripts/net/authority.gd`; по умолчанию
   реальный `Authority.new()`, подмена — `bind_authority` до `add_child`).
@@ -102,9 +103,10 @@
 
 ## Границы и слабые места
 
-- `rules` компонента и геттер `Diamond.durability` остаются публичными для чтения существующими
-  тестами: поле `current` только для чтения, прямых записей состояния вне `Durability` нет, но
-  его методы (`apply_damage`, `destroy`) доступны по ссылке — границу держит соглашение и тесты.
+- Живой `Durability` снаружи компонента не отдаётся: `_rules` — внутреннее поле, состояние
+  меняется только узким API компонента и его RPC; поле `current` в логике тоже только для чтения.
+  `Diamond.durability` удалён, у `Diamond` остались `durability_value`, `max_durability()` и
+  публичный `durability_component`.
 - `full_state_applied` объявлен, но нигде не испускается: подписка `DurabilityLook` на него мертва.
 - `DurabilityComponent.apply_full_state()` при догоне не испускает `stage_changed`/`destroyed`:
   вид и звук на подключившемся могут отставать от фактической стадии (известный долг, не в этой задаче).
