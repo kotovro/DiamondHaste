@@ -37,8 +37,7 @@ func test_route_and_finale_come_from_checkpoints() -> void:
 
 func test_host_accepts_carrier_report_and_restores_durability() -> void:
 	diamond.carrier_id = 1
-	diamond.durability.current = 40.0
-	diamond.durability_value = 40.0
+	diamond.durability_component.apply_full_state(40.0)
 	assert_bool(level._host_report_checkpoint(1, 1)).override_failure_message("носильщик — можно").is_true()
 	assert_int(level.flow.current).is_equal(1)
 	assert_float(diamond.durability_value).override_failure_message("прочность восстановлена (К28)") \

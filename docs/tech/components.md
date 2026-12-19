@@ -66,11 +66,20 @@
 
 **Логика** `Durability` (есть, расширяется; старые методы и тесты не меняются):
 - `enum Stage { INTACT, DAMAGED, CRITICAL, BROKEN }`;
+- сигналы `changed(current, maximum)`, `stage_changed(stage, previous)`,
+  `damaged(amount, current, maximum)`, `broken`;
+- поле `current` — только для чтения; состояние меняется только методами `Durability`;
+- `func apply_damage(amount: float) -> float` — единственный путь урона: нечисловой/отрицательный/
+  нулевой урон и урон после `BROKEN` → `0` без сигналов; урон клампится остатком; порядок событий
+  `changed → stage_changed (при смене) → damaged → broken (при разрушении)`, возвращает фактически
+  нанесённый урон; `apply_impact(impact_speed)` считает `damage_for_impact()` и делегирует в
+  `apply_damage()`;
+- `func destroy() -> void`, `func reset() -> void`, `func restore() -> void` (синоним `reset()`);
+- `func set_current(value: float) -> void` — контролируемая установка из полного состояния:
+  только `changed`, без `stage_changed`/`damaged`/`broken`;
 - `static func stage_for(ratio: float, thresholds: PackedFloat32Array) -> Stage` — `BROKEN`
-  только при `ratio <= 0`;
-- `func stage() -> Stage`;
-- `static func from_durability_config(config: DurabilityConfig) -> Durability`;
-- `func restore() -> void` — синоним `reset()` для чекпоинта.
+  только при `ratio <= 0`; `func stage() -> Stage`;
+- `static func from_durability_config(config: DurabilityConfig) -> Durability`.
 
 **Узел** `DurabilityComponent` (`scripts/components/durability/durability_component.gd`, `extends Node`):
 
@@ -81,25 +90,32 @@
 | сигнал | `stage_changed(stage: int, previous: int)` | все пиры; только `INTACT`/`DAMAGED`/`CRITICAL`; ровно раз на переходе порога (К30) |
 | сигнал | `destroyed()` | все пиры; переход в `BROKEN` |
 | сигнал | `restored()` | все пиры; возврат к полной (чекпоинт, сброс) |
-| сигнал | `full_state_applied()` | новый пир (`game-flow.md`, раздел 6) |
+| сигнал | `full_state_applied()` | новый пир (`game-flow.md`, раздел 6); сейчас объявлен, но не испускается |
 | поле | `config: DurabilityConfig` | экспорт |
 | поле | `current: float`, `stage: int` | все пиры, меняются только событием |
-| метод | `apply_impact(impact_speed: float) -> float` | хост; урон или 0 |
+| метод | `apply_impact(impact_speed: float) -> float` | хост; считает урон, шлёт только его RPC и не мутирует состояние до RPC; на клиенте `0` |
+| метод | `bind_authority(value: Authority)` | подмена роли хоста (Main/тесты; по умолчанию реальный `Authority.new()`) |
 | метод | `destroy() -> void`, `restore() -> void` | хост |
 | метод | `ratio() -> float`, `is_broken() -> bool`, `maximum() -> float` | все |
 | статика | `static func of(node: Node) -> DurabilityComponent` | первый ребёнок этого типа или `null` |
 
-RPC: `_apply_durability(current: float, damage: float)` — `authority`, `call_local`,
-`reliable` (переезжает из `Diamond`); `_apply_full_state(current: float)` — `authority`,
-`call_remote`, `reliable`, по `peer_connected`. Стадия на каждом пире вычисляется из
-`current` (`stage_for`) — одинаково у всех, без отдельного RPC.
+Сигналы компонента при уроне и разрушении идут в порядке `durability_changed → stage_changed
+(если сменилась) → damaged → destroyed (если стал BROKEN)`; слабый удар не испускает ничего.
+RPC: `_apply_durability(damage: float)` — `authority`, `call_local`, `reliable`: передаёт только
+урон, все пиры (включая хоста) применяют его через `rules.apply_damage(damage)` — один путь
+перехода и один набор сигналов. `_apply_destroy()` и `_apply_restore()` — тот же режим;
+`apply_full_state(current: float)` идёт через `Durability.set_current()` и испускает только
+`durability_changed`. Стадия на каждом пире вычисляется из `current` (`stage_for`) — одинаково
+у всех, без отдельного RPC.
 
 **Алмаз переходит на компонент.** `Diamond` считает удары и `kill_height` как сейчас, но
 вызывает `durability_component.apply_impact()`; свои сигналы `damaged`,
 `durability_changed`, `destroyed` **оставляет и переиспускает** от компонента — подписчики
-(`Hud`, `LevelRoot`) и тесты F-002/F-003 не меняются (К28). `durability_value`,
-`max_durability()`, `reset_to_start()` остаются (чтение через компонент). Из
-`Diamond._apply_full_state` уходит аргумент прочности (у компонента свой).
+(`Hud`, `LevelRoot`) и тесты F-002/F-003 не меняются (К28). `durability_value` —
+read-геттер компонента (сеттер убран), `max_durability()`, `reset_to_start()` остаются;
+`Diamond` не пишет `rules.current`, внутренняя проверка разрушения идёт через
+`durability_component.is_broken()`. `Diamond._apply_full_state` по-прежнему принимает
+`current_durability` и передаёт его в `durability_component.apply_full_state()`.
 
 **Кто бьёт по ящику.** Удар считает хост по алмазу (смена скорости за кадр, как сейчас).
 Если в этот кадр алмаз касается тела с компонентом (`contact_monitor = true`,

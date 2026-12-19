@@ -33,6 +33,8 @@ func _ready() -> void:
 	rules.changed.connect(_on_rules_changed)
 	rules.stage_changed.connect(func(stage: int, previous: int) -> void:
 		stage_changed.emit(stage, previous))
+	rules.damaged.connect(func(amount: float, current: float, maximum: float) -> void:
+		damaged.emit(amount, current, maximum))
 	rules.broken.connect(_on_rules_broken)
 
 
@@ -65,14 +67,14 @@ func is_broken() -> bool:
 
 
 ## Хост: удар со сменой скорости impact_speed. Возвращает фактически нанесённый урон.
-## Урон считает логика, рассылку делает событие: значение прочности везде одинаково.
+## Урон считает логика, состояние меняет только RPC через rules.apply_damage().
 func apply_impact(impact_speed: float) -> float:
 	if not _authority.is_host(self):
 		return 0.0
 	var damage := minf(rules.damage_for_impact(impact_speed), rules.current)
-	if damage <= 0.0:
+	if not is_finite(damage) or damage <= 0.0:
 		return 0.0
-	_apply_durability.rpc(rules.current - damage, damage)
+	_apply_durability.rpc(damage)
 	return damage
 
 
@@ -96,17 +98,8 @@ func apply_full_state(current: float) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_durability(new_current: float, damage: float) -> void:
-	var before := rules.stage()
-	var was_broken := rules.is_broken()
-	rules.current = new_current
-	rules.changed.emit(rules.current, rules.maximum)
-	if rules.stage() != before:
-		rules.stage_changed.emit(rules.stage(), before)
-	if damage > 0.0:
-		damaged.emit(damage, rules.current, rules.maximum)
-	if not was_broken and rules.is_broken():
-		rules.broken.emit()
+func _apply_durability(damage: float) -> void:
+	rules.apply_damage(damage)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -124,8 +117,7 @@ func _apply_restore() -> void:
 
 ## Тихо выставить прочность (полное состояние): без сигнала «удар», только шкала.
 func set_current_remote(value: float) -> void:
-	rules.current = clampf(value, 0.0, rules.maximum)
-	durability_changed.emit(rules.current, rules.maximum)
+	rules.set_current(value)
 
 
 func _on_rules_changed(current: float, maximum: float) -> void:

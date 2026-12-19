@@ -62,13 +62,10 @@ var carrier_id := 0:
 			_apply_physics_mode()
 		carrier_changed.emit(value)
 
-## Текущая прочность. Меняется только событием от хоста; источник — компонент Durability.
+## Текущая прочность только для чтения; пишет её только компонент по событию хоста.
 var durability_value: float:
 	get:
 		return durability_component.current() if durability_component != null else 0.0
-	set(value):
-		if durability_component != null:
-			durability_component.rules.current = value
 
 ## Второй носильщик при совместном несении (DIA-50); приходит событием от хоста.
 var second_carrier_id := 0
@@ -380,7 +377,7 @@ func _simulate_on_host(delta: float) -> void:
 	if impact > 0.0:
 		_damage_colliding_bodies(impact)
 
-	if global_position.y < config.kill_height and not durability.is_broken():
+	if global_position.y < config.kill_height and not durability_component.is_broken():
 		durability_component.destroy()
 
 	if rules.state == CarryRules.State.THROWN:

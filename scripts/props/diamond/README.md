@@ -27,7 +27,8 @@ HUD и текстов: он сообщает события, а последст
 - Константы: `LAYER_DIAMOND := 4`, `MASK_WORLD := 1`, `DISTANCE_TOLERANCE := 0.5` (запас на пинг);
   `enum CarryEvent { PICKED_UP, PUT_DOWN, PASSED, THROWN, CAUGHT, SETTLED, RESTORED, COOP_JOINED, COOP_LEFT, LOST_BALANCE }`.
 - Поля: `@export var config: DiamondConfig`; `carrier_id` (сеттер эмитит `carrier_changed`), `second_carrier_id`,
-  `durability_value`, `durability`, `rules`, `durability_component`, `coop_carry`; реплицируемые `net_transform`, `net_balance`.
+  `durability_value` (read-геттер компонента; сеттер убран), `durability`, `rules`,
+  `durability_component`, `coop_carry`; реплицируемые `net_transform`, `net_balance`.
 - Запросы, `@rpc("any_peer", "call_local", "reliable")`, тело — только хост: `request_pick_up()`, `request_join_carry()`,
   `request_leave_coop()`, `request_put_down()`, `request_pass()`, `request_throw(direction: Vector3)`, `request_level()`.
   `request_throw` принимает направление **с вертикалью** (T-54; с решения 04 азимут берётся от модели, высота — от
@@ -127,8 +128,10 @@ HUD и текстов: он сообщает события, а последст
   друга в обе стороны; без персонажа в группе `players` не работают ни следование, ни запросы.
 - **Чтение чужих полей**: `CoopCarry` пишет `Diamond.net_balance` и читает `carrier_id` / `second_carrier_id`;
   `Diamond` читает `coop_carry.config.fall_speed` вместо метода компонента.
-- **Дубли API**: `is_carried_by`/`is_coop` есть в `CarryRules`, `Diamond` и `PlayerCarry`; к прочности ведут четыре пути —
-  `durability_value`, `durability`, `max_durability()`, публичный `durability_component`; `enum Stage` объявлен и в
+- **Дубли API**: `is_carried_by`/`is_coop` есть в `CarryRules`, `Diamond` и `PlayerCarry`; к прочности ведут
+  `durability_value` (read-геттер), `durability`, `max_durability()`, публичный `durability_component`;
+  прямых записей `durability_value`/`rules.current` нет, состояние прочности меняет только компонент
+  через `apply_impact`/`destroy`/`restore`/`apply_full_state`; `enum Stage` объявлен и в
   `CoopCarry`, и в `BalanceCarry`; `carrier_changed` эмитится и сеттером `carrier_id`, и вручную в `_apply_carry_event`.
 - **`DiamondConfig.max_durability`, `min_impact_speed`, `damage_per_speed` не читаются**: прочность живёт в `DurabilityComponent` + `data/diamond_durability.tres` (`scripts/components/durability/durability.gd`, «перенос — DIA-13»), числа лежат в двух `.tres`.
 - **Расхождение с техзаданием**: `coop-carry.md` §7 описывает подхват расширением `request_pick_up` — в коде отдельный
