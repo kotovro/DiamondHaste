@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## а не конкретные заглушки: подбор на H3 не должен красить тесты.
 
 const CONFIG_PATH := "res://data/camera_config.tres"
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 ## Слой players (ARCHITECTURE.md): его не должно быть в маске пружины (decision-02 B).
 const PLAYER_LAYER := 2
 
@@ -12,7 +12,7 @@ var config: CameraConfig
 
 
 func before_test() -> void:
-	config = load(CONFIG_PATH) as CameraConfig
+	config = load(ResourceUID.path_to_uid(CONFIG_PATH)) as CameraConfig
 
 
 func test_config_is_camera_config() -> void:

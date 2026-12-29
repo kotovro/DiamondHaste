@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Компонент движения персонажа (DIA-55): физику обрабатывает только владелец,
 ## блокировка управления делегируется, модификаторы собраны с компонентов персонажа.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 
 func before_test() -> void:

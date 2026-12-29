@@ -22,8 +22,8 @@ extends GdUnitTestSuite
 ## Поза сравнивается отпечатком (Body/Pose + повороты костей), клип анимации заморожен
 ## (speed_scale = 0), чтобы разница поз была разницей слоёв аниматора, а не движением клипа.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 const ACTION_CONFIG_PATH := "res://data/action_config.tres"
 const PRESENTATION_CONFIG_PATH := "res://data/action_presentation_config.tres"
 
@@ -795,7 +795,7 @@ func _record_seconds(action_id: StringName, field: String) -> float:
 		.is_true()
 	if not FileAccess.file_exists(PRESENTATION_CONFIG_PATH):
 		return 0.0
-	var config := load(PRESENTATION_CONFIG_PATH) as Resource
+	var config := load(ResourceUID.path_to_uid(PRESENTATION_CONFIG_PATH)) as Resource
 	assert_object(config) \
 		.override_failure_message("%s — ресурс ActionPresentationConfig" % PRESENTATION_CONFIG_PATH) \
 		.is_not_null()
@@ -820,7 +820,7 @@ func _load_data_config() -> Resource:
 		.is_true()
 	if not FileAccess.file_exists(ACTION_CONFIG_PATH):
 		return null
-	var config := load(ACTION_CONFIG_PATH) as Resource
+	var config := load(ResourceUID.path_to_uid(ACTION_CONFIG_PATH)) as Resource
 	assert_object(config).is_not_null()
 	return config
 
@@ -842,7 +842,7 @@ func _config_with_clip(action_id: StringName, clip: String) -> Resource:
 		.is_true()
 	if not FileAccess.file_exists(PRESENTATION_CONFIG_PATH):
 		return null
-	var config := load(PRESENTATION_CONFIG_PATH) as Resource
+	var config := load(ResourceUID.path_to_uid(PRESENTATION_CONFIG_PATH)) as Resource
 	assert_object(config) \
 		.override_failure_message("%s — ресурс ActionPresentationConfig" % PRESENTATION_CONFIG_PATH) \
 		.is_not_null()

@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 ## plan.md «Тесты»).
 ##
 ## Сцены фичи собираются параллельно с этим тестом, поэтому уровень грузится по пути через
-## load(), а не preload(): пока файла нет, тест падает с понятным сообщением, а не роняет
+## load() по UID, а не preload(): пока файла нет, тест падает с понятным сообщением, а не роняет
 ## разбор всего сьюта (Parse Error).
 
 const LEVEL_PATH := "res://scenes/level/first_room.tscn"
@@ -229,7 +229,7 @@ func test_spawn_points_do_not_rotate_player() -> void:
 func test_late_join_lands_on_current_checkpoint() -> void:
 	# Идём тем же путём, что реальная сборка: Main поднимает уровень, хост выбирает старт
 	# со второй комнаты, и только потом появляется персонаж второго игрока.
-	var main_packed := load(MAIN_SCENE_PATH) as PackedScene
+	var main_packed := load(ResourceUID.path_to_uid(MAIN_SCENE_PATH)) as PackedScene
 	assert_object(main_packed).override_failure_message(
 		"нет сцены сборки %s" % MAIN_SCENE_PATH
 	).is_not_null()
@@ -254,7 +254,7 @@ func test_late_join_lands_on_current_checkpoint() -> void:
 	).is_true()
 	await TestWorld.physics_frames(self, 2)
 
-	var player_packed := load(PLAYER_SCENE_PATH) as PackedScene
+	var player_packed := load(ResourceUID.path_to_uid(PLAYER_SCENE_PATH)) as PackedScene
 	assert_object(player_packed).override_failure_message(
 		"нет сцены персонажа %s" % PLAYER_SCENE_PATH
 	).is_not_null()
@@ -400,7 +400,7 @@ func test_hall_has_free_passage_in_three_cross_sections() -> void:
 ## поднимает сессию, прогресс и сеть (game-flow.md §1), а проверить нужно только сборку
 ## уровня (plan.md «Тесты»).
 func test_main_level_is_first_room_with_three_sections() -> void:
-	var packed := load(MAIN_SCENE_PATH) as PackedScene
+	var packed := load(ResourceUID.path_to_uid(MAIN_SCENE_PATH)) as PackedScene
 	assert_object(packed).override_failure_message(
 		"нет сцены %s" % MAIN_SCENE_PATH
 	).is_not_null()
@@ -443,7 +443,7 @@ func test_main_level_is_first_room_with_three_sections() -> void:
 
 
 func _open_level() -> LevelRoot:
-	var packed := load(LEVEL_PATH) as PackedScene
+	var packed := load(ResourceUID.path_to_uid(LEVEL_PATH)) as PackedScene
 	assert_object(packed).override_failure_message(
 		"нет сцены уровня %s (plan.md, «Уровень»)" % LEVEL_PATH
 	).is_not_null()

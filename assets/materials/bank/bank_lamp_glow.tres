@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://cemjdet5wqiii"]
 
 [resource]
 resource_name = "bank_lamp_glow"

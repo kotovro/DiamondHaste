@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="ActionPresentationConfig" load_steps=12 format=3]
+[gd_resource type="Resource" script_class="ActionPresentationConfig" load_steps=12 format=3 uid="uid://oauqma0e68nl"]
 
-[ext_resource type="Script" path="res://scripts/player/action_presentation_config.gd" id="1_config"]
-[ext_resource type="Script" path="res://scripts/player/action_presentation_record.gd" id="2_record"]
-[ext_resource type="Script" path="res://scripts/player/action_pose_offset.gd" id="3_offset"]
+[ext_resource type="Script" uid="uid://dh1prryhrseh1" path="res://scripts/player/action_presentation_config.gd" id="1_config"]
+[ext_resource type="Script" uid="uid://0qriskecyl66" path="res://scripts/player/action_presentation_record.gd" id="2_record"]
+[ext_resource type="Script" uid="uid://bhomhoc67nw00" path="res://scripts/player/action_pose_offset.gd" id="3_offset"]
 
 [sub_resource type="Resource" id="Offset_put_down_spine_002"]
 script = ExtResource("3_offset")

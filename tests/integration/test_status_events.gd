@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## Событийный трекинг состояния (DIA-56): источник статуса испускает снимок CarryStatus,
 ## секция — reset_scheduled(delay). Подписчики берут данные из payload, а не из потрохов.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 
 var player: Player
 var diamond: Diamond

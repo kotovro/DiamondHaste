@@ -11,7 +11,7 @@ const CONTENT_SCENES: Array[String] = [
 
 func test_no_obstacle_uses_none_consequence() -> void:
 	for scene_path: String in CONTENT_SCENES:
-		var packed := load(scene_path) as PackedScene
+		var packed := load(ResourceUID.path_to_uid(scene_path)) as PackedScene
 		assert_bool(packed != null).override_failure_message("сцена грузится: %s" % scene_path).is_true()
 		if packed == null:
 			continue

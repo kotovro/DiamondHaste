@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Звук прочности (coverage-analysis §6, DIA-13/34): треск по стадии, отдельный звук
 ## разрушения, громкости и дистанция из конфига. Проводка сигналов, а не слышимость.
 
-const CRATE_SCENE := preload("res://scenes/props/training_crate.tscn")
+const CRATE_SCENE := preload("uid://bn7qqfro1ax7x")
 
 
 func test_ready_applies_config_to_both_players() -> void:

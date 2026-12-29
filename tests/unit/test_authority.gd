@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Слой Authority: кто хост в сети узла; подмена роли для тестов.
 
-const DIAMOND_DURABILITY := preload("res://data/diamond_durability.tres")
+const DIAMOND_DURABILITY := preload("uid://gyr5k7j6sw0p")
 
 
 func test_fake_authority_returns_hosting() -> void:

@@ -433,4 +433,4 @@ func _require_method(object: Object, method: StringName) -> bool:
 func _load_script(path: String) -> GDScript:
 	if not FileAccess.file_exists(path):
 		return null
-	return load(path) as GDScript
+	return load(ResourceUID.path_to_uid(path)) as GDScript

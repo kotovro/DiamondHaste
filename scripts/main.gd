@@ -5,7 +5,7 @@ extends Node3D
 ## связи: единственное место, где известна автозагрузка Network, спавн персонажей через
 ## MultiplayerSpawner и перезагрузка сцены по концу сессии (game-flow.md §1–2).
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 @onready var players: Node3D = $Players
 @onready var overview_camera: Camera3D = $OverviewCamera

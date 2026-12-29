@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## DurabilityLook (DIA-13, T-32): красит меш по стадии прочности.
 
-const CRATE_SCENE := preload("res://scenes/props/training_crate.tscn")
+const CRATE_SCENE := preload("uid://bn7qqfro1ax7x")
 
 
 func test_material_follows_stage() -> void:

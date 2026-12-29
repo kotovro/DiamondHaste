@@ -29,6 +29,11 @@
 
 ### Изменено
 
+- Ресурсы проекта адресуются нативными UID Godot: у сцен и `.tres` появился `uid` в
+  заголовке, `ext_resource` получили `uid` рядом с запасным `path`, `preload`/`load`
+  в коде идут по `uid://`, `MultiplayerSpawner`, главная сцена и автозагрузка `Network`
+  тоже ссылаются по UID. `res://` остался только для файловой системы и настроек без UID
+  (плагины, переводы). Контракт закреплён тестом `test_resource_uids.gd`.
 - Роль машины «хост/клиент» в игровых узлах вынесена в слой `Authority` (`scripts/net/authority.gd`,
   `bind_authority(value: Authority)`): `Diamond`, `LaserBeam`, `DurabilityComponent`, `LevelRoot`
   и `Main` больше не вызывают `multiplayer.is_server()` напрямую, а читают роль через

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="LaserAudioConfig" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="LaserAudioConfig" load_steps=2 format=3 uid="uid://bjtsn6md034fi"]
 
-[ext_resource type="Script" path="res://scripts/props/obstacles/laser_audio_config.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://cmohqvtf0dv3" path="res://scripts/props/obstacles/laser_audio_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")

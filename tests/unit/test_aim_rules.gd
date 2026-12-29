@@ -555,7 +555,7 @@ func test_ribbon_does_not_collapse_when_looking_along_the_line() -> void:
 func _load_script(path: String) -> GDScript:
 	if not FileAccess.file_exists(path):
 		return null
-	return load(path) as GDScript
+	return load(ResourceUID.path_to_uid(path)) as GDScript
 
 
 func _rules_for(method: StringName) -> GDScript:

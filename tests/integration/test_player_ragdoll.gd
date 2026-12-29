@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Регдолл персонажа (coverage-analysis §6, DIA-64/66): поимка роняет тело, сброс секции
 ## поднимает, чужая тревога не трогает. Уровень заменён сигнальным двойником.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 
 ## Уровень-двойник: только сигналы, на которые подписывается PlayerRagdoll.

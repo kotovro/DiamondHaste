@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://boc6cq116mjpa"]
 
 [resource]
 resource_name = "bank_wall_beige"

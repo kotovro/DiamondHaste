@@ -2,9 +2,9 @@ extends GdUnitTestSuite
 ## Чекпоинт (DIA-12, T-24): хост засчитывает только отчёт носильщика о следующем чекпоинте,
 ## восстанавливает прочность и рассылает событие.
 
-const CHECKPOINT_SCENE := preload("res://scenes/level/checkpoint.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const CHECKPOINT_SCENE := preload("uid://kqpvww1n11lr")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 var level: LevelRoot
 var diamond: Diamond

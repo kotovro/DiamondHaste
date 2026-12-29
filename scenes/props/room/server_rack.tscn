@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://hd50ywf1vn4k"]
 
-[ext_resource type="Material" path="res://assets/materials/ops/ops_metal_dark.tres" id="1_fsffy"]
-[ext_resource type="Material" path="res://assets/materials/ops/ops_void.tres" id="2_nqwc4"]
-[ext_resource type="Material" path="res://assets/materials/ops/ops_metal.tres" id="3_x15wi"]
-[ext_resource type="Material" path="res://assets/materials/ops/ops_lamp_green.tres" id="4_ugwju"]
-[ext_resource type="Material" path="res://assets/materials/ops/ops_lamp_white.tres" id="5_83nsa"]
-[ext_resource type="Material" path="res://assets/materials/ops/ops_lamp_amber.tres" id="6_lh77t"]
+[ext_resource type="Material" uid="uid://doxptfpae3t7i" path="res://assets/materials/ops/ops_metal_dark.tres" id="1_fsffy"]
+[ext_resource type="Material" uid="uid://uyuxqokdntvu" path="res://assets/materials/ops/ops_void.tres" id="2_nqwc4"]
+[ext_resource type="Material" uid="uid://f50woe434a66" path="res://assets/materials/ops/ops_metal.tres" id="3_x15wi"]
+[ext_resource type="Material" uid="uid://cs5ekrnbnm8ys" path="res://assets/materials/ops/ops_lamp_green.tres" id="4_ugwju"]
+[ext_resource type="Material" uid="uid://c6rvsfyihj670" path="res://assets/materials/ops/ops_lamp_white.tres" id="5_83nsa"]
+[ext_resource type="Material" uid="uid://cdxxg75kvdeqw" path="res://assets/materials/ops/ops_lamp_amber.tres" id="6_lh77t"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_y8w8a"]
 size = Vector3(1.2, 2.2, 0.8)

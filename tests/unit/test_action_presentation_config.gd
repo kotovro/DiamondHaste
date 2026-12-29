@@ -43,7 +43,7 @@ func before_test() -> void:
 	if not FileAccess.file_exists(CONFIG_PATH):
 		config = null
 		return
-	config = load(CONFIG_PATH) as Resource
+	config = load(ResourceUID.path_to_uid(CONFIG_PATH)) as Resource
 	assert_object(config) \
 		.override_failure_message("%s — ресурс ActionPresentationConfig" % CONFIG_PATH) \
 		.is_not_null()
@@ -453,4 +453,4 @@ func _has_property(resource: Resource, property_name: String) -> bool:
 func _load_script(path: String) -> GDScript:
 	if not FileAccess.file_exists(path):
 		return null
-	return load(path) as GDScript
+	return load(ResourceUID.path_to_uid(path)) as GDScript

@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://bpniot67r2jmt"]
 
 [resource]
 resource_name = "ops_cable"

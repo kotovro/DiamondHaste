@@ -220,4 +220,4 @@ func _require_script_method(script: Script, method: StringName, contract: String
 func _load_script(path: String) -> GDScript:
 	if not FileAccess.file_exists(path):
 		return null
-	return load(path) as GDScript
+	return load(ResourceUID.path_to_uid(path)) as GDScript

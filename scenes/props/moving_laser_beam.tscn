@@ -1,9 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=4 format=3 uid="uid://h61mnso5c8xd"]
 
-[ext_resource type="PackedScene" path="res://scenes/props/laser_beam.tscn" id="1_laser"]
-[ext_resource type="Script" path="res://scripts/components/motion/path_mover.gd" id="2_mover"]
-[ext_resource type="Script" path="res://scripts/components/motion/path_rails.gd" id="3_rails"]
-[ext_resource type="Resource" path="res://data/path_mover_config.tres" id="4_config"]
+[ext_resource type="PackedScene" uid="uid://cdltrm3l1o00a" path="res://scenes/props/laser_beam.tscn" id="1_laser"]
+[ext_resource type="Script" uid="uid://dva3jdwvrun0e" path="res://scripts/components/motion/path_mover.gd" id="2_mover"]
+[ext_resource type="Script" uid="uid://br3li402303t4" path="res://scripts/components/motion/path_rails.gd" id="3_rails"]
+[ext_resource type="Resource" uid="uid://c2p3g7nkyn7ny" path="res://data/path_mover_config.tres" id="4_config"]
 
 [node name="MovingLaser" type="Node3D"]
 

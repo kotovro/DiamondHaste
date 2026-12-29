@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Прочность алмаза в настоящей физике: удар об пол определяется по смене скорости.
 
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 ## Расстояние от центра алмаза до острия павильона, м.
 const DIAMOND_BOTTOM := 0.222
 

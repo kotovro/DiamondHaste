@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Пересоздание содержимого секции при сбросе (DIA-12, T-25): вместо «вернуть объекты
 ## в исходное состояние» Content удаляется и создаётся заново из той же сцены.
 
-const CONTENT_SCENE := preload("res://scenes/sections/test_content.tscn")
+const CONTENT_SCENE := preload("uid://dd2si5u4ferpd")
 
 var level: LevelRoot
 var section: SectionRoot

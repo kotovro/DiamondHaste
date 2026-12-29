@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://tw17n8ltldjy"]
 
-[ext_resource type="Material" path="res://assets/materials/ops/ops_metal_dark.tres" id="1_8tctp"]
-[ext_resource type="Material" path="res://assets/materials/ops/ops_cable.tres" id="2_johl3"]
-[ext_resource type="Material" path="res://assets/materials/ops/ops_metal.tres" id="3_sy8ab"]
+[ext_resource type="Material" uid="uid://doxptfpae3t7i" path="res://assets/materials/ops/ops_metal_dark.tres" id="1_8tctp"]
+[ext_resource type="Material" uid="uid://bpniot67r2jmt" path="res://assets/materials/ops/ops_cable.tres" id="2_johl3"]
+[ext_resource type="Material" uid="uid://f50woe434a66" path="res://assets/materials/ops/ops_metal.tres" id="3_sy8ab"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_q5e73"]
 size = Vector3(0.6, 0.04, 4)

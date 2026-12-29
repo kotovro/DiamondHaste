@@ -1,7 +1,7 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=8 format=3 uid="uid://kqpvww1n11lr"]
 
-[ext_resource type="Script" path="res://scripts/level/checkpoint.gd" id="1_checkpoint"]
-[ext_resource type="Resource" path="res://data/checkpoint_config.tres" id="2_config"]
+[ext_resource type="Script" uid="uid://b1vmwb1ad0580" path="res://scripts/level/checkpoint.gd" id="1_checkpoint"]
+[ext_resource type="Resource" uid="uid://cnefr0664soog" path="res://data/checkpoint_config.tres" id="2_config"]
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_pad"]
 top_radius = 1.5

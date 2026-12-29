@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="LevelAudioConfig" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="LevelAudioConfig" load_steps=2 format=3 uid="uid://dojw31btwgmea"]
 
-[ext_resource type="Script" path="res://scripts/level/level_audio_config.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://dqj08v4y1kwfs" path="res://scripts/level/level_audio_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")

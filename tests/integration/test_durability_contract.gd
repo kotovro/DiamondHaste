@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## Контракт компонента прочности (DIA-13, T-31): одна и та же логика для алмаза и ящика.
 ## Сейчас реализация одна — DurabilityComponent; тест проверяет то, что обязаны уметь все.
 
-const DIAMOND_CONFIG := preload("res://data/diamond_durability.tres")
-const CRATE_CONFIG := preload("res://data/training_crate_durability.tres")
+const DIAMOND_CONFIG := preload("uid://gyr5k7j6sw0p")
+const CRATE_CONFIG := preload("uid://ckho8xl6ll3hi")
 
 var component: DurabilityComponent
 

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="ActionConfig" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ActionConfig" load_steps=2 format=3 uid="uid://difd676r7tr6x"]
 
-[ext_resource type="Script" path="res://scripts/player/action_config.gd" id="1_action_config"]
+[ext_resource type="Script" uid="uid://ck0d7fxyc7l7w" path="res://scripts/player/action_config.gd" id="1_action_config"]
 
 [resource]
 script = ExtResource("1_action_config")

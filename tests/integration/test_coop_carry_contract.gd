@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Контракт модели совместного несения (DIA-50, T-31): его обязана проходить любая
 ## реализация — сейчас BalanceCarry, позже RigidCarry (крена нет, падений нет).
 
-const CONFIG := preload("res://data/coop_carry_config.tres")
+const CONFIG := preload("uid://c5ctr725kd4kd")
 
 var model: BalanceCarry
 

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="CaughtFeedbackConfig" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="CaughtFeedbackConfig" load_steps=2 format=3 uid="uid://ci4xp6h0rxilo"]
 
-[ext_resource type="Script" path="res://scripts/player/caught_feedback_config.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://dl8txp526tr0m" path="res://scripts/player/caught_feedback_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")

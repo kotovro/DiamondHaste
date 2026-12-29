@@ -11,7 +11,7 @@ RPC, сигналы этого модуля и `Authority` (`docs/tech/game-flow
 | `network.gd` | без `class_name`, `Node`, автозагрузка `Network` | хост/клиент, авторизация `SceneMultiplayer`, сигналы сессии, причина конца |
 | `authority.gd` | `Authority` — логика (`RefCounted`) | роль машины в сети конкретного узла: `is_host(node) -> bool` |
 
-Автозагрузка объявлена в `project.godot`: `Network="*res://scripts/net/network.gd"` —
+Автозагрузка объявлена в `project.godot`: `Network="*uid://h35u3fgidm8c"` (UID скрипта) —
 глобальное состояние, разрешённое `ARCHITECTURE.md`. `Authority` — не автозагрузка и не
 транспорт: экземпляр передаётся узлу через `bind_authority(value: Authority)`.
 

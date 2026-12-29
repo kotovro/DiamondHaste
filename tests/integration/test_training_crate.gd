@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## Учебный ящик (DIA-13, T-32): структура, разрушение прячет меш и снимает коллизию,
 ## восстановление возвращает целым.
 
-const CRATE_SCENE := preload("res://scenes/props/training_crate.tscn")
-const CRATE_CONFIG := preload("res://data/training_crate_durability.tres")
+const CRATE_SCENE := preload("uid://bn7qqfro1ax7x")
+const CRATE_CONFIG := preload("uid://ckho8xl6ll3hi")
 
 var crate: TrainingCrate
 

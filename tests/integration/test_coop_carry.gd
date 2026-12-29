@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 ## Совместное несение (DIA-50): подхват вторым и состояние пары доезжают до пиров.
 
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 var diamond: Diamond
 var player: Player

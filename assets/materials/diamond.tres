@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://bj5uyotme1sch"]
 
 [resource]
 resource_name = "Diamond"

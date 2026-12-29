@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Звук уровня (DIA-31): начало, чекпоинт и финал играют по событиям уровня,
 ## звук не идёт по сети и живёт на шине SFX (docs/audio/SOUND.md).
 
-const LEVEL_SCENE := preload("res://scenes/level/test_level.tscn")
+const LEVEL_SCENE := preload("uid://cbbi381tpniqw")
 
 var level: LevelRoot
 var audio: LevelAudio

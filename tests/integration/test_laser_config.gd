@@ -3,8 +3,8 @@ extends GdUnitTestSuite
 ## Высота прыжка — из movement_config.tres и гравитации проекта, рост — из сцены персонажа.
 
 const CONFIG_PATH := "res://data/laser_config.tres"
-const MOVEMENT := preload("res://data/movement_config.tres")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const MOVEMENT := preload("uid://br2c2cremaumf")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 ## Запас между верхом луча и высотой прыжка без алмаза, м (plan.md, опора К5).
 const JUMP_CLEARANCE := 0.3
 
@@ -12,7 +12,7 @@ var config: LaserConfig
 
 
 func before_test() -> void:
-	config = load(CONFIG_PATH) as LaserConfig
+	config = load(ResourceUID.path_to_uid(CONFIG_PATH)) as LaserConfig
 
 
 func test_config_is_laser_config() -> void:

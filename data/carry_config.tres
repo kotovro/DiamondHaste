@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="CarryConfig" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="CarryConfig" load_steps=2 format=3 uid="uid://cxy8oly40rj5u"]
 
-[ext_resource type="Script" path="res://scripts/player/carry_config.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://cemq1tjlopaao" path="res://scripts/player/carry_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")

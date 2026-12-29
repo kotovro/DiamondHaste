@@ -4,9 +4,9 @@ extends Node3D
 ## Quaternius UAL (риг совпадает с нашим, поэтому треки просто переадресуются на наш скелет).
 ## Не игровой контент — инструмент для итерации по ассету.
 
-const CHARACTER := preload("res://assets/models/character_thief.glb")
-const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
-const SKIN_CATALOG := preload("res://data/skins/catalog.tres")
+const CHARACTER := preload("uid://rp2tags05jq")
+const ANIM_LIBRARY := preload("uid://b0xukofx7qwht")
+const SKIN_CATALOG := preload("uid://cr0ldapex67pr")
 ## Какой скин показывать в превью: 1 — хост (оранжевый), 2 — клиент (синий).
 @export var preview_peer: int = 2
 

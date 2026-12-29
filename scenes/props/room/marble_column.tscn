@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cf8tcp2mukev"]
 
-[ext_resource type="Material" path="res://assets/materials/bank/bank_marble_column.tres" id="1_2gay4"]
+[ext_resource type="Material" uid="uid://d30e6pajujiqw" path="res://assets/materials/bank/bank_marble_column.tres" id="1_2gay4"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_gn45v"]
 height = 5.9

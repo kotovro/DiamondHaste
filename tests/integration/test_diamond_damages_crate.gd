@@ -3,8 +3,8 @@ extends GdUnitTestSuite
 ## Логика вынесена в Diamond._damage_bodies — тестируется без физики (contact_monitor и
 ## get_colliding_bodies проверяются в двухоконной проверке).
 
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
-const CRATE_SCENE := preload("res://scenes/props/training_crate.tscn")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
+const CRATE_SCENE := preload("uid://bn7qqfro1ax7x")
 
 
 func test_damages_body_with_durability_component() -> void:

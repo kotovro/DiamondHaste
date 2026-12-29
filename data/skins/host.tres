@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="CharacterSkin" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="CharacterSkin" load_steps=2 format=3 uid="uid://bl7hsbb07gi4c"]
 
-[ext_resource type="Script" path="res://scripts/player/character_skin.gd" id="1_skin"]
+[ext_resource type="Script" uid="uid://u643ry2bclrj" path="res://scripts/player/character_skin.gd" id="1_skin"]
 
 [resource]
 script = ExtResource("1_skin")

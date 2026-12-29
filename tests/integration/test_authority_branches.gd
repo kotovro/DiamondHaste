@@ -2,9 +2,9 @@ extends GdUnitTestSuite
 ## Роль машины в ветках потребителей Authority: с FakeAuthority(false) хост-ветка
 ## не выполняется, с FakeAuthority(true) поведение прежнее.
 
-const DIAMOND_DURABILITY := preload("res://data/diamond_durability.tres")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
-const LASER_SCENE := preload("res://scenes/props/laser_beam.tscn")
+const DIAMOND_DURABILITY := preload("uid://gyr5k7j6sw0p")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
+const LASER_SCENE := preload("uid://cdltrm3l1o00a")
 
 
 func test_durability_component_client_ignores_host_actions() -> void:

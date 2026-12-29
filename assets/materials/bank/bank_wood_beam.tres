@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://b410uslxxj0a7"]
 
 [resource]
 resource_name = "bank_wood_beam"
