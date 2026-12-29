@@ -44,7 +44,7 @@ _subresources={
 "Diamond": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/diamond.tres",
-"use_external/path": "res://assets/materials/diamond.tres"
+"use_external/path": "uid://bj5uyotme1sch"
 }
 }
 }
