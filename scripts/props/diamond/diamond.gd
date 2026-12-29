@@ -50,6 +50,8 @@ const DISTANCE_TOLERANCE := 0.5
 
 @export var config: DiamondConfig
 
+var _authority: Authority = Authority.new()
+
 ## Кто несёт алмаз (peer id) или 0. Меняется только событием от хоста.
 var carrier_id := 0:
 	set(value):
@@ -60,13 +62,10 @@ var carrier_id := 0:
 			_apply_physics_mode()
 		carrier_changed.emit(value)
 
-## Текущая прочность. Меняется только событием от хоста; источник — компонент Durability.
+## Текущая прочность только для чтения; пишет её только компонент по событию хоста.
 var durability_value: float:
 	get:
 		return durability_component.current() if durability_component != null else 0.0
-	set(value):
-		if durability_component != null:
-			durability_component.rules.current = value
 
 ## Второй носильщик при совместном несении (DIA-50); приходит событием от хоста.
 var second_carrier_id := 0
@@ -79,10 +78,6 @@ var net_balance := Vector2.ZERO
 
 ## Только на хосте: правила переноса. Прочность — у компонента Durability (DIA-13).
 var rules: CarryRules
-
-var durability: Durability:
-	get:
-		return durability_component.rules
 
 @onready var durability_component: DurabilityComponent = $Durability
 @onready var coop_carry: CoopCarry = $CoopCarry
@@ -120,6 +115,10 @@ func _ready() -> void:
 	_apply_physics_mode()
 
 
+func bind_authority(value: Authority) -> void:
+	_authority = value
+
+
 func is_carried() -> bool:
 	return carrier_id != 0
 
@@ -134,8 +133,9 @@ func is_coop() -> bool:
 	return carrier_id != 0 and second_carrier_id != 0
 
 
+## Роль этой машины в сети узла алмаза (хост управляет состоянием).
 func is_host() -> bool:
-	return multiplayer.is_server()
+	return _authority.is_host(self)
 
 
 func max_durability() -> float:
@@ -373,7 +373,7 @@ func _simulate_on_host(delta: float) -> void:
 	if impact > 0.0:
 		_damage_colliding_bodies(impact)
 
-	if global_position.y < config.kill_height and not durability.is_broken():
+	if global_position.y < config.kill_height and not durability_component.is_broken():
 		durability_component.destroy()
 
 	if rules.state == CarryRules.State.THROWN:

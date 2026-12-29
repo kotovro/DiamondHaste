@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dv43deowvkqdt"]
 
-[ext_resource type="Material" path="res://assets/materials/bank/bank_steel_dark.tres" id="1_rgaw6"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_wood_dark.tres" id="2_qdbpi"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_gold.tres" id="3_vpuj2"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_steel.tres" id="4_ix85v"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_marble_column.tres" id="5_my0lu"]
+[ext_resource type="Material" uid="uid://bsstlxn6f0y3h" path="res://assets/materials/bank/bank_steel_dark.tres" id="1_rgaw6"]
+[ext_resource type="Material" uid="uid://bwqmiacfmoy6j" path="res://assets/materials/bank/bank_wood_dark.tres" id="2_qdbpi"]
+[ext_resource type="Material" uid="uid://csffvdhegmiql" path="res://assets/materials/bank/bank_gold.tres" id="3_vpuj2"]
+[ext_resource type="Material" uid="uid://2recjmhq1l67" path="res://assets/materials/bank/bank_steel.tres" id="4_ix85v"]
+[ext_resource type="Material" uid="uid://d30e6pajujiqw" path="res://assets/materials/bank/bank_marble_column.tres" id="5_my0lu"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_6akvl"]
 size = Vector3(3.6, 4.6, 0.5)

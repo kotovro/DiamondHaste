@@ -24,6 +24,7 @@ signal calmed
 
 var touch: LaserTouch
 
+var _authority: Authority = Authority.new()
 var _material: StandardMaterial3D
 var _blink: Tween
 
@@ -44,6 +45,10 @@ func _ready() -> void:
 	_build()
 	_touch_area.body_entered.connect(_on_body_entered)
 	_show_calm()
+
+
+func bind_authority(value: Authority) -> void:
+	_authority = value
 
 
 # --- Контракт препятствия ------------------------------------------------------
@@ -85,10 +90,10 @@ func get_beam_segment() -> PackedVector3Array:
 func _on_body_entered(body: Node3D) -> void:
 	if body is Player:
 		var is_own := body.is_multiplayer_authority()
-		if Obstacle.judges_here(Obstacle.Target.PLAYER, is_own, _is_host()) and touch.counts(Obstacle.Target.PLAYER):
+		if Obstacle.judges_here(Obstacle.Target.PLAYER, is_own, _authority.is_host(self)) and touch.counts(Obstacle.Target.PLAYER):
 			request_report_player_touch.rpc_id(1, _closest_on_beam(body.global_position))
 	elif body is Diamond:
-		if Obstacle.judges_here(Obstacle.Target.DIAMOND, false, _is_host()):
+		if Obstacle.judges_here(Obstacle.Target.DIAMOND, false, _authority.is_host(self)):
 			_host_trip(Obstacle.Target.DIAMOND, 0, _closest_on_beam(body.global_position))
 
 
@@ -97,7 +102,7 @@ func _on_body_entered(body: Node3D) -> void:
 ## навредит только самой команде (К14), но явно далёкий отчёт отсекается.
 @rpc("any_peer", "call_local", "reliable")
 func request_report_player_touch(point: Vector3) -> void:
-	if not _is_host():
+	if not _authority.is_host(self):
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if sender == 0:
@@ -109,7 +114,7 @@ func request_report_player_touch(point: Vector3) -> void:
 
 ## Хост: засчитать касание и разослать событие.
 func _host_trip(target: Obstacle.Target, actor_id: int, point: Vector3) -> void:
-	if not _is_host() or not touch.counts(target):
+	if not _authority.is_host(self) or not touch.counts(target):
 		return
 	_apply_tripped.rpc(target, actor_id, point)
 
@@ -188,10 +193,6 @@ func _show_alarm(point: Vector3) -> void:
 
 
 # --- Внутреннее ----------------------------------------------------------------
-
-func _is_host() -> bool:
-	return multiplayer.is_server()
-
 
 func _closest_on_beam(point: Vector3) -> Vector3:
 	var segment := get_beam_segment()

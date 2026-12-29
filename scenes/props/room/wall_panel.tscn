@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://o3uc7in2ou5i"]
 
-[ext_resource type="Material" path="res://assets/materials/bank/bank_wood_dark.tres" id="1_3hcaj"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_gold.tres" id="2_5hnfg"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_wood_beam.tres" id="3_wqrcx"]
+[ext_resource type="Material" uid="uid://bwqmiacfmoy6j" path="res://assets/materials/bank/bank_wood_dark.tres" id="1_3hcaj"]
+[ext_resource type="Material" uid="uid://csffvdhegmiql" path="res://assets/materials/bank/bank_gold.tres" id="2_5hnfg"]
+[ext_resource type="Material" uid="uid://b410uslxxj0a7" path="res://assets/materials/bank/bank_wood_beam.tres" id="3_wqrcx"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_7c0hu"]
 size = Vector3(4, 1.3, 0.1)

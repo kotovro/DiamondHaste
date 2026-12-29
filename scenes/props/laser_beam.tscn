@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cdltrm3l1o00a"]
 
-[ext_resource type="Script" path="res://scripts/props/obstacles/laser_beam.gd" id="1_script"]
-[ext_resource type="Resource" path="res://data/laser_config.tres" id="2_config"]
-[ext_resource type="Script" path="res://scripts/props/obstacles/laser_audio.gd" id="3_audio_script"]
-[ext_resource type="Resource" path="res://data/laser_audio_config.tres" id="4_audio_config"]
-[ext_resource type="AudioStreamWAV" path="res://audio/sfx/laser/laser_hum_loop.wav" id="5_hum"]
-[ext_resource type="AudioStreamWAV" path="res://audio/sfx/laser/laser_tripped_01.wav" id="6_zap"]
+[ext_resource type="Script" uid="uid://bihnm68hrxv2y" path="res://scripts/props/obstacles/laser_beam.gd" id="1_script"]
+[ext_resource type="Resource" uid="uid://dx6ve6s58q2cp" path="res://data/laser_config.tres" id="2_config"]
+[ext_resource type="Script" uid="uid://dk20cb4ncby6o" path="res://scripts/props/obstacles/laser_audio.gd" id="3_audio_script"]
+[ext_resource type="Resource" uid="uid://bjtsn6md034fi" path="res://data/laser_audio_config.tres" id="4_audio_config"]
+[ext_resource type="AudioStreamWAV" uid="uid://dqpe8hu861t1k" path="res://audio/sfx/laser/laser_hum_loop.wav" id="5_hum"]
+[ext_resource type="AudioStreamWAV" uid="uid://bo1suexhspn" path="res://audio/sfx/laser/laser_tripped_01.wav" id="6_zap"]
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_beam"]
 top_radius = 0.025

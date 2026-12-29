@@ -12,12 +12,12 @@ config_version=5
 
 config/name="Diamond Heist"
 config/description="Кооперативная игра для двух игроков по сети: вынести алмаз из банка."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="uid://d1omk3im5uc37"
 config/features=PackedStringArray("4.7")
 
 [autoload]
 
-Network="*res://scripts/net/network.gd"
+Network="*uid://h35u3fgidm8c"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [debug]

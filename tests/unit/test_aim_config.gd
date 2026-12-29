@@ -220,7 +220,7 @@ func test_config_is_assigned_to_aim_node_in_player_scene() -> void:
 		.is_true()
 	if not FileAccess.file_exists(PLAYER_SCENE_PATH):
 		return
-	var scene := load(PLAYER_SCENE_PATH) as PackedScene
+	var scene := load(ResourceUID.path_to_uid(PLAYER_SCENE_PATH)) as PackedScene
 	assert_object(scene).override_failure_message("%s — сцена персонажа" % PLAYER_SCENE_PATH).is_not_null()
 	if scene == null:
 		return
@@ -255,7 +255,7 @@ func _load_config(path: String) -> Resource:
 		.is_true()
 	if not FileAccess.file_exists(path):
 		return null
-	var resource := load(path) as Resource
+	var resource := load(ResourceUID.path_to_uid(path)) as Resource
 	assert_object(resource) \
 		.override_failure_message("%s — ресурс (plan.md, «Файлы»)" % path) \
 		.is_not_null()

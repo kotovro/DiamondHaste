@@ -32,6 +32,8 @@ signal full_state_applied()
 
 var flow := LevelFlow.new()
 
+var _authority: Authority = Authority.new()
+
 var _diamond: Diamond
 var _sections: Array[SectionRoot] = []
 var _checkpoints: Array[Checkpoint] = []
@@ -65,6 +67,10 @@ func _ready() -> void:
 	_arm_timer.timeout.connect(_on_arm_timer_timeout)
 	add_child(_arm_timer)
 	multiplayer.peer_connected.connect(_on_peer_connected)
+
+
+func bind_authority(value: Authority) -> void:
+	_authority = value
 
 
 func bind_diamond(diamond: Diamond) -> void:
@@ -102,7 +108,7 @@ func is_finished() -> bool:
 
 ## Единственный вход для всех причин сброса. Только хост; во время тревоги — ничего (T-17).
 func report_caught(cause: SectionReset.Cause, actor_id: int) -> void:
-	if not multiplayer.is_server() or flow.is_alarm() or flow.is_finished():
+	if not _authority.is_host(self) or flow.is_alarm() or flow.is_finished():
 		return
 	_apply_alarm_started.rpc(cause, actor_id)
 	_reset_timer.start(config.reset_delay)
@@ -117,7 +123,7 @@ func request_report_checkpoint(index: int) -> void:
 ## Проверка отчёта на хосте: отправитель — носильщик, чекпоинт следующий, позиция в допуске.
 ## true — чекпоинт засчитан и разослан.
 func _host_report_checkpoint(sender_id: int, index: int) -> bool:
-	if not multiplayer.is_server() or _diamond == null:
+	if not _authority.is_host(self) or _diamond == null:
 		return false
 	if not _diamond.is_carried_by(sender_id):
 		return false
@@ -149,7 +155,7 @@ func checkpoints() -> Array[Checkpoint]:
 func start_level(index: int) -> bool:
 	if not flow.start(index):
 		return false
-	if multiplayer.is_server():
+	if _authority.is_host(self):
 		_apply_level_started.rpc(index)
 	return true
 
@@ -205,7 +211,7 @@ func _apply_level_started(index: int) -> void:
 	if checkpoint != null:
 		for player: Player in _local_players():
 			player.respawn_at(checkpoint.spawn_point(player.get_multiplayer_authority()))
-		if multiplayer.is_server() and is_instance_valid(_diamond):
+		if _authority.is_host(self) and is_instance_valid(_diamond):
 			_diamond.place_at(checkpoint.diamond_point.global_transform)
 	_start_clocks()
 	level_started.emit(_checkpoint_id(index))
@@ -229,7 +235,7 @@ func _apply_section_reset(index: int) -> void:
 	var checkpoint := checkpoint_at(index)
 	# Алмаз возвращается к текущему чекпоинту, а не к началу уровня (T-24): неважно,
 	# несли его, положили на пол или бросили — секция начинается с чекпоинта.
-	if multiplayer.is_server() and is_instance_valid(_diamond):
+	if _authority.is_host(self) and is_instance_valid(_diamond):
 		if checkpoint != null:
 			_diamond.place_at(checkpoint.diamond_point.global_transform)
 		else:
@@ -288,12 +294,12 @@ func _apply_full_state(state: Dictionary) -> void:
 # --- Причины (только хост) -----------------------------------------------------
 
 func _on_diamond_destroyed() -> void:
-	if multiplayer.is_server():
+	if _authority.is_host(self):
 		report_caught(SectionReset.Cause.DIAMOND_DESTROYED, 0)
 
 
 func _on_reset_timer_timeout() -> void:
-	if not multiplayer.is_server():
+	if not _authority.is_host(self):
 		return
 	# Возврат к чекпоинту делает _apply_section_reset (алмаз, игроки, Content) — здесь только запуск.
 	_apply_section_reset.rpc(flow.current)
@@ -323,7 +329,7 @@ func _on_arm_timer_timeout() -> void:
 
 
 func _on_peer_connected(peer_id: int) -> void:
-	if not multiplayer.is_server():
+	if not _authority.is_host(self):
 		return
 	var state := {
 		"index": flow.current,
@@ -388,7 +394,7 @@ func _on_carriers_changed(_peer_id: int) -> void:
 
 ## Отправить отчёт хосту (клиент) или проверить сразу (хост).
 func _do_report(peer_id: int, index: int) -> void:
-	if multiplayer.is_server():
+	if _authority.is_host(self):
 		_host_report_checkpoint(peer_id, index)
 	elif multiplayer.multiplayer_peer is not OfflineMultiplayerPeer:
 		request_report_checkpoint.rpc_id(1, index)

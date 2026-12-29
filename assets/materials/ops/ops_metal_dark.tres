@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://doxptfpae3t7i"]
 
 [resource]
 resource_name = "ops_metal_dark"

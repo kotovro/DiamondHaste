@@ -2,9 +2,9 @@ extends GdUnitTestSuite
 ## Подвижный лазер (DIA-14): PathMover двигает цель от часов секции, секция раздаёт часы,
 ## уровень ставит их на паузу и сбрасывает, движущаяся Area3D ловит стоящего игрока.
 
-const MOVING := preload("res://scenes/props/moving_laser_beam.tscn")
-const LEVEL := preload("res://scenes/level/test_level.tscn")
-const PLAYER := preload("res://scenes/player/player.tscn")
+const MOVING := preload("uid://h61mnso5c8xd")
+const LEVEL := preload("uid://cbbi381tpniqw")
+const PLAYER := preload("uid://dcmb4jjjgtljl")
 
 
 func test_mover_moves_target_by_clock() -> void:

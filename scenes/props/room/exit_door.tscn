@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dvjqhmeg4mxf"]
 
-[ext_resource type="Material" path="res://assets/materials/bank/bank_wood_dark.tres" id="1_j5esa"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_glass.tres" id="2_bj3hi"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_gold.tres" id="3_7674t"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_exit_glow.tres" id="4_8ne3w"]
+[ext_resource type="Material" uid="uid://bwqmiacfmoy6j" path="res://assets/materials/bank/bank_wood_dark.tres" id="1_j5esa"]
+[ext_resource type="Material" uid="uid://cvtsjpd88o46m" path="res://assets/materials/bank/bank_glass.tres" id="2_bj3hi"]
+[ext_resource type="Material" uid="uid://csffvdhegmiql" path="res://assets/materials/bank/bank_gold.tres" id="3_7674t"]
+[ext_resource type="Material" uid="uid://c13uw31odmd5j" path="res://assets/materials/bank/bank_exit_glow.tres" id="4_8ne3w"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_vy68k"]
 size = Vector3(3.2, 3.9, 0.35)

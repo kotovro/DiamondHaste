@@ -7,7 +7,7 @@ extends RefCounted
 ## `Network`: пути RPC считаются от root_path и у пиров совпадают. Автозагрузка `/root/Network`
 ## живёт вне корней и в этих тестах не участвует.
 
-const NETWORK_SCRIPT := preload("res://scripts/net/network.gd")
+const NETWORK_SCRIPT := preload("uid://h35u3fgidm8c")
 
 
 ## Хост и первый клиент. Корни добавляются в `suite`, поэтому тест владеет их временем жизни.

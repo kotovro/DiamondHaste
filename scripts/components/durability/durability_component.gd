@@ -18,17 +18,24 @@ signal full_state_applied
 
 @export var config: DurabilityConfig
 
-var rules: Durability
+var _rules: Durability
+var _authority: Authority = Authority.new()
+
+
+func bind_authority(value: Authority) -> void:
+	_authority = value
 
 
 func _ready() -> void:
 	if config == null:
 		config = DurabilityConfig.new()
-	rules = Durability.from_config(config)
-	rules.changed.connect(_on_rules_changed)
-	rules.stage_changed.connect(func(stage: int, previous: int) -> void:
+	_rules = Durability.from_config(config)
+	_rules.changed.connect(_on_rules_changed)
+	_rules.stage_changed.connect(func(stage: int, previous: int) -> void:
 		stage_changed.emit(stage, previous))
-	rules.broken.connect(_on_rules_broken)
+	_rules.damaged.connect(func(amount: float, current: float, maximum: float) -> void:
+		damaged.emit(amount, current, maximum))
+	_rules.broken.connect(_on_rules_broken)
 
 
 ## Первый компонент прочности среди детей узла (или null): «кто бьёт по ящику» (T-32).
@@ -40,47 +47,47 @@ static func of(node: Node) -> DurabilityComponent:
 
 
 func current() -> float:
-	return rules.current
+	return _rules.current
 
 
 func maximum() -> float:
-	return rules.maximum
+	return _rules.maximum
 
 
 func ratio() -> float:
-	return rules.ratio()
+	return _rules.ratio()
 
 
 func stage() -> Durability.Stage:
-	return rules.stage()
+	return _rules.stage()
 
 
 func is_broken() -> bool:
-	return rules.is_broken()
+	return _rules.is_broken()
 
 
 ## Хост: удар со сменой скорости impact_speed. Возвращает фактически нанесённый урон.
-## Урон считает логика, рассылку делает событие: значение прочности везде одинаково.
+## Урон считает логика, состояние меняет только RPC через _rules.apply_damage().
 func apply_impact(impact_speed: float) -> float:
-	if not _is_host():
+	if not _authority.is_host(self):
 		return 0.0
-	var damage := minf(rules.damage_for_impact(impact_speed), rules.current)
-	if damage <= 0.0:
+	var damage := minf(_rules.damage_for_impact(impact_speed), _rules.current)
+	if not is_finite(damage) or damage <= 0.0:
 		return 0.0
-	_apply_durability.rpc(rules.current - damage, damage)
+	_apply_durability.rpc(damage)
 	return damage
 
 
 ## Хост: мгновенное разрушение (алмаз упал за пределы уровня, ящик разбит).
 func destroy() -> void:
-	if not _is_host():
+	if not _authority.is_host(self):
 		return
 	_apply_destroy.rpc()
 
 
 ## Хост: восстановить прочность до максимума (чекпоинт, T-24).
 func restore() -> void:
-	if not _is_host():
+	if not _authority.is_host(self):
 		return
 	_apply_restore.rpc()
 
@@ -90,41 +97,27 @@ func apply_full_state(current: float) -> void:
 	set_current_remote(current)
 
 
-func _is_host() -> bool:
-	return multiplayer.is_server()
-
-
 @rpc("authority", "call_local", "reliable")
-func _apply_durability(new_current: float, damage: float) -> void:
-	var before := rules.stage()
-	var was_broken := rules.is_broken()
-	rules.current = new_current
-	rules.changed.emit(rules.current, rules.maximum)
-	if rules.stage() != before:
-		rules.stage_changed.emit(rules.stage(), before)
-	if damage > 0.0:
-		damaged.emit(damage, rules.current, rules.maximum)
-	if not was_broken and rules.is_broken():
-		rules.broken.emit()
+func _apply_durability(damage: float) -> void:
+	_rules.apply_damage(damage)
 
 
 @rpc("authority", "call_local", "reliable")
 func _apply_destroy() -> void:
-	rules.destroy()
+	_rules.destroy()
 
 
 @rpc("authority", "call_local", "reliable")
 func _apply_restore() -> void:
-	var was_broken := rules.is_broken()
-	rules.reset()
+	var was_broken := _rules.is_broken()
+	_rules.reset()
 	if was_broken:
 		restored.emit()
 
 
 ## Тихо выставить прочность (полное состояние): без сигнала «удар», только шкала.
 func set_current_remote(value: float) -> void:
-	rules.current = clampf(value, 0.0, rules.maximum)
-	durability_changed.emit(rules.current, rules.maximum)
+	_rules.set_current(value)
 
 
 func _on_rules_changed(current: float, maximum: float) -> void:

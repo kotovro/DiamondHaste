@@ -9,8 +9,8 @@ extends GdUnitTestSuite
 ## SceneReplicationConfig не должно быть ни `aiming`, ни `presentation` (T-07: дискретное —
 ## событием, синхронизатор — только положение). Остальные проверки репликатора не меняются.
 
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 
 func test_diamond_has_coop_carry_node() -> void:

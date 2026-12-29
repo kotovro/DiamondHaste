@@ -16,8 +16,8 @@ extends GdUnitTestSuite
 ## `_apply_action_presentation(&"id", true/false)`: `_apply_aim` (T-56) заменён общим каналом
 ## по решению владельца decision-01 = A. Ожидания прежних кейсов не ослаблены.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 const ACTION_CONFIG_PATH := "res://data/action_config.tres"
 
 ## Порог «поза изменилась», рад: движение клипа и дрейф позы ≈ 0,001.
@@ -340,7 +340,7 @@ func _find_skeleton(node: Node) -> Skeleton3D:
 func _put_down_seconds() -> float:
 	if not FileAccess.file_exists(ACTION_CONFIG_PATH):
 		return 0.0
-	var config := load(ACTION_CONFIG_PATH) as Resource
+	var config := load(ResourceUID.path_to_uid(ACTION_CONFIG_PATH)) as Resource
 	if config == null:
 		return 0.0
 	return float(config.get(&"put_down_seconds"))

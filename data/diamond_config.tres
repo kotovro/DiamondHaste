@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="DiamondConfig" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="DiamondConfig" load_steps=2 format=3 uid="uid://dyskk8xux3srj"]
 
-[ext_resource type="Script" path="res://scripts/props/diamond/diamond_config.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://dtrt7olg88aap" path="res://scripts/props/diamond/diamond_config.gd" id="1_cfg"]
 
 [resource]
 script = ExtResource("1_cfg")

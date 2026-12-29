@@ -21,12 +21,17 @@
 ### `Durability` — `durability.gd`
 - Роль: чистая логика запаса; исполняется на хосте, стадии считаются одинаково у всех.
 - API: `enum Stage { INTACT, DAMAGED, CRITICAL, BROKEN }`; сигналы `changed(current, maximum)`,
-  `stage_changed(stage, previous)`, `broken`; поля `maximum`, `current`, `min_impact_speed`,
-  `damage_per_speed`, `stage_thresholds`; `from_config()`/`from_durability_config()`;
-  `damage_for_impact(speed)`, `apply_impact(speed)` -> урон, `destroy()`,
-  `reset()`, `restore()`, `ratio()`, `is_broken()`, `stage()`, `static stage_for(ratio, thresholds)`.
+  `stage_changed(stage, previous)`, `damaged(amount, current, maximum)`, `broken`; поля `maximum`,
+  `current` (только чтение; меняется методами), `min_impact_speed`, `damage_per_speed`,
+  `stage_thresholds`; `from_config()`/`from_durability_config()`; `damage_for_impact(speed)`;
+  `apply_damage(amount) -> float` — единственный путь урона (нечисловой/отрицательный/нулевой
+  или после `broken` → 0 без сигналов, урон клампится остатком, порядок событий
+  `changed → stage_changed → damaged → broken`, возвращает фактический урон);
+  `apply_impact(speed)` = `apply_damage(damage_for_impact(speed))`; `destroy()`, `reset()`,
+  `restore()`, `set_current(value)` (догон полного состояния: только `changed`, без стадии/урона);
+  `ratio()`, `is_broken()`, `stage()`, `static stage_for(ratio, thresholds)`.
 - Зависит от: `DurabilityConfig`.
-- Используется: `DurabilityComponent`, `Diamond` (геттер `durability`), `tests/unit/test_durability.gd`.
+- Используется: `DurabilityComponent`, `tests/unit/test_durability.gd`.
 
 ### `DurabilityConfig` — `durability_config.gd`
 - Роль: числа баланса, одинаковые для любой сущности.
@@ -38,13 +43,22 @@
 
 ### `DurabilityComponent` — `durability_component.gd`
 - Роль: узел-адаптер; хранит `Durability`, принимает решения хоста и рассылает их RPC.
-- API: `@export config: DurabilityConfig`, `var rules: Durability`; сигналы `damaged(amount, current,
-  maximum)`, `durability_changed(current, maximum)`, `stage_changed(stage, previous)`, `destroyed`,
+- API: `@export config: DurabilityConfig`, `bind_authority(value: Authority)`; внутренний
+  `_rules: Durability` снаружи не отдаётся; сигналы `damaged(amount, current, maximum)`,
+  `durability_changed(current, maximum)`, `stage_changed(stage, previous)`, `destroyed`,
   `restored`, `full_state_applied`; `static of(node)`; чтение `current()`, `maximum()`,
-  `ratio()`, `stage()`, `is_broken()`; хост `apply_impact(speed)`, `destroy()`,
-  `restore()`; догон `apply_full_state(current)`, `set_current_remote(value)`; RPC `_apply_durability()`,
-  `_apply_destroy()`, `_apply_restore()` — `authority`, `call_local`, `reliable`.
-- Зависит от: `Durability`, `DurabilityConfig`, `multiplayer.is_server()`.
+  `ratio()`, `stage()`, `is_broken()`; хост `apply_impact(speed)`, `destroy()`, `restore()`;
+  догон `apply_full_state(current)`, `set_current_remote(value)`; RPC
+  `_apply_durability(damage: float)`, `_apply_destroy()`, `_apply_restore()` — `authority`,
+  `call_local`, `reliable`.
+- Единый переход: хост в `apply_impact()` считает урон и шлёт только его RPC, не меняя состояние
+  до вызова; на всех пирах, включая хоста, `_apply_durability()` вызывает
+  `_rules.apply_damage(damage)` — сигналы компонента `durability_changed → stage_changed → damaged
+  → destroyed` приходят из одного перехода без ручных записей и дублей. `apply_full_state()`
+  идёт через `_rules.set_current()` и испускает только `durability_changed` (без `damaged`,
+  `stage_changed`, `destroyed`; `full_state_applied` по-прежнему не испускается).
+- Зависит от: `Durability`, `DurabilityConfig`, `Authority` (`scripts/net/authority.gd`; по умолчанию
+  реальный `Authority.new()`, подмена — `bind_authority` до `add_child`).
 - Используется: `Diamond` (`$Durability`), `TrainingCrate` (`$Durability`), `DurabilityLook`,
   `DurabilityAudio`, `tests/integration/test_durability_contract.gd`.
 
@@ -89,11 +103,13 @@
 
 ## Границы и слабые места
 
-- `Diamond` читает и пишет чужое поле `durability_component.rules.current`, а геттер `durability`
-  отдаёт `Durability` наружу — обход API компонента.
+- Живой `Durability` снаружи компонента не отдаётся: `_rules` — внутреннее поле, состояние
+  меняется только узким API компонента и его RPC; поле `current` в логике тоже только для чтения.
+  `Diamond.durability` удалён, у `Diamond` остались `durability_value`, `max_durability()` и
+  публичный `durability_component`.
 - `full_state_applied` объявлен, но нигде не испускается: подписка `DurabilityLook` на него мертва.
-- Урон считается двумя путями: `Durability.apply_impact()` не используется узлом, который сам
-  вызывает `damage_for_impact()` и свой RPC.
+- `DurabilityComponent.apply_full_state()` при догоне не испускает `stage_changed`/`destroyed`:
+  вид и звук на подключившемся могут отставать от фактической стадии (известный долг, не в этой задаче).
 - Дубли API: `from_config()`/`from_durability_config()` — один и тот же конструктор под двумя
   именами (оставлен ради теста и старых вызовов).
 - `DurabilityLook` при чужом `material_override` создаёт новый `StandardMaterial3D` и теряет

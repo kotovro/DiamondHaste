@@ -1,7 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=3 format=3 uid="uid://dd2si5u4ferpd"]
 
-[ext_resource type="PackedScene" path="res://scenes/props/laser_beam.tscn" id="1_laser"]
-[ext_resource type="PackedScene" path="res://scenes/props/training_crate.tscn" id="2_crate"]
+[ext_resource type="PackedScene" uid="uid://cdltrm3l1o00a" path="res://scenes/props/laser_beam.tscn" id="1_laser"]
+[ext_resource type="PackedScene" uid="uid://bn7qqfro1ax7x" path="res://scenes/props/training_crate.tscn" id="2_crate"]
 
 [node name="TestContent" type="Node3D"]
 

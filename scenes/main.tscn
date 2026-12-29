@@ -1,15 +1,15 @@
 [gd_scene load_steps=9 format=3 uid="uid://d1omk3im5uc37"]
 
 [ext_resource type="Script" uid="uid://buimifpps8la2" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/level/first_room.tscn" id="2_level"]
-[ext_resource type="PackedScene" path="res://scenes/ui/main_menu.tscn" id="3_menu"]
+[ext_resource type="PackedScene" uid="uid://naakojq61lh" path="res://scenes/level/first_room.tscn" id="2_level"]
+[ext_resource type="PackedScene" uid="uid://dgn57uhhehewn" path="res://scenes/ui/main_menu.tscn" id="3_menu"]
 [ext_resource type="Script" uid="uid://crxogwxkkn1al" path="res://scripts/ui/hud.gd" id="4_hud"]
-[ext_resource type="Resource" path="res://data/hud_config.tres" id="5_hud_config"]
-[ext_resource type="PackedScene" path="res://scenes/ui/session_overlay.tscn" id="6_overlay"]
-[ext_resource type="Script" path="res://scripts/game_state/session.gd" id="7_session"]
-[ext_resource type="Resource" path="res://data/session_config.tres" id="8_session_config"]
-[ext_resource type="Script" path="res://scripts/save/progress_store.gd" id="9_progress"]
-[ext_resource type="Script" path="res://scripts/ui/hud_durability_scale.gd" id="10_durability_scale"]
+[ext_resource type="Resource" uid="uid://cityofu5qntyu" path="res://data/hud_config.tres" id="5_hud_config"]
+[ext_resource type="PackedScene" uid="uid://cy3g2hhd08pm3" path="res://scenes/ui/session_overlay.tscn" id="6_overlay"]
+[ext_resource type="Script" uid="uid://b5rrxvlvsu5h6" path="res://scripts/game_state/session.gd" id="7_session"]
+[ext_resource type="Resource" uid="uid://clv5k6ffxb5mm" path="res://data/session_config.tres" id="8_session_config"]
+[ext_resource type="Script" uid="uid://vsxwdoarla3l" path="res://scripts/save/progress_store.gd" id="9_progress"]
+[ext_resource type="Script" uid="uid://hpw8nbc1n53c" path="res://scripts/ui/hud_durability_scale.gd" id="10_durability_scale"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -26,7 +26,7 @@ script = ExtResource("9_progress")
 [node name="Players" type="Node3D" parent="."]
 
 [node name="PlayerSpawner" type="MultiplayerSpawner" parent="."]
-_spawnable_scenes = PackedStringArray("res://scenes/player/player.tscn")
+_spawnable_scenes = PackedStringArray("uid://dcmb4jjjgtljl")
 spawn_path = NodePath("../Players")
 
 [node name="OverviewCamera" type="Camera3D" parent="."]

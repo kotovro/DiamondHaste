@@ -9,12 +9,19 @@ extends RefCounted
 signal changed(current: float, maximum: float)
 ## Смена стадии: новая и предыдущая (previous — для звука/вида, «из какой в какую»).
 signal stage_changed(stage: int, previous: int)
+## Нанесён урон: фактически снято, остаток и максимум (до broken при разрушении).
+signal damaged(amount: float, current: float, maximum: float)
 signal broken
 
 enum Stage { INTACT, DAMAGED, CRITICAL, BROKEN }
 
 var maximum: float
-var current: float
+## Текущий запас только для чтения: меняется методами Durability.
+var current: float:
+	get:
+		return _current
+
+var _current: float
 ## Удары со сменой скорости не больше порога не повреждают, м/с.
 var min_impact_speed: float
 ## Урон за каждый м/с сверх порога.
@@ -27,7 +34,7 @@ func _init(p_maximum: float = 100.0, p_min_impact_speed: float = 3.5,
 		p_damage_per_speed: float = 8.0,
 		p_stage_thresholds: PackedFloat32Array = PackedFloat32Array([0.667, 0.333])) -> void:
 	maximum = p_maximum
-	current = p_maximum
+	_current = p_maximum
 	min_impact_speed = p_min_impact_speed
 	damage_per_speed = p_damage_per_speed
 	stage_thresholds = p_stage_thresholds
@@ -44,11 +51,11 @@ static func from_config(config: DurabilityConfig) -> Durability:
 
 
 func is_broken() -> bool:
-	return current <= 0.0
+	return _current <= 0.0
 
 
 func ratio() -> float:
-	return current / maximum if maximum > 0.0 else 0.0
+	return _current / maximum if maximum > 0.0 else 0.0
 
 
 ## Стадия по доле остатка. Граница входит в старшую стадию (ratio >= порог — ещё INTACT).
@@ -75,20 +82,27 @@ func damage_for_impact(impact_speed: float) -> float:
 	return (impact_speed - min_impact_speed) * damage_per_speed
 
 
-## Применить удар; возвращает фактически нанесённый урон.
-func apply_impact(impact_speed: float) -> float:
-	if is_broken():
+## Единственный путь урона: меняет запас, возвращает фактически нанесённый урон.
+## Нечисловой, отрицательный или нулевой урон ничего не делает и молчит.
+func apply_damage(amount: float) -> float:
+	if not is_finite(amount) or amount <= 0.0 or is_broken():
 		return 0.0
-	var damage := minf(damage_for_impact(impact_speed), current)
+	var damage := minf(amount, _current)
 	if damage <= 0.0:
 		return 0.0
 	var before := stage()
-	current -= damage
-	changed.emit(current, maximum)
+	_current -= damage
+	changed.emit(_current, maximum)
 	_emit_stage(before)
+	damaged.emit(damage, _current, maximum)
 	if is_broken():
 		broken.emit()
 	return damage
+
+
+## Применить удар; считает урон и делегирует в apply_damage(), возвращает нанесённый урон.
+func apply_impact(impact_speed: float) -> float:
+	return apply_damage(damage_for_impact(impact_speed))
 
 
 ## Мгновенное разрушение (например, алмаз упал за пределы уровня).
@@ -96,24 +110,30 @@ func destroy() -> void:
 	if is_broken():
 		return
 	var before := stage()
-	current = 0.0
-	changed.emit(current, maximum)
+	_current = 0.0
+	changed.emit(_current, maximum)
 	_emit_stage(before)
 	broken.emit()
 
 
 func reset() -> void:
-	if is_equal_approx(current, maximum):
+	if is_equal_approx(_current, maximum):
 		return
 	var before := stage()
-	current = maximum
-	changed.emit(current, maximum)
+	_current = maximum
+	changed.emit(_current, maximum)
 	_emit_stage(before)
 
 
 ## Синоним reset() для чекпоинта/сброса (T-32).
 func restore() -> void:
 	reset()
+
+
+## Выставить запас из полного состояния: только changed, без урона и смены стадии.
+func set_current(value: float) -> void:
+	_current = clampf(value, 0.0, maximum)
+	changed.emit(_current, maximum)
 
 
 func _emit_stage(before: Stage) -> void:

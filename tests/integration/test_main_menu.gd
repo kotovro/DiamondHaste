@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Меню подключения (coverage-analysis §6): занятость кнопок, ошибка, адрес и порт.
 ## Проверяется сцена целиком: раскладка `%`-узлов и проводка сигналов, а не только скрипт.
 
-const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
+const MENU_SCENE := preload("uid://dgn57uhhehewn")
 
 
 func before_test() -> void:

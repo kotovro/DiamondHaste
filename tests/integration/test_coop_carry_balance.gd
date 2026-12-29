@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## DIA-50, часть 5: узел CoopCarry — крен по разнице скоростей пары, «выровнять»,
 ## падение со снятием пары и скорость вдвоём.
 
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 var diamond: Diamond
 var player: Player

@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Выбор клипа аниматора (DIA-65; coverage-analysis §4.3): скорость и груз решают, какой клип
 ## играть. Регресс «с грузом снова бежит» ловится здесь — без сцены уровня и без кадров.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 ## [скорость по земле, вертикальная скорость, несёт, ожидаемый клип]
 const CLIP_CASES: Array = [

@@ -3,10 +3,10 @@ extends GdUnitTestSuite
 ## Без сети: локальный пир (id 1) — хост; персонаж «1» — свой, персонаж «2» — чужой.
 ## Касание засчитывается по сигналу tripped(target, actor_id, point).
 
-const LASER_SCENE := preload("res://scenes/props/laser_beam.tscn")
-const LASER_CONFIG := preload("res://data/laser_config.tres")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const LASER_SCENE := preload("uid://cdltrm3l1o00a")
+const LASER_CONFIG := preload("uid://dx6ve6s58q2cp")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 
 const PLAYER := Obstacle.Target.PLAYER
 const DIAMOND := Obstacle.Target.DIAMOND

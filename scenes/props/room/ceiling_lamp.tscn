@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dm6w2ar3fxddv"]
 
-[ext_resource type="Material" path="res://assets/materials/bank/bank_gold.tres" id="1_7ehie"]
-[ext_resource type="Material" path="res://assets/materials/bank/bank_lamp_glow.tres" id="2_twc2k"]
+[ext_resource type="Material" uid="uid://csffvdhegmiql" path="res://assets/materials/bank/bank_gold.tres" id="1_7ehie"]
+[ext_resource type="Material" uid="uid://cemjdet5wqiii" path="res://assets/materials/bank/bank_lamp_glow.tres" id="2_twc2k"]
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_rbrvp"]
 top_radius = 0.035

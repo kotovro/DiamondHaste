@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Контракт поставщика модификаторов движения (DIA-55; T-31).
 ## Список реализаций: PlayerCarry у сцены персонажа. Новая реализация — добавить сюда.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 
 func test_player_carry_is_registered_as_movement_modifier() -> void:

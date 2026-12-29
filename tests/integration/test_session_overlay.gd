@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## Оверлеи сессии (coverage-analysis §6): что видно в каждом состоянии, кнопки выхода,
 ## экран выбора старта и сообщение в меню. Вид не решает — только показывает.
 
-const OVERLAY_SCENE := preload("res://scenes/ui/session_overlay.tscn")
-const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
+const OVERLAY_SCENE := preload("uid://cy3g2hhd08pm3")
+const MENU_SCENE := preload("uid://dgn57uhhehewn")
 
 
 func before_test() -> void:

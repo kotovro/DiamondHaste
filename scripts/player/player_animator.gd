@@ -16,11 +16,11 @@ extends Node
 ## `rotation.y`, `rotation.z` и `position.x/z` его не касаются — `.z` держит `CaughtFeedback`
 ## (DIA-80), `Body.rotation` реплицируется.
 
-const ANIM_LIBRARY := preload("res://assets/models/animations/ual_standard.glb")
-const CARRY_CONFIG := preload("res://data/carry_pose_config.tres")
+const ANIM_LIBRARY := preload("uid://b0xukofx7qwht")
+const CARRY_CONFIG := preload("uid://b8xs0eccp4r11")
 ## Реестр презентации действий (DIA-98, T-60) — единственный источник «как показывать
 ## действие». Запасной путь на случай, если сцена не назначила свой (тест подменяет копией).
-const PRESENTATION_CONFIG := preload("res://data/action_presentation_config.tres")
+const PRESENTATION_CONFIG := preload("uid://oauqma0e68nl")
 const LOCOMOTION_CLIPS: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Jump"]
 ## Разница rest-поз кости меньше этого угла — считаем риги совпадающими, трек не добавляем.
 const REST_EPSILON_DEG := 0.5

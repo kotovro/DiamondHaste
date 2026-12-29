@@ -58,7 +58,7 @@ func test_every_obstacle_consequence_is_known() -> void:
 func _instantiate_obstacles() -> Array[Node]:
 	var result: Array[Node] = []
 	for path in TestWorld.list_files(PROPS_DIR, ".tscn"):
-		var scene := load(path) as PackedScene
+		var scene := load(ResourceUID.path_to_uid(path)) as PackedScene
 		if scene == null:
 			continue  # битые сцены ловит test_project_loads
 		var node: Node = auto_free(scene.instantiate())

@@ -5,11 +5,11 @@ extends GdUnitTestSuite
 ## Без сети: локальный пир (id 1) — хост; персонаж «1» — свой, «2» — чужой (стоит на своей точке).
 ## Состояние в момент сброса снимается обработчиком section_reset (_snapshot).
 
-const LASER_SCENE := preload("res://scenes/props/laser_beam.tscn")
-const LASER_CONFIG := preload("res://data/laser_config.tres")
-const SECTION_CONFIG := preload("res://data/section_config.tres")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const LASER_SCENE := preload("uid://cdltrm3l1o00a")
+const LASER_CONFIG := preload("uid://dx6ve6s58q2cp")
+const SECTION_CONFIG := preload("uid://b0d0owqwuoj6n")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 
 const SECTION_ID := "test_flow"
 ## Пауза до сброса в тестах, с: короче настоящей, но заметно дольше кадра.

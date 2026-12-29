@@ -16,8 +16,8 @@ extends GdUnitTestSuite
 ## конфиге действительно управляет длительностью, а не игнорируется прямым pick_up().
 ## DIA-84: отмена по LOST_ITEM проверяется на сцене, через правило PlayerActions.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 const ACTION_STATE_PATH := "res://scripts/player/action_state.gd"
 const ACTION_CONFIG_PATH := "res://data/action_config.tres"
 
@@ -476,7 +476,7 @@ func _load_data_config() -> Resource:
 		.override_failure_message("нет %s" % ACTION_CONFIG_PATH).is_true()
 	if not FileAccess.file_exists(ACTION_CONFIG_PATH):
 		return null
-	var config := load(ACTION_CONFIG_PATH) as Resource
+	var config := load(ResourceUID.path_to_uid(ACTION_CONFIG_PATH)) as Resource
 	assert_object(config).is_not_null()
 	return config
 
@@ -500,4 +500,4 @@ func _frames_for_slow_pick_up() -> int:
 func _load_script(path: String) -> GDScript:
 	if not FileAccess.file_exists(path):
 		return null
-	return load(path) as GDScript
+	return load(ResourceUID.path_to_uid(path)) as GDScript

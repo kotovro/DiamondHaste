@@ -30,8 +30,8 @@ extends GdUnitTestSuite
 ## Пока этих контрактов нет в коде, тесты красные по понятной причине; на момент прогона
 ## реализация уже в рабочем дереве, поэтому исход — зелёный (см. отчёт шага).
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 const ACTION_STATE_PATH := "res://scripts/player/action_state.gd"
 const ACTION_CONFIG_PATH := "res://data/action_config.tres"
 
@@ -1631,7 +1631,7 @@ func _frames(seconds: float) -> int:
 func _frames_for_put_down() -> int:
 	if not FileAccess.file_exists(ACTION_CONFIG_PATH):
 		return 1
-	var config := load(ACTION_CONFIG_PATH) as Resource
+	var config := load(ResourceUID.path_to_uid(ACTION_CONFIG_PATH)) as Resource
 	if config == null:
 		return 1
 	return maxi(1, ceili(float(config.get(&"put_down_seconds"))
@@ -1871,7 +1871,7 @@ func _cancel_reason(name: String) -> int:
 func _load_script(path: String) -> GDScript:
 	if not FileAccess.file_exists(path):
 		return null
-	return load(path) as GDScript
+	return load(ResourceUID.path_to_uid(path)) as GDScript
 
 
 # --- Помощники: поза ------------------------------------------------------------

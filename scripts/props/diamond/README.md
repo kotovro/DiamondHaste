@@ -27,7 +27,8 @@ HUD и текстов: он сообщает события, а последст
 - Константы: `LAYER_DIAMOND := 4`, `MASK_WORLD := 1`, `DISTANCE_TOLERANCE := 0.5` (запас на пинг);
   `enum CarryEvent { PICKED_UP, PUT_DOWN, PASSED, THROWN, CAUGHT, SETTLED, RESTORED, COOP_JOINED, COOP_LEFT, LOST_BALANCE }`.
 - Поля: `@export var config: DiamondConfig`; `carrier_id` (сеттер эмитит `carrier_changed`), `second_carrier_id`,
-  `durability_value`, `durability`, `rules`, `durability_component`, `coop_carry`; реплицируемые `net_transform`, `net_balance`.
+  `durability_value` (read-геттер компонента; сеттер убран), `rules`,
+  `durability_component`, `coop_carry`; реплицируемые `net_transform`, `net_balance`.
 - Запросы, `@rpc("any_peer", "call_local", "reliable")`, тело — только хост: `request_pick_up()`, `request_join_carry()`,
   `request_leave_coop()`, `request_put_down()`, `request_pass()`, `request_throw(direction: Vector3)`, `request_level()`.
   `request_throw` принимает направление **с вертикалью** (T-54; с решения 04 азимут берётся от модели, высота — от
@@ -38,12 +39,12 @@ HUD и текстов: он сообщает события, а последст
 - События хоста: `_apply_carry_event(event, new_carrier, actor, other, second)` и `_apply_leveled(peer_id)` —
   `@rpc("authority", "call_local", "reliable")`; `_apply_full_state(new_carrier, current_durability, second = 0, balance = Vector2.ZERO)` —
   `@rpc("authority", "call_remote", "reliable")`, шлётся по `peer_connected`.
-- Публичные методы: `is_carried()`, `is_carried_by(peer_id)`, `is_coop()`, `is_host()`, `max_durability()`,
+- Публичные методы: `bind_authority(value: Authority)`, `is_carried()`, `is_carried_by(peer_id)`, `is_coop()`, `is_host()`, `max_durability()`,
   `host_balance_lost(lean)` (хост), `reset_to_start()`, `restore_full()`, `place_at(point: Transform3D)`.
 - Сигналы: `carrier_changed(carrier_id)`, `picked_up(peer_id)`, `put_down(peer_id)`, `passed(from_id, to_id)`, `thrown(peer_id)`,
   `caught(peer_id, thrower_id)`, `settled`, `damaged(amount, current, maximum)`, `durability_changed(current, maximum)`, `destroyed`, `restored`,
   `coop_joined(peer_id)`, `coop_left(peer_id)`, `balance_changed(lean, ratio, stage)`, `balance_stage_changed(stage, previous)`, `balance_lost(lean)`, `leveled(peer_id)`.
-- Зависит от `DiamondConfig`, `CarryRules`, `DurabilityComponent` (`scripts/components/durability`), `CoopCarry` и API `Player`
+- Зависит от `DiamondConfig`, `CarryRules`, `DurabilityComponent` (`scripts/components/durability`), `Authority` (`scripts/net/authority.gd`; `is_host()` идёт через `_authority.is_host(self)`, подмена — `bind_authority` до `add_child`), `CoopCarry` и API `Player`
   (`get_hold_transform()`, `get_drop_position()`, `facing_yaw()`, `facing_direction()`), группы `players`. Используется `Main`
   (`bind_diamond` в `Hud`, `LevelRoot`, `PlayerCarry`), `LevelRoot` (`place_at`, `is_carried_by`), `Hud`, `LaserBeam` (тело в `Area3D`).
 
@@ -127,9 +128,11 @@ HUD и текстов: он сообщает события, а последст
   друга в обе стороны; без персонажа в группе `players` не работают ни следование, ни запросы.
 - **Чтение чужих полей**: `CoopCarry` пишет `Diamond.net_balance` и читает `carrier_id` / `second_carrier_id`;
   `Diamond` читает `coop_carry.config.fall_speed` вместо метода компонента.
-- **Дубли API**: `is_carried_by`/`is_coop` есть в `CarryRules`, `Diamond` и `PlayerCarry`; к прочности ведут четыре пути —
-  `durability_value`, `durability`, `max_durability()`, публичный `durability_component`; `enum Stage` объявлен и в
-  `CoopCarry`, и в `BalanceCarry`; `carrier_changed` эмитится и сеттером `carrier_id`, и вручную в `_apply_carry_event`.
+- **Дубли API**: `is_carried_by`/`is_coop` есть в `CarryRules`, `Diamond` и `PlayerCarry`; к прочности ведут
+  `durability_value` (read-геттер), `max_durability()` и публичный `durability_component` (геттер
+  `Diamond.durability` удалён); прямых записей `durability_value` и внутреннего состояния компонента нет,
+  состояние прочности меняет только компонент через `apply_impact`/`destroy`/`restore`/`apply_full_state`;
+  `enum Stage` объявлен и в `CoopCarry`, и в `BalanceCarry`; `carrier_changed` эмитится и сеттером `carrier_id`, и вручную в `_apply_carry_event`.
 - **`DiamondConfig.max_durability`, `min_impact_speed`, `damage_per_speed` не читаются**: прочность живёт в `DurabilityComponent` + `data/diamond_durability.tres` (`scripts/components/durability/durability.gd`, «перенос — DIA-13»), числа лежат в двух `.tres`.
 - **Расхождение с техзаданием**: `coop-carry.md` §7 описывает подхват расширением `request_pick_up` — в коде отдельный
   `request_join_carry`; у `_apply_full_state` есть значения по умолчанию (`second = 0`), вызов без аргументов снимает пару.

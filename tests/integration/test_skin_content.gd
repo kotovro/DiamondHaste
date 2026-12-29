@@ -6,13 +6,13 @@ extends GdUnitTestSuite
 
 const CATALOG_PATH := "res://data/skins/catalog.tres"
 const MODEL_PATH := "res://assets/models/character_thief.glb"
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 var catalog: SkinCatalog
 
 
 func before_test() -> void:
-	catalog = load(CATALOG_PATH) as SkinCatalog
+	catalog = load(ResourceUID.path_to_uid(CATALOG_PATH)) as SkinCatalog
 
 
 func test_catalog_is_skin_catalog() -> void:
@@ -71,7 +71,7 @@ func test_player_scene_applies_skin_to_the_model() -> void:
 
 func _model_slots() -> Array[StringName]:
 	var result: Array[StringName] = []
-	var model: Node = (load(MODEL_PATH) as PackedScene).instantiate()
+	var model: Node = (load(ResourceUID.path_to_uid(MODEL_PATH)) as PackedScene).instantiate()
 	if model == null:
 		return result
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):

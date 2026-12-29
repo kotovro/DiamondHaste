@@ -11,9 +11,9 @@ extends GdUnitTestSuite
 ## а не через кадры. Какой плеер чей, определяется по поведению: гудение — то, что играет
 ## после ready; треск — то, что заиграло по tripped. Имена узлов-плееров тест не знает.
 
-const LASER_SCENE := preload("res://scenes/props/laser_beam.tscn")
-const LASER_AUDIO_CONFIG := preload("res://data/laser_audio_config.tres")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const LASER_SCENE := preload("uid://cdltrm3l1o00a")
+const LASER_AUDIO_CONFIG := preload("uid://bjtsn6md034fi")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 ## Шина звуков мира (plan.md, «Звук»; SOUND.md, «Шины»).
 const SFX_BUS := &"SFX"

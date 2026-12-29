@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## Контракт компонента прочности (DIA-13, T-31): одна и та же логика для алмаза и ящика.
 ## Сейчас реализация одна — DurabilityComponent; тест проверяет то, что обязаны уметь все.
 
-const DIAMOND_CONFIG := preload("res://data/diamond_durability.tres")
-const CRATE_CONFIG := preload("res://data/training_crate_durability.tres")
+const DIAMOND_CONFIG := preload("uid://gyr5k7j6sw0p")
+const CRATE_CONFIG := preload("uid://ckho8xl6ll3hi")
 
 var component: DurabilityComponent
 
@@ -38,9 +38,9 @@ func test_weak_impact_is_silent() -> void:
 
 func test_stage_changes_are_events_not_polls() -> void:
 	var logs := SignalLog.watch(component)
-	# Чуть выше границы и удар через неё: стадия меняется ровно один раз, событием.
-	component.rules.current = component.maximum() * 0.70
-	component.apply_impact(component.rules.min_impact_speed + 0.5)
+	# Ставим 70 через догон, затем удар через границу: стадия меняется ровно один раз, событием.
+	component.apply_full_state(component.maximum() * 0.70)
+	component.apply_impact(component.config.min_impact_speed + 0.5)
 	assert_int(component.stage()).is_equal(Durability.Stage.DAMAGED)
 	assert_int(logs.count("stage_changed")).override_failure_message("стадия приходит событием").is_equal(1)
 
@@ -89,7 +89,35 @@ func test_of_returns_child_component() -> void:
 
 func test_stage_changed_carries_previous() -> void:
 	var logs := SignalLog.watch(component)
-	component.apply_impact(component.rules.min_impact_speed + 6.0)  # INTACT -> DAMAGED
+	component.apply_impact(component.config.min_impact_speed + 6.0)  # INTACT -> DAMAGED
 	assert_int(logs.count("stage_changed")).is_equal(1)
 	assert_array(logs.args("stage_changed")) \
 		.is_equal([Durability.Stage.DAMAGED, Durability.Stage.INTACT])
+
+
+func test_component_signal_order_on_breaking_damage() -> void:
+	var order: Array[String] = []
+	component.durability_changed.connect(func(_current: float, _maximum: float) -> void:
+		order.append("durability_changed"))
+	component.stage_changed.connect(func(_stage: int, _previous: int) -> void:
+		order.append("stage_changed"))
+	component.damaged.connect(func(_amount: float, _current: float, _maximum: float) -> void:
+		order.append("damaged"))
+	component.destroyed.connect(func() -> void:
+		order.append("destroyed"))
+	component.apply_impact(component.config.min_impact_speed + 100.0)
+	assert_array(order).override_failure_message(
+		"порядок сигналов компонента при разрушающем ударе") \
+		.is_equal(["durability_changed", "stage_changed", "damaged", "destroyed"])
+
+
+func test_component_hits_single_path_once() -> void:
+	var logs := SignalLog.watch(component)
+	var damage := component.apply_impact(component.config.min_impact_speed + 6.0)
+	assert_float(damage).is_greater(0.0)
+	assert_float(component.current()).is_equal_approx(component.maximum() - damage, 0.01)
+	assert_int(logs.count("durability_changed")).is_equal(1)
+	assert_int(logs.count("damaged")).is_equal(1)
+	assert_int(logs.count("stage_changed")).is_equal(1)
+	assert_array(logs.args("damaged")).is_equal(
+		[damage, component.current(), component.maximum()])

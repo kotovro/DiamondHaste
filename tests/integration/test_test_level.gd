@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Тестовый уровень собран корректно.
 
-const LEVEL_SCENE := preload("res://scenes/level/test_level.tscn")
+const LEVEL_SCENE := preload("uid://cbbi381tpniqw")
 
 
 func test_diamond_rests_on_pedestal_without_damage() -> void:

@@ -193,7 +193,7 @@ func _bind() -> bool:
 	if not script.has_method(&"of"):
 		return false
 	snapshot_script = script
-	var packed: PackedScene = load(MAIN_SCENE_PATH) as PackedScene
+	var packed: PackedScene = load(ResourceUID.path_to_uid(MAIN_SCENE_PATH)) as PackedScene
 	assert_object(packed).override_failure_message("нет %s" % MAIN_SCENE_PATH).is_not_null()
 	if packed == null:
 		return false
@@ -264,7 +264,7 @@ func _cancel_reason(name: String) -> int:
 func _load_script(path: String) -> GDScript:
 	if not FileAccess.file_exists(path):
 		return null
-	return load(path) as GDScript
+	return load(ResourceUID.path_to_uid(path)) as GDScript
 
 
 ## Есть ли у скрипта метод (в том числе instance-метод): в Godot 4.7

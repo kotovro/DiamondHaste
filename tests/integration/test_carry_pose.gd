@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Слой позы несения на персонаже (DIA-65): кости находятся, поза меняет их повороты.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 
 func before_test() -> void:

@@ -3,8 +3,8 @@ extends GdUnitTestSuite
 ## запросы Diamond.request_* → события. Настоящие персонажи и физика.
 ## Без сети: локальный пир (id 1) — хост; персонаж «2» стоит рядом как партнёр.
 
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 var host_player: Player
 var partner: Player

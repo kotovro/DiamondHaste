@@ -12,9 +12,9 @@ extends GdUnitTestSuite
 ## по поведению: сирена — то, что заиграло по alarm_started; сброс — то, что заиграло по
 ## section_reset. Имена узлов-плееров тест не знает.
 
-const LEVEL_SCENE := preload("res://scenes/level/test_level.tscn")
-const SECTION_CONFIG := preload("res://data/section_config.tres")
-const SECTION_AUDIO_CONFIG := preload("res://data/section_audio_config.tres")
+const LEVEL_SCENE := preload("uid://cbbi381tpniqw")
+const SECTION_CONFIG := preload("uid://b0d0owqwuoj6n")
+const SECTION_AUDIO_CONFIG := preload("uid://bbtk62gn06m0w")
 
 ## Шина звуков мира (plan.md, «Звук»; SOUND.md, «Шины»).
 const SFX_BUS := &"SFX"

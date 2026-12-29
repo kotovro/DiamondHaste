@@ -5,7 +5,7 @@ extends Node3D
 ## связи: единственное место, где известна автозагрузка Network, спавн персонажей через
 ## MultiplayerSpawner и перезагрузка сцены по концу сессии (game-flow.md §1–2).
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 
 @onready var players: Node3D = $Players
 @onready var overview_camera: Camera3D = $OverviewCamera
@@ -18,6 +18,11 @@ const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 @onready var progress: ProgressStore = $Progress
 
 var diamond: Diamond
+var _authority: Authority = Authority.new()
+
+
+func bind_authority(value: Authority) -> void:
+	_authority = value
 
 
 func _ready() -> void:
@@ -160,7 +165,7 @@ func _return_to_menu() -> void:
 
 
 func _update_status() -> void:
-	var role := tr("ui.role.host") if multiplayer.is_server() else tr("ui.role.client")
+	var role := tr("ui.role.host") if _authority.is_host(self) else tr("ui.role.client")
 	var count := multiplayer.get_peers().size() + 1
 	status_label.text = tr("ui.status") % [role, multiplayer.get_unique_id(), count]
 

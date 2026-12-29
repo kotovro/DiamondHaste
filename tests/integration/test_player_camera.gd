@@ -4,8 +4,8 @@ extends GdUnitTestSuite
 ## DIA-1: ближе порога своя модель не рисуется; напарник пружину не сжимает
 ## (decision-02 = B), а его модель гаснет, когда камера проходит сквозь него.
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
-const DIAMOND_SCENE := preload("res://scenes/props/diamond.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
+const DIAMOND_SCENE := preload("uid://3gl05g0yqhqf")
 
 
 ## Уровень-двойник: только сигналы, на которые подписываются PlayerRagdoll и CaughtFeedback.

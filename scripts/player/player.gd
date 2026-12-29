@@ -15,7 +15,7 @@ extends CharacterBody3D
 const DROP_HEIGHT := 0.25
 
 ## Каталог скинов по роли игрока (хост/клиент); переопределяется в тестах и редакторе.
-const SKIN_CATALOG_PATH := "res://data/skins/catalog.tres"
+const SKIN_CATALOG := preload("uid://cr0ldapex67pr")
 
 @export var movement: MovementConfig
 @export var skin_catalog: SkinCatalog
@@ -84,9 +84,9 @@ func _ready() -> void:
 ## Скин по роли: хост и клиент различаются цвет-слотом полос (REFERENCES.md, §4).
 func _apply_role_skin(owner_id: int) -> void:
 	if skin_catalog == null:
-		skin_catalog = load(SKIN_CATALOG_PATH) as SkinCatalog
+		skin_catalog = SKIN_CATALOG
 	if skin_catalog == null:
-		push_warning("[Player] нет каталога скинов %s" % SKIN_CATALOG_PATH)
+		push_warning("[Player] нет каталога скинов")
 		return
 	apply_skin(skin_catalog.for_peer(owner_id))
 

@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 ## 2026-12-05 (новый меш на том же скелете: у UAL корневая кость развёрнута на -90°, а клип
 ## её не анимирует — без поправки rest-поз тело падало). Тест держит сам результат «стоит».
 
-const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE := preload("uid://dcmb4jjjgtljl")
 ## Сколько физических кадров дать аниматору, чтобы клип Idle встал.
 const WARMUP_FRAMES := 20
 

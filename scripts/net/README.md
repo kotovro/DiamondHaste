@@ -1,21 +1,36 @@
 # Сеть — `scripts/net/`
 
-Создание подключения, допуск в сессию и её конец. Единственное место, где выбирается
-транспорт; геймплей видит только `multiplayer`, RPC и сигналы этого модуля
-(`docs/tech/game-flow.md` §5, `docs/tech/latency.md`).
+Создание подключения, допуск в сессию и её конец, а также роль машины «хост/клиент» для
+узлов. Единственное место, где выбирается транспорт; геймплей видит только `multiplayer`,
+RPC, сигналы этого модуля и `Authority` (`docs/tech/game-flow.md` §5, `docs/tech/latency.md`).
 
 ## Файлы
 
 | Файл | Класс и слой | Роль |
 |---|---|---|
 | `network.gd` | без `class_name`, `Node`, автозагрузка `Network` | хост/клиент, авторизация `SceneMultiplayer`, сигналы сессии, причина конца |
+| `authority.gd` | `Authority` — логика (`RefCounted`) | роль машины в сети конкретного узла: `is_host(node) -> bool` |
 
-Автозагрузка объявлена в `project.godot`: `Network="*res://scripts/net/network.gd"` —
-глобальное состояние, разрешённое `ARCHITECTURE.md`.
+Автозагрузка объявлена в `project.godot`: `Network="*uid://h35u3fgidm8c"` (UID скрипта) —
+глобальное состояние, разрешённое `ARCHITECTURE.md`. `Authority` — не автозагрузка и не
+транспорт: экземпляр передаётся узлу через `bind_authority(value: Authority)`.
 
 ## Классы и API
 
-**`Network`** — «единственная автозагрузка»: транспорт, авторизация, конец сессии.
+### `Authority` — `authority.gd`
+
+Роль машины в сети узла. `is_host(node: Node) -> bool` читает `node.multiplayer.is_server()`:
+`Node.multiplayer` — API именно того поддерева, где живёт узел (в `NetPair` у каждого корня свой
+`SceneMultiplayer`), поэтому автозагрузка или синглтон здесь недопустимы. Узлы-потребители
+(`Diamond`, `LaserBeam`, `DurabilityComponent`, `LevelRoot`, `Main`) держат поле
+`_authority: Authority = Authority.new()` и сеттер `bind_authority(value: Authority)`;
+в тестах подменяется `FakeAuthority` (`tests/support/fake_authority.gd`). Граница: `Authority`
+не выбирает транспорт, не знает про RPC и не управляет соединением — это только вопрос «хост ли
+эта сеть для узла». Зависит от `MultiplayerAPI` узла; используется игровыми узлами и тестами
+`tests/unit/test_authority.gd`, `tests/integration/test_authority_branches.gd`,
+`tests/integration/test_authority_net.gd`.
+
+### `Network` — «единственная автозагрузка»: транспорт, авторизация, конец сессии.
 
 Сигналы: `hosted`, `joined`, `connection_failed`, `server_disconnected`,
 `peer_joined(id: int)`, `peer_left(id: int)`, `session_ended(reason: int)`.
@@ -45,7 +60,8 @@ REFUSED_VERSION, REFUSED_FINISHED }`.
 `ENetMultiplayerPeer`, `SceneMultiplayer`, `OfflineMultiplayerPeer`. Используется: `Main`
 (`session.bind_network(Network)`), `Session` (все сигналы и `close_join`),
 `JoinRules`/`main_menu` (`PROTOCOL_VERSION`, `MAX_PLAYERS`, `DEFAULT_PORT`),
-`NetPair` (`tests/support/net_pair.gd`).
+`NetPair` (`tests/support/net_pair.gd`). `Authority` из этого же модуля используется
+компонентами и игровыми узлами; `Network` от них не зависит.
 
 ## Формат / протокол
 
@@ -102,3 +118,8 @@ REFUSED_VERSION, REFUSED_FINISHED }`.
   через RPC.
 - `host()` и `join()` дублируют настройку `auth_callback`/`auth_timeout`; `peer_joined` и
   `peer_left` испускаются на обеих сторонах, роль фильтрует потребитель (`Session`).
+- `Authority` лежит в `net/` рядом с `Network`, но транспортом не является и в автозагрузку не
+  входит: `components/` и `props/` получают его через `bind_authority`, чтобы не знать о
+  `Network`; `Network` и `Authority` напрямую на потребителей не ссылаются. Ребро
+  `components/ → net/` вместе с известной цепочкой `net/ → game_state/ → level/ → components/`
+  замыкает межпапочный цикл — он зафиксирован в `ARCHITECTURE.md`, «Известный долг».
