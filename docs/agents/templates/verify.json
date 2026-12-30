@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "task": "<ID>",
+  "base": "dev",
+  "files": [
+    "scripts/<module>/<file>.gd",
+    "tests/<unit|integration>/test_<name>.gd"
+  ],
+  "ignore": [],
+  "count_ignore": [
+    "**/*.uid",
+    "**/*.import"
+  ],
+  "max_files": 2,
+  "tests": "res://tests",
+  "checks": []
+}

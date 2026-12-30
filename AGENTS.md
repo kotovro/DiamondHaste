@@ -18,6 +18,9 @@
 - `DESIGN.md` агенты не правят никогда. Запрет закреплён в `.claude/settings.json`.
 - Шаг считается сделанным, только если к нему приложен вывод `tools\run_tests.cmd` (Windows)
   или `make test` (Linux/macOS): обе команды — один кросс-платформенный `tools/run_tests.py`.
+- Сквозная проверка задачи и ревью — `docs/agents/TOOLING.md`: `tools\verify.cmd <папка
+  задачи>` (манифест `verify.json` там же) и `tools\review_bundle.cmd` после зелёного
+  `verify`. `verify` сам запускает `run_tests` и добавляет границы файлов, `.uid` и C#.
 - Запуск фичи: команда `/feature <ID> <формулировка задачи>`.
 
 ## Архитектурная память

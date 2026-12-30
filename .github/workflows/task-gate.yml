@@ -1,0 +1,99 @@
+# Task gate: scope + checks for the task manifest(s) of a feature branch.
+#
+# On every push to a feature branch it runs verify for the task (if a manifest is
+# present). On pull requests (and manual runs) it also builds the review bundle and
+# checks review.md. The checkout uses the feature head, not the synthetic PR merge
+# commit, because review.md must name the reviewed commit.
+#
+# The task gate is opt-in: a branch without docs/work/<task>/verify.json simply
+# has nothing to check. Fork pull requests are skipped (secrets for the model
+# assets are not available there); the normal Tests workflow still runs.
+name: Task gate
+
+on:
+  push:
+    branches: [dev, "feat/**", "feature/**"]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  task-gate:
+    name: Task gate
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The PR merge commit is synthetic; review.md names the feature commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Resolve base and branch
+        id: git
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base_branch="${{ github.base_ref }}"
+            branch="${{ github.head_ref }}"
+          else
+            base_branch="dev"
+            branch="${{ github.ref_name }}"
+          fi
+          echo "base_branch=$base_branch" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch base branch
+        shell: bash
+        run: git fetch --no-tags origin "${{ steps.git.outputs.base_branch }}:refs/remotes/origin/${{ steps.git.outputs.base_branch }}"
+
+      - name: Discover task manifests
+        id: discover
+        run: python tools/ci_task.py discover --base "origin/${{ steps.git.outputs.base_branch }}" --branch "${{ steps.git.outputs.branch }}" --github-output
+
+      - name: Fetch models
+        if: steps.discover.outputs.found == 'true'
+        shell: pwsh
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.YC_S3_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_S3_SECRET }}
+        run: ./tools/fetch_assets.ps1 -Only assets
+
+      - name: Setup Godot
+        if: steps.discover.outputs.found == 'true'
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: "4.7.2"
+          use-dotnet: false
+          include-templates: false
+
+      - name: Verify task
+        if: steps.discover.outputs.found == 'true'
+        run: python tools/ci_task.py verify --base "origin/${{ steps.git.outputs.base_branch }}" --branch "${{ steps.git.outputs.branch }}"
+
+      # Pushing work in progress to a feature branch should not require the review
+      # yet; the review gate is part of the PR / manual run.
+      - name: Review gate
+        if: steps.discover.outputs.found == 'true' && github.event_name != 'push'
+        run: python tools/ci_task.py review --base "origin/${{ steps.git.outputs.base_branch }}" --branch "${{ steps.git.outputs.branch }}"
+
+      - name: Upload task evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: task-gate
+          path: |
+            docs/work/*/verify/
+            reports/review/
+          if-no-files-found: ignore
+          retention-days: 7

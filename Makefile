@@ -7,6 +7,11 @@
 #   make test                      # all tests
 #   make test-unit                 # tests/unit only
 #   make test-integration          # tests/integration only
+#   make verify                    # generic headless verification (CI)
+#   make verify TASK=docs/work/<ID>-<slug>   # task scope + checks
+#   make review-bundle TASK=docs/work/<ID>-<slug>
+#   make review-check  TASK=docs/work/<ID>-<slug>
+#   make test-tools                # tests for the Python tooling
 #   make test TARGET=res://tests/unit/test_stamina.gd
 #   make test GODOT=/opt/godot/godot
 #
@@ -15,9 +20,11 @@
 PYTHON ?= python3
 GODOT ?=
 TARGET ?= res://tests
+TASK ?=
 GODOT_ARG = $(if $(GODOT),--godot "$(GODOT)",)
+TASK_ARG = $(if $(TASK),--task "$(TASK)",)
 
-.PHONY: test test-unit test-integration
+.PHONY: test test-unit test-integration verify verify-tools review-bundle review-check
 
 test:
 	$(PYTHON) tools/run_tests.py $(GODOT_ARG) "$(TARGET)"
@@ -27,3 +34,15 @@ test-unit:
 
 test-integration:
 	$(PYTHON) tools/run_tests.py $(GODOT_ARG) res://tests/integration
+
+verify:
+	$(PYTHON) tools/verify.py $(GODOT_ARG) $(TASK_ARG)
+
+verify-tools:
+	$(PYTHON) -m unittest discover -s tools/tests -p "test_*.py"
+
+review-bundle:
+	$(PYTHON) tools/review_bundle.py --task "$(TASK)"
+
+review-check:
+	$(PYTHON) tools/review_bundle.py --check --task "$(TASK)"

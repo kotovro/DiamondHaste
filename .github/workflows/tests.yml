@@ -1,8 +1,9 @@
-# Import + GdUnit4 tests + scan of the run log, on Windows and Linux.
+# Headless verification (import, UID sidecars, GdUnit4 tests, log scan) on Windows and Linux.
 #
-# The pipeline itself lives in tools/run_tests.py (Python 3, stdlib only): the exact same
-# command runs locally — `make test` on Unix, `tools\run_tests.cmd` on Windows — so CI cannot
-# drift from the local check. A matrix over both OSes keeps the "cross-platform" claim honest.
+# The pipeline itself lives in tools/verify.py and tools/run_tests.py (Python 3, stdlib only):
+# the exact same command runs locally — `make verify` on Unix, `tools\verify.cmd` on Windows —
+# so CI cannot drift from the local check. A matrix over both OSes keeps the "cross-platform"
+# claim honest.
 name: Tests
 
 on:
@@ -49,9 +50,12 @@ jobs:
         with:
           python-version: "3.x"
 
-      # Import + all tests + script-error scan; exits non-zero on the first problem.
-      - name: Import + test
-        run: python tools/run_tests.py
+      - name: Tests for verification tooling
+        run: python -m unittest discover -s tools/tests -p "test_*.py"
+
+      # Import + UID sidecars + tests + log scan; generic mode has no task scope.
+      - name: Verify
+        run: python tools/verify.py
 
       - name: Upload GdUnit report
         if: always()
