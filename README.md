@@ -72,6 +72,8 @@ Q — передать, F — бросить, Esc — отпустить кур�
 - Как идёт работа над фичами (роли агентов, артефакты, решения владельца) —
   [`AGENTS.md`](AGENTS.md) и [`docs/agents/TEAM.md`](docs/agents/TEAM.md).
   Артефакты фич — `docs/work/<ID>-<slug>/`.
+- Коды ошибок и диагностические отчёты (черновик предложения, ещё не контракт) —
+  [`docs/diagnostics-proposal.md`](docs/diagnostics-proposal.md).
 - Ветки: `main` — только проверенные версии, `dev` — интеграция,
   `feature/<ID>-<slug>` — фичи.
 - Коммиты начинаются с тега: `feature:`, `tests:`, `refactor:`, `merge:`.
